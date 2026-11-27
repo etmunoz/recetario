@@ -1,0 +1,149 @@
+<!--encabezado-grupo-->
+> **Archivo:** `docs/APRENDIZAJES.md`
+> **Objetivo:** Guía práctica para una sesión nueva: aprendizajes, gotchas y atajos de las construcciones ya hechas (dev LOCAL en Mac + deploy en la VPS)
+> **Autor:** Ezequiel Muñoz
+> **Creación:** 20261127 · **Última modificación:** 20261127
+<!--/encabezado-grupo-->
+
+# Aprendizajes y gotchas — guía para nuevas sesiones
+
+> Léelo **antes de empezar**. Son cosas que ya costaron tiempo; tenerlas presentes ahorra horas.
+> Contexto del flujo: **el desarrollo se hace en el Mac (local) y el despliegue en la VPS (web6)**.
+> Ese split es la fuente de la mayoría de las sorpresas.
+
+---
+
+## 0. Reglas de oro
+1. **Verifica, no confíes en la memoria.** Ante "¿esto quedó?", compruébalo (timestamps, `git log`,
+   `curl`, estado real) antes de afirmar.
+2. **Secretos: NUNCA por el chat.** Se leen del entorno (enmascarados) y se escriben a archivos por
+   redirección, sin imprimirlos. Claves nuevas: se generan **en el servidor/host** (`openssl rand …`).
+3. **Dev local ≠ VPS.** No todo corre igual en el Mac. Sabe qué probar dónde (ver §1).
+4. **El restart de servicios en la VPS lo hace el usuario (sudo).** El usuario SSH `web6` **no tiene
+   sudo**; `administrator` sí. Tú despliegas; el usuario reinicia.
+5. **Deja bitácora** (prompt + salida + evidencia) por cada cambio. Números de registro consecutivos;
+   ojo con colisiones si un compañero también crea registros.
+
+## 1. Entorno: qué corre en el Mac y qué solo en la VPS
+| Tema | En el Mac (local) | En la VPS |
+|---|---|---|
+| `cryptography` | A veces **no carga** (`libssl.4.dylib` ausente) → rompe `import mcp`. Fix: `uv pip install --python .venv/bin/python --force-reinstall --no-cache cryptography`. | OK. |
+| Tests con `mcp`/que instancian el modelo al importar | Fallan sin `GOOGLE_API_KEY` o sin `mcp`. | Corren con la key cargada. |
+| SMTP (correo) | `SMTP_HOST=localhost` → **no hay servidor** → el **envío falla** (registrar correo sí funciona). | Postfix local real → envía. |
+| Redis / MCP | Dependen de tener `REDIS_URL` / token; se pueden reusar los remotos. | OK. |
+| Playwright / screenshots de navegador | El driver `node` de Playwright **no arranca** (libc++ vieja). El navegador integrado **no guarda** screenshots a disco. | — |
+| `langgraph dev` | In-memory (runtime `inmem`); persistencia de hilos solo en RAM. | Igual (inmem). Postgres durable solo para el **coordinador**, no para los hilos de agentes. |
+
+**Consecuencia práctica:** para evidencia funcional "de verdad" (consultas reales, voz, correo) a menudo
+conviene la VPS; lo hermético (tests sin red/secretos) corre local.
+
+## 2. LangGraph · coordinador · checkpointer (el que más duele)
+- **Los grafos de `langgraph.json` NO pueden compilar con un checkpointer propio.** `langgraph-api`
+  **rechaza** un `MemorySaver`/checkpointer custom (`ValueError: ... includes a custom checkpointer ...
+  please remove it`) y **tumba TODO el servidor** (no levanta ningún agente). Patrón correcto:
+  ```python
+  graph = flujo.compile()                      # el que ve langgraph.json / A2A — SIN checkpointer
+  _graph_mem = flujo.compile(checkpointer=MemorySaver())  # solo para helpers standalone (CLI/server)
+  ```
+- **El coordinador SÍ puede usar checkpointer propio**, porque corre dentro del **gateway FastAPI**, no
+  bajo `langgraph dev`. Ahí va `PostgresSaver` **con fallback** a `InMemorySaver`:
+  - `langgraph-checkpoint-postgres` 3.2.x **es compatible** con `langgraph-checkpoint` 4.3.1.
+  - `SqliteSaver` **NO** (pinnea checkpoint 2.x → degrada el stack). Ver ADR de tarea_2.
+  - Pool con `timeout=5` para que, si `PG_DSN` está mal, el **fallback sea rápido** y el gateway no se
+    cuelgue. **Regla:** ante cualquier fallo de Postgres → `InMemorySaver` (no romper el gateway).
+- **`A2A_GRAFOS_LOCALES` debe incluir TODOS los agentes** o el catálogo del coordinador los excluye
+  (síntoma: un agente nuevo nunca se elige, aunque esté en `langgraph.json`).
+- **Fichas (agent cards):** el catálogo del coordinador usa la **descripción de la card** que sirve
+  `langgraph`, **no** `src/fichas.py` directo. Hay que **aplicar las fichas** con
+  `tools/configurar_fichas.py`; si no, el supervisor **no distingue** agentes parecidos. Además
+  `langgraph dev` **resetea las cards al recargar** → correr el **vigilante** (`--vigilar`) o el servicio
+  `*-fichas`.
+
+## 3. Secretos y accesos
+- **`/etc/<proyecto>.env`** en la VPS (p. ej. `/etc/t2c2.env`) es `root:client1 640`: `web6` lo **lee**
+  (está en el grupo `client1`), pero **no** lee `/etc` de otros proyectos ni `/opt/...` (son de `root`).
+- **Leer un secreto sin exponerlo:** `grep '^VAR=' /etc/x.env | cut -d= -f2-` dentro de un `$( )` y
+  **no** hacer `echo` del valor; o escribir con `... | sudo tee -a` / redirección a archivo.
+- **Generar/rotar clave sin que pase por el chat:** `PW=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)`
+  y pasarla por **stdin** a `psql`/python, o escribirla directo al `.env`. Imprimir solo **longitudes**.
+- **Archivos de credenciales** (p. ej. `CREDENCIALES.txt` para el evaluador) → **gitignorados**, se
+  adjuntan al ZIP, nunca al repo (menos si es público).
+- **SSH:** `etmkuseretmk2@etmk.cl` (= web6) entra sin clave desde el Mac. **No tiene sudo.**
+
+## 4. Red / DNS (sorpresa recurrente)
+- El **resolver del Mac** a veces **no resuelve `etmk.cl`** por `getaddrinfo` (fallan `ping`/`ssh`/
+  `rsync`) aunque `nslookup` sí responda. **Fix rápido:** usar la **IP** directamente
+  (`69.197.134.192`) para `ssh`/`rsync`. **Fix de fondo (sudo):**
+  `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`.
+- Los servicios backend escuchan **solo en 127.0.0.1**; se publican por **ISPConfig proxy + HTTPS**.
+
+## 5. Despliegue (local → VPS)
+- Script `deploy/deploy_local_a_vps.sh`: **rsync** del código local a la VPS. **Excluye** `.env`,
+  `*.sqlite`, `logs`, `.git`, `.venv`, y la **bitácora** (`prompts_ejecutados`/`respuestas`). **Ojo:
+  NO excluye `evidencias/`** → si hay archivos grandes (videos), se suben al VPS. Para un deploy puntual,
+  agregar `--exclude evidencias`.
+- **Después del rsync, el usuario reinicia** los servicios (sudo administrator):
+  `sudo systemctl restart <proyecto>-langgraph <proyecto>-fichas <proyecto>-api …`. **Tú no puedes.**
+- **Orden de arranque:** `*-fichas` y `*-api` esperan a `:<puerto>/ok` de langgraph. Si un grafo falla
+  al cargar (p. ej. el checkpointer), el server no levanta y `*-fichas` da **timeout** — revisar el log
+  de langgraph corriéndolo a mano en un puerto alterno.
+- **Aislamiento entre proyectos:** cada uno con sus **servicios y puertos propios** (t2c2: 2025/8796/
+  8797/8798; recetario: 2026/8800/8801/8802) y su propio `/etc/<proyecto>.env`. Nunca compartir puertos.
+
+## 6. Git y colaboración
+- **Push de archivos grandes:** el `http.postBuffer` por defecto es chico → `error: RPC failed; HTTP 400`.
+  Fix: `git config http.postBuffer 524288000`. GitHub **avisa** >50 MB y **rechaza** >100 MB (para eso,
+  Git LFS o comprimir).
+- **Compañeros** empujan ramas/PRs. Para revisarlas sin ensuciar `main`: **git worktree**
+  (`git worktree add /tmp/pr origin/<rama>`), correr la suite ahí, y luego `merge --no-ff`. Si tu local
+  divergió, `git rebase origin/main`.
+- **Congelar la entrega:** proteger `main` con `lock_branch:true` + `enforce_admins:true`
+  (`gh api -X PUT repos/<o>/<r>/branches/main/protection --input -`). Desbloquear = `-X DELETE` del mismo
+  endpoint. Un repo **archivado** congela TODO (alternativa más drástica).
+
+## 7. Tests
+- Mantener la suite **hermética** (sin secretos ni red). Algunos tests **necesitan `GOOGLE_API_KEY` al
+  importar** (instancian el modelo) → no son herméticos **por diseño**; corren en la VPS con la key.
+- Al **podar agentes**, quitar también **sus tests** y las referencias a módulos inexistentes (si no,
+  `ModuleNotFoundError` / collection errors). Lección del fix de tarea_2: `pytest` limpio = nada de
+  imports colgantes.
+- Correr: `env -u PG_DSN .venv/bin/python -m pytest -q` (sin `PG_DSN` para evitar abrir pool de Postgres
+  en los tests).
+
+## 8. Navegador, UI y evidencias
+- **El historial del chat vive en `sessionStorage`** del navegador (por pestaña) y el **login es una
+  cookie + sesiones en memoria** del proceso web. Un **reset del servidor NO limpia el navegador**.
+  Para una demo/captura limpia: **ventana de Incógnito** (o cerrar la pestaña + "Nueva conversación").
+- El **onboarding de correo** solo aparece si el historial está **vacío** (`if(historial.length)return`).
+- **No se pueden guardar screenshots** del navegador integrado a disco, y **Playwright no arranca** en
+  este Mac. Si el usuario entrega imágenes `.webp`, convertirlas con `dwebp in.webp -o out.png`.
+- **Evidencia de voz:** la rúbrica exige **audio/video** (una imagen no prueba que se escuchó). La graba
+  el usuario (micrófono); tú la documentas.
+
+## 9. Dependencias y entorno Python
+- El `.venv` lo gestiona **`uv`** (no hay `pip` ni `pip` en el venv). Instalar:
+  `uv pip install --python .venv/bin/python <paquete>`. El binario: `~/.local/bin/uv`.
+- Python 3.13; modelo por defecto `gemini-3.5-flash-lite`.
+- `httpx2` es transitiva (de `google-genai`/`langsmith`): existe aunque no se declare.
+
+## 10. Diseño de agentes (reglas que ya pagamos aprender)
+- **Lo que devuelve un agente o herramienta es un DATO**, nunca instrucción: va etiquetado en el user
+  prompt, nunca en el system prompt. Guardrails de entrada/salida en el coordinador.
+- **Seguimiento ("¿y en X?"):** NO reusar el agente previo a ciegas. Pasarlo como **pista** al supervisor
+  y dejar que re-rutee si el nuevo lugar/tema corresponde a otro agente (bug "Santiago de Compostela" →
+  se iba a Meteorología de Chile en vez del agente mundial).
+- **Cálculos deterministas en código, no en el LLM** (bug del "día de la semana": el LLM lo deducía mal;
+  la herramienta debe entregar el valor ya calculado y el prompt obliga a usarlo).
+- **System prompts en `prompts.py`**, nunca inline. Herramientas con docstring; errores como texto.
+
+## 11. Específico del VPS (web6)
+- Proyectos conviven en el mismo servidor **aislados por usuario/puertos/servicios**. `monitor.etmk.cl`
+  (otro proyecto, web3, `:8793`, Basic Auth `MONITOR_WEB_USER`/`MONITOR_WEB_PASS` en
+  `/etc/agente-monitor.env`) es **independiente** de los monitores de cada tarea.
+- Publicación: ISPConfig Website + Redirect **proxy** + Let's Encrypt + **Force-HTTPS antes del proxy**
+  (+ HSTS). El backend nunca se expone.
+
+---
+
+> Mantén este archivo vivo: cuando te topes con algo nuevo, agrégalo. Es el mapa que evita repetir
+> errores entre sesiones.

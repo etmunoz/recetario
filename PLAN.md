@@ -1,0 +1,211 @@
+<!--encabezado-grupo-->
+> **Archivo:** `PLAN.md`
+> **Objetivo:** Plan detallado de creación del **Recetario para Servicios de Catering** (derivado de `tarea_2_curso_2`)
+> **Autor:** Ezequiel Muñoz
+> **Origen:** copia/poda de `etmunoz/tarea_2_curso_2` (sistema multi-agente A2A)
+> **Creación:** 20261127 · **Última modificación:** 20261127
+<!--/encabezado-grupo-->
+
+# Plan · Recetario para Servicios de Catering
+
+> ⚠️ **ESTE DOCUMENTO ES UN PLAN PARA REVISIÓN. NO SE HA CONSTRUIDO NADA AÚN.**
+> El repositorio contiene **solo este plan**. La construcción del scaffold (copia + poda + rebrand +
+> deploy) se hará **después de que apruebes este documento**. Si algo no calza, se corrige aquí primero.
+
+---
+
+## 0. Resumen en una línea
+
+Crear un nuevo sistema **multi-agente A2A** llamado **Recetario**, copiando toda la infraestructura de
+`tarea_2_curso_2` (gateway, coordinador, web + voz, correo, monitor, seguridad, deploy, **y las
+capacidades de Redis/MCP/Postgres**), dejando **un solo agente funcional hoy — cocina —** y
+**quitando los otros 7**, desplegado **aislado** como `https://recetario.etmk.cl`. La arquitectura queda
+**extensible** para sumar agentes nuevos (que usarán Redis y MCP) sin reinstalar nada.
+
+## 1. Decisiones confirmadas (congeladas)
+
+| # | Decisión | Valor |
+|---|---|---|
+| 1 | Arquitectura | **Completa** (coordinador/supervisor + guardrails + `administrador` de recepción). Extensible para agregar agentes después. |
+| 2 | Agentes hoy | Solo **cocina** (funcional) + **administrador** (recepción). Se quitan los otros 7. |
+| 3 | Migración del agente cocina | **Tal cual** (código y datos actuales). El rebrand/generalización queda **planificado** (§8), no se hace ahora. |
+| 4 | Repo | **`etmunoz/recetario`**, **privado**. Copia limpia, con línea de origen en el README. |
+| 5 | Claves | **Misma `GOOGLE_API_KEY`**, **parametrizada** en `/etc/recetario.env` (cambiable sin tocar código). `API_KEY` del gateway: **nuevo**. |
+| 6 | Branding de producto | Título **"Recetario para Servicios de Catering"**. Alcance expandible más allá de lo chileno. |
+| 7 | Redis y MCP | Los agentes que los usaban se van, **pero las capacidades/librerías/adaptadores se conservan** (habrá servicios futuros que los usen). |
+| 8 | Datos / RAG | Recetas en SQLite hoy; **se confirma dirección a RAG de recetarios en documentos** (reusando la infra de Redis). |
+| 9 | Despliegue | **Stack aislado** `recetario-*`, puertos nuevos, `/etc/recetario.env`, sitio `recetario.etmk.cl`. Sin tocar `t2c2-*`. |
+| 10 | Ejecución | **Opción A:** se scaffoldea desde la sesión actual; luego se continúa en una **sesión nueva** en la carpeta del repo. |
+
+## 2. Arquitectura resultante
+
+```
+[web chat + voz]  --login por sesión-->  BFF (web)  --X-API-Key + X-Usuario-->  Gateway FastAPI (API_KEY)
+                                                                                      |
+                                                                           Coordinador / Supervisor
+                                                                           (guardia_entrada -> enrutar
+                                                                            -> consultar | sin_agente
+                                                                            -> guardia_salida)
+                                                                                      |  A2A (:2026)
+                                                                     langgraph dev  -> 2 agentes:
+                                                                        - administrador (recepción)
+                                                                        - cocinachilena (recetas)
+
+Monitor (backoffice)   Memoria SQLite   Config SQLite   Postgres (checkpointer durable, opcional)
+Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
+```
+
+- Con **un solo agente funcional**, el supervisor rutea casi siempre a cocina; el `administrador`
+  recibe/orienta. La maquinaria A2A se mantiene **idéntica** para enchufar agentes nuevos.
+
+## 3. Inventario: qué se copia, qué se poda, qué se conserva
+
+### 3.1. Se COPIA tal cual (infraestructura)
+- `src/api/app.py` — gateway FastAPI (API_KEY).
+- `src/coordinador/` — supervisor + guardrails (se ajusta el catálogo, ver §5.4).
+- `src/canales/` — `web.py` (chat + voz, BFF), `monitor.py`, `correo.py`, `grafo_imagen.py`.
+- `src/memoria/` — SQLite (conversaciones, allowlist, despachos, accesos, eventos, perfiles).
+- `src/config/` — `ajustes.py`, `bootstrap.py`, `usuarios.py`, `estado.py`.
+- `src/fichas.py` — se reduce a `cocinachilena` + `administrador` (ver §5.4).
+- `tools/` — `configurar_fichas.py`, `reset_evaluador.py`, `prueba_voz_correo.py`, etc.
+- `requirements.txt`, `pyproject.toml`, `.gitignore`.
+
+### 3.2. Agentes que se CONSERVAN
+- `src/agente_administrador/` — recepción.
+- `src/agente_cocinachilena/` — `__init__.py`, `bd_recetas.py`, `graph.py`, `herramientas.py`,
+  `prompts.py`. **Migrado tal cual.**
+- Dato del agente: **`data/recetas_cl.sqlite`** (recetas/costeo/nutrición) + su test `tests/test_bd_recetas.py`.
+
+### 3.3. Agentes que se PODAN (se eliminan por completo)
+`src/agente_meteorologia/`, `src/agente_meteo_mcp/`, `src/agente_reiki/`, `src/agente_bioinformatica/`,
+`src/agente_mlbioinformatica/`, `src/agente_machinelearning/`, `src/agente_viajes/`.
+- Más: sus entradas en `langgraph.json`, `A2A_GRAFOS_LOCALES`, `src/fichas.py`, y sus tests/datos
+  específicos (`data/reiki/`, `data/modelos_ds.sqlite`, tests de esos agentes).
+
+### 3.4. Capacidades que se CONSERVAN aunque hoy no haya agente que las use
+- **MCP:** `src/integraciones/mcp_langchain.py` (adaptador) + libs (`mcp`, `mcp-types`) en `requirements.txt`.
+- **Redis/RAG:** la lógica de `src/agente_reiki/rag.py` se **extrae** a un módulo reutilizable
+  **desacoplado** (propuesta: `src/rag/__init__.py` + `src/rag/redis_rag.py`), sin dependencia del
+  agente reiki. Libs (`redis`/RediSearch) y variables (`REDIS_URL`, `RAG_BACKEND`, `REDIS_INDEX`) se
+  conservan parametrizadas. **Nota:** `data/reiki/` (documentos de reiki) NO se copia; el módulo queda
+  listo para indexar documentos de **recetas** en el futuro.
+- **Postgres:** checkpointer del coordinador con fallback a InMemory (ya es infra; se conserva).
+
+## 4. Estructura objetivo del repo
+
+```
+recetario/
+├── PLAN.md                 (este documento; se mantiene como bitácora del plan)
+├── README.md  LEAME.txt  AGENTS.md  CONVENCIONES.md
+├── langgraph.json          (2 grafos: administrador + cocinachilena)
+├── requirements.txt  pyproject.toml  .env.example  .gitignore
+├── src/
+│   ├── agente_administrador/   agente_cocinachilena/
+│   ├── integraciones/mcp_langchain.py      (MCP, reutilizable)
+│   ├── rag/                                 (RAG/Redis reutilizable, extraído de reiki)
+│   ├── coordinador/  api/  canales/  memoria/  config/  fichas.py
+├── data/recetas_cl.sqlite
+├── deploy/                 (systemd recetario-*.service · README-recetario.md · env.example)
+├── tools/                  (configurar_fichas · reset_evaluador · prueba_voz_correo · …)
+├── tests/                  (hermética; sin los tests de los agentes podados)
+└── docs/                   (ARQUITECTURA.md · decisiones/ · MEJORAS_FUTURAS.md)
+```
+
+## 5. Plan de ejecución del scaffold (paso a paso)
+
+> Todo esto se hace **después** de tu aprobación.
+
+### Fase 1 · Base
+1. Copiar el árbol de `tarea_2_curso_2` al repo `recetario` (sin `.git`, `.venv`, `logs`, `*.sqlite`
+   salvo `data/recetas_cl.sqlite`, sin la bitácora `prompts_ejecutados/`/`respuestas/`/`evidencias/`
+   de tarea_2 — el recetario arranca su propia bitácora).
+
+### Fase 2 · Poda de agentes
+2. Eliminar los 7 directorios de §3.3 y sus datos (`data/reiki/`, `data/modelos_ds.sqlite`).
+3. Quitar sus tests de `tests/`.
+
+### Fase 3 · Extraer el módulo RAG reutilizable
+4. Mover la lógica de `src/agente_reiki/rag.py` a **`src/rag/`** (clase/funciones de indexado y búsqueda
+   RediSearch), **desacoplada** de reiki; dejar el índice configurable por `REDIS_INDEX`.
+5. Conservar `src/integraciones/mcp_langchain.py` intacto.
+
+### Fase 4 · Ajustes de catálogo y config
+6. `langgraph.json` → solo `agente_administrador` y `agente_cocinachilena`.
+7. `.env.example` → `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`; dejar `REDIS_*`,
+   `MCP_*`, `PG_DSN` **parametrizadas y comentadas** (listas para agentes futuros).
+8. `src/fichas.py` → solo las fichas de `cocinachilena` y `administrador`.
+9. `src/coordinador/` → el catálogo se construye desde `A2A_GRAFOS_LOCALES`; revisar `prompts.py` del
+   supervisor (quitar menciones a agentes eliminados).
+10. `tools/configurar_fichas.py` → aplica solo las 2 fichas.
+
+### Fase 5 · Rebrand de PRODUCTO (no del agente)
+11. Título/encabezados de la UI (`src/canales/web.py`) → **"Recetario para Servicios de Catering"**.
+12. `README.md`, `LEAME.txt`, `AGENTS.md`, `docs/ARQUITECTURA.md` → reescritos para el recetario, con
+    **línea de origen** (derivado de `tarea_2_curso_2`).
+13. `administrador`: su **texto** de auto-presentación se **deja tal cual por ahora** (rebrand en §8).
+
+### Fase 6 · Claves y entorno
+14. `GOOGLE_API_KEY` se mantiene (parametrizada en `/etc/recetario.env`). `API_KEY` del gateway: **nuevo**.
+15. `deploy/env.example` (plantilla de `/etc/recetario.env`) con todas las variables del recetario.
+
+## 6. Despliegue aislado en la VPS (web6, sin tocar `t2c2-*`)
+
+### 6.1. Servicios systemd y puertos (todo en 127.0.0.1)
+| Servicio | Puerto | Rol |
+|---|---|---|
+| `recetario-langgraph` | **2026** | `langgraph dev` con los 2 agentes (A2A). |
+| `recetario-api` | **8800** | Gateway FastAPI (API_KEY). |
+| `recetario-web` | **8801** | BFF chat + voz (login por sesión). |
+| `recetario-monitor` | **8802** | Backoffice (accesos, despachos, eventos). |
+| `recetario-fichas` | — | Vigilante que re-aplica las agent cards. |
+
+### 6.2. Secretos
+- `/etc/recetario.env` (root:client1, 640): `GOOGLE_API_KEY`, `API_KEY` (nuevo), `A2A_BASE=http://127.0.0.1:2026`,
+  `A2A_GRAFOS_LOCALES`, login (`WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL`), `MONITOR_*`, `SMTP_*`, y
+  (comentadas, para después) `REDIS_URL`/`RAG_BACKEND`/`REDIS_INDEX`, `MCP_*`, `PG_DSN`.
+
+### 6.3. Publicación
+- Sitio ISPConfig **`recetario.etmk.cl`** (web nuevo) → Redirect **proxy** a `http://127.0.0.1:8801/`.
+- **SSL Let's Encrypt** + **Force-HTTPS antes del proxy** (+ HSTS), igual que t2c2.
+- Egress: Gemini (y, cuando se usen, Redis/MCP). Backend solo en 127.0.0.1.
+
+### 6.4. Flujo de despliegue
+- `deploy/deploy_local_a_vps.sh` adaptado (destino `tarea_2_curso_2/` → `recetario/`), reinicio de los
+  servicios `recetario-*` (sudo administrator), commit/push. **Nota operativa:** el Mac a veces no
+  resuelve `etmk.cl`; hay fallback por IP.
+
+## 7. Verificación (cómo probar que quedó bien)
+1. `GET /salud` del gateway → 200; `GET /agentes` sin API_KEY → 401; con API_KEY → 200 (**2 agentes**).
+2. `POST /consulta` "receta de pastel de choclo" → rutea a **cocinachilena** con datos reales.
+3. `POST /consulta` "¿qué puedes hacer?" → **administrador** (recepción).
+4. Chat web `recetario.etmk.cl` con login; voz (STT→agente→TTS).
+5. Suite de tests **hermética** (sin los agentes podados) en verde.
+6. Monitor operativo (accesos 200/401).
+
+## 8. Planificado para DESPUÉS (backlog · `docs/MEJORAS_FUTURAS.md`)
+1. **Renombrar** `agente_cocinachilena → agente_recetario`; abrir prompt/datos a **recetas del mundo**
+   (no solo Chile).
+2. **RAG de recetarios en documentos** (usar `src/rag/` + Redis; indexar PDFs/MD de recetas).
+3. Rebrand del texto del `administrador` (presentarse como anfitrión del Recetario).
+4. Nuevos agentes de catering (los que usarán Redis y MCP — por eso se conservó la infra).
+
+## 9. Riesgos y mitigaciones
+| Riesgo | Mitigación |
+|---|---|
+| Colisión de puertos/servicios con `t2c2-*` | Puertos y nombres **nuevos** (2026/8800/8801/8802, `recetario-*`). |
+| Secretos en el repo (es privado, pero igual) | Nada de secretos; `.env`/`/etc/recetario.env` gitignorados; `.env.example` con valores ficticios. |
+| Romper la suite al podar agentes | Quitar también sus tests; dejar la suite **hermética** (lección del fix 072 de tarea_2). |
+| Referencias colgantes a agentes eliminados | Grep de `meteo`, `reiki`, `viajes`, etc. en prompts/fichas/catálogo antes de cerrar. |
+| DNS del Mac no resuelve `etmk.cl` | Deploy/verificación por **IP** (`69.197.134.192`). |
+| Perder la capacidad Redis/MCP al podar | **Extraer** el RAG a `src/rag/` y **conservar** el adaptador MCP + libs (§3.4). |
+
+## 10. Checklist antes de construir
+- [ ] Apruebas este plan (o marcas los ajustes).
+- [ ] Confirmas puertos 2026/8800/8801/8802 (o prefieres otros).
+- [ ] Confirmas el nombre del sitio `recetario.etmk.cl`.
+- [ ] Confirmas que el deploy/ISPConfig lo haces tú (sudo) y yo preparo todo + te guío.
+
+---
+
+**Siguiente paso:** lee este plan y confírmame si procede (o qué cambiar). Recién con tu OK arranco el
+scaffold en el repo `recetario`.

@@ -1,0 +1,27 @@
+# Secretos y entorno — NUNCA al repo
+.env
+.env.local
+.env.*
+/etc/recetario.env
+CREDENCIALES.txt
+
+# Datos/estado/logs
+*.sqlite
+*.sqlite-*
+# …pero el catálogo de recetas SÍ se versiona (es dato del producto):
+!data/recetas_cl.sqlite
+logs/
+/run/
+
+# Python / venv / caché
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.langgraph_api/
+
+# macOS / editor
+.DS_Store
+
+# Apaño de arranque local (si se usa), no es parte de la entrega
+langgraph.local.json
