@@ -51,6 +51,12 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   - `SqliteSaver` **NO** (pinnea checkpoint 2.x → degrada el stack). Ver ADR de tarea_2.
   - Pool con `timeout=5` para que, si `PG_DSN` está mal, el **fallback sea rápido** y el gateway no se
     cuelgue. **Regla:** ante cualquier fallo de Postgres → `InMemorySaver` (no romper el gateway).
+  - **Patrón de memoria con tolerancia total:** PostgreSQL es el almacén **primario** de la memoria
+    persistente; `InMemorySaver` es **solo el fallback** cuando la conexión a Postgres falla. No tratar
+    Postgres como "opcional": es el hogar de la memoria durable, InMem es la red de seguridad.
+  - **PostgreSQL es un servicio COMPARTIDO** del servidor (lo usan varios proyectos). Cada proyecto usa un
+    **rol/base dedicados** (p. ej. `recetario`), con su propio `PG_DSN`. **Nunca** instalar otra instancia
+    ni reconfigurar la compartida: solo `CREATE ROLE`/`CREATE DATABASE` para lo tuyo.
 - **`A2A_GRAFOS_LOCALES` debe incluir TODOS los agentes** o el catálogo del coordinador los excluye
   (síntoma: un agente nuevo nunca se elige, aunque esté en `langgraph.json`).
 - **Fichas (agent cards):** el catálogo del coordinador usa la **descripción de la card** que sirve
@@ -137,6 +143,9 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
 - **System prompts en `prompts.py`**, nunca inline. Herramientas con docstring; errores como texto.
 
 ## 11. Específico del VPS (web6)
+- **Servicios comunes compartidos:** la VPS tiene servicios **compartidos entre proyectos** (p. ej.
+  **PostgreSQL**, y según el caso SMTP/otros). Cada proyecto se aísla con **su rol/base** y su `PG_DSN`;
+  no se toca la instancia compartida. Mismo criterio para no pisar puertos/servicios de otros.
 - Proyectos conviven en el mismo servidor **aislados por usuario/puertos/servicios**. `monitor.etmk.cl`
   (otro proyecto, web3, `:8793`, Basic Auth `MONITOR_WEB_USER`/`MONITOR_WEB_PASS` en
   `/etc/agente-monitor.env`) es **independiente** de los monitores de cada tarea.

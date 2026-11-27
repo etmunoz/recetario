@@ -36,6 +36,8 @@ capacidades de Redis/MCP/Postgres**), dejando **un solo agente funcional hoy —
 | 8 | Datos / RAG | Recetas en SQLite hoy; **se confirma dirección a RAG de recetarios en documentos** (reusando la infra de Redis). |
 | 9 | Despliegue | **Stack aislado** `recetario-*`, puertos nuevos, `/etc/recetario.env`, sitio `recetario.etmk.cl`. Sin tocar `t2c2-*`. |
 | 10 | Ejecución | **Opción A:** se scaffoldea desde la sesión actual; luego se continúa en una **sesión nueva** en la carpeta del repo. |
+| 11 | **Memoria persistente** | **Toda en PostgreSQL** (primaria); **InMemory solo como fallback** si la conexión a Postgres falla → **tolerancia total** (§3.5). |
+| 12 | **Servicios compartidos de la VPS** | PostgreSQL (y otros) son **comunes** a varios proyectos. Recetario **reutiliza** la instancia con **rol/base dedicados** (`recetario`), sin instalar ni tocar lo de otros (§6.5). |
 
 ## 2. Arquitectura resultante
 
@@ -51,7 +53,7 @@ capacidades de Redis/MCP/Postgres**), dejando **un solo agente funcional hoy —
                                                                         - administrador (recepción)
                                                                         - cocinachilena (recetas)
 
-Monitor (backoffice)   Memoria SQLite   Config SQLite   Postgres (checkpointer durable, opcional)
+Monitor (backoffice)   Config SQLite    PostgreSQL (memoria persistente PRIMARIA) · InMem = fallback
 Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
 ```
 
@@ -89,7 +91,24 @@ Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
   agente reiki. Libs (`redis`/RediSearch) y variables (`REDIS_URL`, `RAG_BACKEND`, `REDIS_INDEX`) se
   conservan parametrizadas. **Nota:** `data/reiki/` (documentos de reiki) NO se copia; el módulo queda
   listo para indexar documentos de **recetas** en el futuro.
-- **Postgres:** checkpointer del coordinador con fallback a InMemory (ya es infra; se conserva).
+- **PostgreSQL (memoria persistente PRIMARIA, con tolerancia total):** ver §3.5.
+
+### 3.5. Memoria persistente — **PostgreSQL primario + InMemory fallback (tolerancia total)**
+- **Toda la memoria persistente vive en PostgreSQL.** El coordinador usa **`PostgresSaver` como almacén
+  durable del hilo (primario, no "opcional")**: historial, `ruta`, seguimiento.
+- **`InMemorySaver` es SOLO el fallback de resiliencia**: si la **conexión a PostgreSQL falla** (caído,
+  timeout, credencial mala), el sistema **no se cae** — degrada a memoria en RAM y sigue operando. Es la
+  **tolerancia total** que pediste: Postgres manda; InMem solo salva cuando Postgres no está.
+- **Importante:** PostgreSQL es un **servicio COMPARTIDO** de la VPS (lo usan otros proyectos). Recetario
+  **no instala otro**: crea un **rol y base dedicados** (`recetario`) dentro de esa instancia, con su
+  propio `PG_DSN` (aislado del resto). Pool con `timeout` corto para que el fallback sea inmediato.
+- **Alcance (a confirmar contigo):** hoy el checkpointer del coordinador ya es Postgres. El **store de la
+  app** (conversaciones, allowlist, despachos, accesos, eventos, perfiles) está en **SQLite**; si quieres
+  "**todo** en PostgreSQL" de forma literal, se migra ese store a Postgres (reescribir `src/memoria/bd.py`
+  de `sqlite3` a `psycopg`). Propongo: **v1 = checkpointer en Postgres (primario+fallback)**, y la
+  **migración del store a Postgres** la dejamos como paso siguiente planificado (§8) o la hacemos en el
+  scaffold si lo confirmas. *(El "InMem de fallback" aplica al checkpointer; para el store, la tolerancia
+  sería operar sin persistir mientras Postgres esté caído.)*
 
 ## 4. Estructura objetivo del repo
 
@@ -131,8 +150,9 @@ recetario/
 
 ### Fase 4 · Ajustes de catálogo y config
 6. `langgraph.json` → solo `agente_administrador` y `agente_cocinachilena`.
-7. `.env.example` → `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`; dejar `REDIS_*`,
-   `MCP_*`, `PG_DSN` **parametrizadas y comentadas** (listas para agentes futuros).
+7. `.env.example` → `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`; **`PG_DSN` ACTIVA**
+   (memoria persistente primaria, §3.5); `REDIS_*` y `MCP_*` parametrizadas y **comentadas** (listas para
+   agentes futuros).
 8. `src/fichas.py` → solo las fichas de `cocinachilena` y `administrador`.
 9. `src/coordinador/` → el catálogo se construye desde `A2A_GRAFOS_LOCALES`; revisar `prompts.py` del
    supervisor (quitar menciones a agentes eliminados).
@@ -161,8 +181,23 @@ recetario/
 
 ### 6.2. Secretos
 - `/etc/recetario.env` (root:client1, 640): `GOOGLE_API_KEY`, `API_KEY` (nuevo), `A2A_BASE=http://127.0.0.1:2026`,
-  `A2A_GRAFOS_LOCALES`, login (`WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL`), `MONITOR_*`, `SMTP_*`, y
-  (comentadas, para después) `REDIS_URL`/`RAG_BACKEND`/`REDIS_INDEX`, `MCP_*`, `PG_DSN`.
+  `A2A_GRAFOS_LOCALES`, login (`WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL`), `MONITOR_*`, `SMTP_*`,
+  **`PG_DSN` ACTIVA** (memoria persistente, §6.5), y **comentadas para después** `REDIS_URL`/`RAG_BACKEND`/
+  `REDIS_INDEX`, `MCP_*`.
+
+### 6.5. Base de datos — PostgreSQL **compartido** (rol/base dedicados)
+PostgreSQL es un servicio **común** del servidor (lo usan otros proyectos). Recetario **reutiliza esa
+instancia** con un rol y base **propios** (aislados). El administrador, una vez en la VPS:
+```bash
+# rol + base dedicados para recetario (la clave se rota después, fuera del chat)
+sudo -u postgres psql -c "CREATE ROLE recetario LOGIN PASSWORD 'rotar';"
+sudo -u postgres psql -c "CREATE DATABASE recetario OWNER recetario;"
+# luego: rotar la clave y escribir PG_DSN en /etc/recetario.env
+#   PG_DSN=postgresql://recetario:<clave>@localhost:5432/recetario
+```
+Con `PG_DSN` presente, el coordinador arranca con `PostgresSaver` (memoria durable); si la conexión
+falla, cae a `InMemorySaver` sin romperse (§3.5). **No se instala ni se toca** el PostgreSQL de los otros
+proyectos: solo se agrega el rol/base `recetario`.
 
 ### 6.3. Publicación
 - Sitio ISPConfig **`recetario.etmk.cl`** (web nuevo) → Redirect **proxy** a `http://127.0.0.1:8801/`.
@@ -188,6 +223,9 @@ recetario/
 2. **RAG de recetarios en documentos** (usar `src/rag/` + Redis; indexar PDFs/MD de recetas).
 3. Rebrand del texto del `administrador` (presentarse como anfitrión del Recetario).
 4. Nuevos agentes de catering (los que usarán Redis y MCP — por eso se conservó la infra).
+5. **(Si lo confirmas, §3.5)** Migrar el **store de la app** (conversaciones, allowlist, despachos,
+   accesos, eventos, perfiles) de SQLite a **PostgreSQL**, para centralizar *toda* la persistencia en
+   Postgres (reescribir `src/memoria/bd.py` a `psycopg`).
 
 ## 9. Riesgos y mitigaciones
 | Riesgo | Mitigación |
@@ -198,12 +236,16 @@ recetario/
 | Referencias colgantes a agentes eliminados | Grep de `meteo`, `reiki`, `viajes`, etc. en prompts/fichas/catálogo antes de cerrar. |
 | DNS del Mac no resuelve `etmk.cl` | Deploy/verificación por **IP** (`69.197.134.192`). |
 | Perder la capacidad Redis/MCP al podar | **Extraer** el RAG a `src/rag/` y **conservar** el adaptador MCP + libs (§3.4). |
+| Interferir con PostgreSQL compartido de otros proyectos | **No** se instala ni reconfigura la instancia; solo **rol/base `recetario`** aislados; `PG_DSN` propio (§6.5). |
+| Postgres caído deja al recetario sin servicio | **Fallback a InMemorySaver** automático (§3.5): sigue operando, sin persistir el hilo hasta que Postgres vuelva. |
 
 ## 10. Checklist antes de construir
 - [ ] Apruebas este plan (o marcas los ajustes).
 - [ ] Confirmas puertos 2026/8800/8801/8802 (o prefieres otros).
 - [ ] Confirmas el nombre del sitio `recetario.etmk.cl`.
 - [ ] Confirmas que el deploy/ISPConfig lo haces tú (sudo) y yo preparo todo + te guío.
+- [ ] **Memoria (§3.5):** ¿v1 solo el **checkpointer en Postgres** (primario + fallback), o también
+      **migrar el store de la app** (conversaciones/allowlist/…) a Postgres ya en el scaffold?
 
 ---
 
