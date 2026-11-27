@@ -1,0 +1,162 @@
+<!--encabezado-grupo-->
+> **Archivo:** `docs/ARQUITECTURA.md`  
+> **Objetivo:** Diagrama arquitectónico técnico de la app (vivo) + protocolo de mantención  
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261118 1300 · **Última modificación:** 20261118 1325
+<!--/encabezado-grupo-->
+
+# Arquitectura técnica — Recetario para Servicios de Catering
+
+Documento **vivo**: refleja la complejidad actual del sistema y se actualiza con cada evolución.
+Este proyecto **deriva de `tarea_2_curso_2`** (mismo grupo): conserva toda la arquitectura del sistema
+multiagente y deja **solo 2 agentes** (`cocinachilena` funcional + `administrador` de recepción). Al
+derivar se **podaron 7 agentes** (machinelearning, mlbioinformatica, bioinformatica, reiki, meteorologia,
+viajes, meteo_mcp) y se migró la **memoria persistente** de SQLite a **PostgreSQL primario (durable) +
+InMem (SQLite `:memory:`) de fallback** (tolerancia total). Las capacidades **RAG** (`src/rag/`) y **MCP**
+(`src/integraciones/mcp_langchain.py`) quedan **conservadas pero sin agente que las use aún**, listas para
+cuando se incorporen nuevos servicios de catering. El coordinador usa **`PostgresSaver`** (si hay
+`PG_DSN`; si falla, cae a `InMemorySaver`) sobre el PostgreSQL **compartido** del VPS, con **rol/base
+dedicados `recetario`** (aislados). Backlog en [`MEJORAS_FUTURAS.md`](MEJORAS_FUTURAS.md). Decisiones:
+[`decisiones/ADR-0001-memoria-corto-plazo.md`](decisiones/ADR-0001-memoria-corto-plazo.md). Coherente con
+[`../README.md`](../README.md) y [`../PLAN.md`](../PLAN.md).
+
+---
+
+## Prompt de mantención (para Claude)
+
+> **Mantén este diagrama al día.** Cada vez que una tarea agregue, quite o cambie un agente, una
+> herramienta con efecto externo, un servicio systemd, una fuente de datos (API/BD) o un flujo entre
+> componentes, **actualiza `docs/ARQUITECTURA.md` en el MISMO cambio**: el diagrama Mermaid, la tabla de
+> componentes, la lista de fuentes externas y la línea "Última revisión". Regla de fidelidad: el
+> diagrama describe lo que está en el código (`src/…`, `deploy/systemd/…`, `langgraph.json`,
+> `src/fichas.py`), no lo aspiracional. Valida la sintaxis Mermaid (sin `end` como id de nodo;
+> `subgraph`/`end` balanceados) antes de commitear. Mantén los IDs de nodo estables para que el diff sea
+> legible. Deja traza en `prompts_ejecutados/` + `respuestas/` como el resto de los cambios.
+
+---
+
+## Diagrama (componentes, flujos y fuentes de datos)
+
+```mermaid
+flowchart TB
+    subgraph CL["Navegador (usuarios)"]
+      CHAT["Chat + Voz · login por sesion"]
+      MON["Monitor / backoffice"]
+    end
+
+    subgraph EDGE["Publicacion · ISPConfig proxy + HTTPS (Let's Encrypt + Force-HTTPS + HSTS)"]
+      P1["recetario.etmk.cl"]
+      P2["monitorrecetario.etmk.cl"]
+    end
+
+    CHAT --> P1
+    MON --> P2
+
+    subgraph APP["VPS web6 · servicios systemd · solo 127.0.0.1"]
+      BFF["recetario-web · BFF (:8811)<br/>sesion PBKDF2+cookie, agrega X-API-Key y X-Usuario"]
+      MONI["recetario-monitor (:8812)<br/>accesos 200/401, eventos, cuota Gemini, /config"]
+      API["recetario-api · FastAPI (:8810)<br/>API_KEY · unico acceso a los agentes"]
+      FICHAS["recetario-fichas · vigilante de agent cards"]
+      subgraph COORD["Coordinador · supervisor (StateGraph)"]
+        GE2["guardia_entrada"] --> SUP2["enrutar (supervisor)"]
+        SUP2 --> CONS["consultar | sin_agente"] --> GS2["guardia_salida"]
+      end
+       subgraph LG["recetario-langgraph · A2A nativo (:2026) · 2 agentes"]
+        A6["cocinachilena · recetas/costeo/nutricion"]
+        A8["administrador · recepcion"]
+      end
+      subgraph CAP["Capacidades conservadas (sin agente que las use aun)"]
+        RAGI["src/rag/ · RAG sobre documentos"]
+        MCPI["src/integraciones/mcp_langchain.py · adaptador MCP"]
+      end
+    end
+
+    P1 --> BFF
+    P2 --> MONI
+    BFF --> API
+    API --> COORD
+    CONS -->|A2A| LG
+
+    subgraph DATA["Persistencia"]
+      PG["PostgreSQL PRIMARIO (durable)<br/>rol/base dedicados 'recetario' (compartido/aislado)<br/>memoria + checkpointer del coordinador (PG_DSN)"]
+      INMEM["InMem (SQLite :memory:) FALLBACK volatil<br/>si Postgres falla, degrada sin romperse"]
+      CFG["Config store SQLite (config.sqlite)<br/>GOOGLE_API_KEY, API_KEY, SMTP_PASS, (REDIS_URL)"]
+      REC["Recetas SQLite (data/recetas_cl.sqlite)<br/>catalogo versionado en git"]
+      USR["Usuarios SQLite (usuarios.sqlite)<br/>login multiusuario (PBKDF2)"]
+    end
+
+    subgraph EXT["Servicios externos"]
+      GEM["Gemini<br/>LLM + embeddings"]
+      SMTP["SMTP etmk.cl<br/>recetario@etmk.cl"]
+    end
+
+    SUP2 -->|decide agente| GEM
+    A6 --> GEM
+    A6 --> REC
+    A8 --> GEM
+    BFF --> USR
+    API -->|memoria durable| PG
+    API -.fallback si Postgres cae.-> INMEM
+    API --> CFG
+    COORD -->|checkpointer si PG_DSN| PG
+    COORD -.InMemorySaver si Postgres cae.-> INMEM
+    MONI --> PG
+    MONI --> CFG
+    API -->|despacho correo| SMTP
+    FICHAS -.re-aplica cards.-> LG
+```
+
+> Convención del diagrama: líneas sólidas = flujo de petición/datos; línea punteada = proceso de
+> soporte o fallback. Las capacidades RAG/MCP quedan presentes pero **sin agente que las invoque aún**
+> (ver [`MEJORAS_FUTURAS.md`](MEJORAS_FUTURAS.md)).
+
+---
+
+## Componentes (código fuente)
+
+| Componente | Servicio | Puerto | Código | Rol |
+|---|---|---|---|---|
+| Chat + Voz (BFF) | `recetario-web` | 8811 | `src/canales/web.py` | Login por sesión, proxy server-side con `X-API-Key`/`X-Usuario` |
+| Monitor | `recetario-monitor` | 8812 | `src/canales/monitor.py` | Accesos, eventos, cuota Gemini, `/config` |
+| Gateway | `recetario-api` | 8810 | `src/api/app.py` | FastAPI protegido por `API_KEY`; único acceso a agentes |
+| Coordinador | (en gateway) | — | `src/coordinador/` | Supervisor: guardias + ruteo por turno |
+| Agentes A2A | `recetario-langgraph` | 2026 | `src/agente_cocinachilena/`, `src/agente_administrador/` | 2 grafos LangGraph (A2A nativo; en local por defecto `:2024`) |
+| Vigilante fichas | `recetario-fichas` | — | `tools/configurar_fichas.py` | Re-aplica las agent cards de `src/fichas.py` |
+| Memoria | — | — | `src/memoria/bd.py` | PostgreSQL primario (durable) + InMem fallback: conversaciones, allowlist, despachos, accesos, eventos, perfiles |
+| Config / Usuarios | — | — | `src/config/` | `ajustes.py` (config.sqlite), `bootstrap.py`, `usuarios.py` (usuarios.sqlite), `estado.py` |
+| RAG (infra reusable) | — | — | `src/rag/` | API `cargar/buscar/disponible`; backend local InMemoryVectorStore o Redis. **CONSERVADO, sin agente aún** |
+| Adaptador MCP | — | externo | `src/integraciones/mcp_langchain.py` | Cliente MCP asíncrono → `StructuredTool`. **CONSERVADO, sin agente aún** |
+
+## Agentes y sus fuentes de datos
+
+| Agente | Fuente | Tipo |
+|---|---|---|
+| cocinachilena | recetas/costeo/nutrición (`data/recetas_cl.sqlite` + reglas) | **real** (dato del producto) |
+| administrador | fichas del resto de agentes | interno |
+
+> *(Origen: en `tarea_2_curso_2` había 9 agentes; al derivar el Recetario se **podaron 7**
+> —machinelearning, mlbioinformatica, bioinformatica, reiki, meteorologia, viajes, meteo_mcp—.)*
+
+## Fuentes externas
+
+- **Gemini** (`GOOGLE_API_KEY`): LLM del supervisor y agentes + embeddings (los usa el RAG cuando se active).
+- **SMTP** (`recetario@etmk.cl`): despacho de correo (allowlist).
+- **Conservadas para después (hoy COMENTADAS en `.env`/deploy, sin agente que las use):**
+  - **RAG sobre documentos** (`src/rag/`): backend local InMemoryVectorStore o **Redis** (`REDIS_URL`),
+    índice configurable por `REDIS_INDEX` (def. `recetario_rag`), seleccionable con `RAG_BACKEND`.
+  - **MCP** (`src/integraciones/mcp_langchain.py`): servidor MCP de dominio por Streamable HTTP; Bearer
+    por `MCP_*`. Se activa al incorporar servicios de catering.
+
+## Seguridad (resumen)
+
+- Gateway con `API_KEY` (único acceso a agentes); agentes y gateway solo en `127.0.0.1`.
+- BFF con login multiusuario (PBKDF2 + cookie `HttpOnly+SameSite=Lax+Secure`, anti-fuerza-bruta).
+- Guardrails de entrada/salida en el coordinador; la respuesta de un agente es **dato**, no instrucción.
+- Secretos fuera del repo (`.env`/`/etc/recetario.env` o el config store); correo solo a la allowlist.
+- Publicación con **SSL Let's Encrypt + Force-HTTPS + HSTS**; el backend (langgraph, api) escucha solo en
+  `127.0.0.1`.
+
+## Despliegue
+
+`local (repo) → deploy/deploy_local_a_vps.sh (rsync) → VPS web6 → reinicio de servicios recetario-* → commit/push`.
+Detalle en [`deploy/README-RECETARIO.md`](../deploy/README-RECETARIO.md).

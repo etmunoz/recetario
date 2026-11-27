@@ -1,0 +1,25 @@
+# --8<-- encabezado-grupo
+# Archivo: deploy/systemd/recetario-fichas.service
+# Objetivo: Servicio systemd · vigilante que re-aplica las fichas (agent cards) cuando langgraph las borra.
+# Proyecto: Recetario para Servicios de Catering (aislado de t2c2-*; puertos y env propios).
+# Nota: User/Group y rutas deben coincidir con el sitio ISPConfig que aloje recetario/ (se confirma al desplegar).
+# --8<-- fin-encabezado-grupo
+[Unit]
+Description=Recetario - vigilante de fichas (re-aplica agent cards)
+After=recetario-langgraph.service
+Requires=recetario-langgraph.service
+
+[Service]
+User=web6
+Group=client1
+WorkingDirectory=/var/www/clients/client1/web6/home/etmkuseretmk2/recetario
+Environment=HOME=/var/www/clients/client1/web6/home/etmkuseretmk2
+Environment=PATH=/var/www/clients/client1/web6/home/etmkuseretmk2/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/etc/recetario.env
+ExecStartPre=/bin/sh -c "until curl -sf -o /dev/null http://127.0.0.1:2026/ok; do sleep 2; done"
+ExecStart=/var/www/clients/client1/web6/home/etmkuseretmk2/.local/bin/uv run python tools/configurar_fichas.py --vigilar
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

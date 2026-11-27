@@ -1,0 +1,10 @@
+{
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "agente_cocinachilena": "./src/agente_cocinachilena/graph.py:graph",
+    "agente_administrador": "./src/agente_administrador/graph.py:graph"
+  },
+  "env": ".env"
+}

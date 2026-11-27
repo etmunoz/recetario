@@ -1,0 +1,129 @@
+===============================================================================
+ RECETARIO PARA SERVICIOS DE CATERING — Sistema multi-agente A2A (chat + voz + correo)
+ Grupo: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+ Repositorio: https://github.com/etmunoz/recetario   (público)
+ Origen: deriva de tarea_2_curso_2 (mismo grupo); conserva toda la arquitectura.
+===============================================================================
+
+QUÉ ES ESTE REPOSITORIO
+-----------------------
+Asistente **multiagente A2A** para un **servicio de catering**: responde recetas de
+cocina chilena, muestra ingredientes, calcula el costo por porción (CLP) y da una
+estimación nutricional, por **chat** o por **voz**, con **despacho por correo** a
+destinatarios registrados. Todo en español, horarios en `America/Santiago`.
+
+Este proyecto **deriva de `tarea_2_curso_2`** (mismo grupo). Conserva TODA la
+arquitectura de aquel sistema multiagente (coordinador/supervisor, gateway FastAPI,
+canal web + voz, correo, monitor, memoria, guardrails, capacidades RAG/MCP) y deja
+**solo 2 agentes**: uno funcional (`cocinachilena`) y el `administrador` de recepción.
+Los otros 7 agentes de la tarea original (meteorología, reiki, bioinformática,
+ML-bioinformática, machine learning, viajes y meteo_mcp) se **podaron**. Está pensado
+para **sumar más agentes de catering después** sin tocar la base.
+
+
+LOS 2 AGENTES
+-------------
+  * cocinachilena (FUNCIONAL): recetas chilenas, ingredientes, costeo por
+    ingrediente/total/por persona (CLP), recomendación por restricción (vegetariano,
+    vegano, sin gluten, económica) y estimación nutricional (kcal). Datos reales en
+    data/recetas_cl.sqlite (se reconstruye solo).
+  * administrador (RECEPCIÓN): da la bienvenida, responde preguntas meta
+    ("¿qué agentes hay?", "ayuda") y SUGIERE a qué agente preguntar; NO invoca a otros.
+
+  El SUPERVISOR vive en el coordinador (nodo `enrutar`), no en el administrador:
+  es un StateGraph (guardia_entrada → enrutar → consultar | sin_agente → guardia_salida)
+  que elige 1 agente del catálogo y lo invoca por A2A, con ruteo por turno y guardrails
+  de entrada/salida.
+
+
+ACCESO (VPS, se puede probar en vivo)
+-------------------------------------
+  * Aplicación (chat + voz):   https://recetario.etmk.cl/
+  * Interacción por voz:        https://recetario.etmk.cl/voz   (Chrome/Edge + micrófono)
+  * Monitor / backoffice:       https://monitorrecetario.etmk.cl/
+
+  El sitio tiene login por usuario (multiusuario: ezequiel=admin, gustavo, fabio,
+  cristobal, jose). Las CREDENCIALES de acceso para el equipo docente están en el archivo:
+
+        >>>  CREDENCIALES.txt  <<<   (adjunto al ZIP de entrega)
+
+  IMPORTANTE: lea ese archivo para obtener los accesos. NO está en el repositorio
+  público por seguridad; se entrega solo adjunto al ZIP. La entrega también es
+  reproducible en LOCAL (ver README.md).
+
+SEGURIDAD (protecciones incorporadas)
+-------------------------------------
+  * Gateway FastAPI protegido por API_KEY: es el ÚNICO acceso a los agentes;
+    sin clave válida responde 401. Se demuestra acceso permitido (200) y
+    rechazado (401).
+  * Los agentes y el gateway escuchan SOLO en 127.0.0.1 (no se exponen).
+  * Login multiusuario: claves con PBKDF2+salt, clave inicial única con cambio
+    obligatorio, cookie HttpOnly+SameSite+Secure (8 h), anti-fuerza-bruta, HTTPS forzado.
+  * Guardrails de entrada/salida en el coordinador (incluye defensa anti-ofuscación);
+    la respuesta de un agente se trata como DATO, nunca como instrucción.
+  * Correo solo a una allowlist (nunca auto-envío). Buzón recetario@etmk.cl.
+  * SECRETOS FUERA DEL REPOSITORIO: claves y tokens viven en /etc/recetario.env del VPS
+    o en el almacén de config; en el repo solo hay .env.example con valores ficticios.
+
+MEMORIA PERSISTENTE (tolerancia total)
+--------------------------------------
+  * PostgreSQL PRIMARIO (durable) + InMem (SQLite :memory:) como FALLBACK volátil.
+    Cubre conversaciones, destinatarios (allowlist), despachos, accesos, eventos de
+    usuario y perfiles (src/memoria/bd.py, variable PG_DSN). Si Postgres falla, degrada a
+    memoria volátil y sigue operando. El checkpointer del coordinador hace lo mismo:
+    PostgresSaver con PG_DSN, y cae a InMemorySaver si falla.
+  * PostgreSQL es un servicio COMPARTIDO del VPS; recetario usa un rol/base dedicados
+    `recetario` (aislados): no instala ni toca la instancia de otros proyectos.
+  * Se quedan en SQLite (NO migran): data/recetas_cl.sqlite (catálogo versionado en git),
+    config.sqlite (almacén de config) y usuarios.sqlite (login).
+
+PUERTOS (todo en 127.0.0.1)
+---------------------------
+  * langgraph dev  : 2026  (en LOCAL por defecto :2024)
+  * gateway FastAPI: 8810
+  * web BFF        : 8811
+  * monitor        : 8812
+
+ARCHIVOS RELEVANTES (rutas)
+---------------------------
+  Documentación principal:
+    README.md .............. visión, integrantes/aportes, cómo instalar/levantar/probar
+    PLAN.md ................ plan maestro del proyecto (qué se conserva, qué se poda)
+    AGENTS.md .............. arquitectura y reglas de trabajo del sistema
+    ARQUITECTURA.txt ....... diagrama de arquitectura en texto (ASCII): visión rápida
+    docs/ARQUITECTURA.md ... diagrama técnico (vivo, Mermaid): componentes, flujos, fuentes
+    docs/APRENDIZAJES.md ... aprendizajes acumulados del proyecto
+    docs/decisiones/ADR-0001-memoria-corto-plazo.md ... decisión de memoria del coordinador
+    docs/MEJORAS_FUTURAS.md  backlog de mejoras
+
+  Código (src/):
+    src/agente_cocinachilena/ ..... agente funcional (graph.py, herramientas.py, prompts.py)
+    src/agente_administrador/ ..... agente de recepción (orienta, no rutea)
+    src/coordinador/ .............. SUPERVISOR (guardias + ruteo por turno; checkpointer Postgres/InMem)
+    src/api/app.py ................ gateway FastAPI (API_KEY)
+    src/canales/web.py ............ frontend web (chat + VOZ, login por sesión)
+    src/canales/monitor.py ........ monitor (accesos 200/401, eventos, cuota, /config)
+    src/canales/correo.py ......... despacho de correo (allowlist)
+    src/memoria/bd.py ............. store de la app (PostgreSQL primario + InMem fallback)
+    src/config/ ................... almacén de config (config.sqlite) y login (usuarios.sqlite)
+    src/rag/ ...................... infra RAG reusable (CONSERVADA, aún sin agente que la use)
+    src/integraciones/mcp_langchain.py ... adaptador MCP (CONSERVADO, aún sin agente que lo use)
+
+  Despliegue:
+    deploy/README-RECETARIO.md ....... guía de despliegue (servicios systemd + proxy HTTPS)
+    deploy/CHECKLIST-ACTIVACION.md ... checklist de activación en la VPS
+    deploy/deploy_local_a_vps.sh ..... script de despliegue local -> VPS
+
+  Herramientas (tools/):
+    tools/configurar_fichas.py ... aplica las fichas (agent cards) a los agentes
+
+BITÁCORA (mejoras sucesivas, trazabilidad completa)
+---------------------------------------------------
+  Cada cambio queda registrado como prompt + salida + evidencia:
+    prompts_ejecutados/ ... el prompt de cada paso (qué se pidió)
+    respuestas/ ........... la salida de cada paso (qué se hizo y cómo se verificó)
+    evidencias/ ........... la evidencia asociada
+
+-------------------------------------------------------------------------------
+ Para instalar y levantar el sistema (local o en servidor), ver README.md.
+-------------------------------------------------------------------------------

@@ -1,0 +1,79 @@
+                         SISTEMA MULTIAGENTE A2A
+  ====================================================================
+
+                         +------------------------+
+                         |        USUARIOS        |
+                         |    Chat web / Voz      |
+                         +-----------+------------+
+                                     |
+                                     v
+                         +------------------------+
+                         |      FRONTEND WEB      |
+                         | HTTPS / Login / STT-TTS|
+                         +-----------+------------+
+                                     |
+                                     v
+                         +------------------------+
+                         |    GATEWAY FASTAPI     |
+                         | API KEY / Autorizacion |
+                         +-----------+------------+
+                                     |
+                                     v
+                         +------------------------+
+                         |     SUPERVISOR A2A     |
+                         | Ruteo / Guardrails     |
+                         | Contexto / Coordinacion|
+                         +-----------+------------+
+                                     |
+                        +------------+------------+
+                        |                         |
+                        v                         v
+              +-----------------------+ +-----------------------+
+              |    Cocina chilena     | |     Administrador     |
+              | recetas/costeo/nutri. | |  recepcion / orienta  |
+              +-----------+-----------+ +-----------------------+
+                          |
+                          v
+              +-----------------------+
+              |   Catalogo de recetas |
+              |  data/recetas_cl.sqlite|
+              +-----------------------+
+
+    (Conservado para despues, sin agente que lo use aun:
+       RAG sobre documentos -> src/rag/ (backend local o Redis)
+       Adaptador MCP ........ src/integraciones/)
+
+  ====================================================================
+                       SERVICIOS TRANSVERSALES
+  ====================================================================
+
+    +-------------------+ +-------------------+ +-------------------+
+    |   Persistencia    | |  Monitorizacion   | |      Correo       |
+    | PostgreSQL+InMem  | |    Backoffice     | |     Allowlist     |
+    +-------------------+ +-------------------+ +-------------------+
+
+    (*) Persistencia (memoria):
+        - PostgreSQL ...... PRIMARIO y DURABLE. Store de la app (conversaciones,
+                            allowlist, despachos, accesos, eventos, perfiles) y
+                            checkpointer del hilo del coordinador. Instancia COMPARTIDA
+                            de la VPS; recetario usa rol/base dedicados 'recetario'.
+        - InMem ........... FALLBACK volatil (tolerancia total): si la conexion a
+                            PostgreSQL falla, el store y el checkpointer degradan a
+                            memoria en RAM y el sistema sigue operando.
+        - SQLite .......... solo catalogo de recetas (data/recetas_cl.sqlite),
+                            config (config.sqlite) y usuarios/login (usuarios.sqlite).
+
+    +-------------------+ +-------------------+ +-------------------+
+    |     Seguridad     | |   Configuracion   | | Registro de eventos|
+    |    Guardrails     | |     Secretos      | |    Trazabilidad   |
+    +-------------------+ +-------------------+ +-------------------+
+
+  ====================================================================
+                         INFRAESTRUCTURA
+  ====================================================================
+
+    +---------------------------------------------------------------+
+    |                         VPS DEDICADA                          |
+    |                                                               |
+    |   Proxy HTTPS | systemd | Servicios locales | 127.0.0.1       |
+    +---------------------------------------------------------------+

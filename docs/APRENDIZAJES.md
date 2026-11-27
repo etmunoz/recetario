@@ -70,7 +70,7 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   `*-fichas`.
 
 ## 3. Secretos y accesos
-- **`/etc/<proyecto>.env`** en la VPS (p. ej. `/etc/t2c2.env`) es `root:client1 640`: `web6` lo **lee**
+- **`/etc/<proyecto>.env`** en la VPS (p. ej. `/etc/recetario.env`) es `root:client1 640`: `web6` lo **lee**
   (está en el grupo `client1`), pero **no** lee `/etc` de otros proyectos ni `/opt/...` (son de `root`).
 - **Leer un secreto sin exponerlo:** `grep '^VAR=' /etc/x.env | cut -d= -f2-` dentro de un `$( )` y
   **no** hacer `echo` del valor; o escribir con `... | sudo tee -a` / redirección a archivo.

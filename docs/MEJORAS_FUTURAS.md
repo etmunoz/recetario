@@ -1,0 +1,68 @@
+<!--encabezado-grupo-->
+> **Archivo:** `docs/MEJORAS_FUTURAS.md`  
+> **Objetivo:** Backlog de mejoras futuras (ideas acordadas, no implementadas aún)  
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261118 1320 · **Última modificación:** 20261127 1245
+<!--/encabezado-grupo-->
+
+# Mejoras futuras (backlog)
+
+Ideas acordadas pero **no implementadas** aún. Alineado con [`../PLAN.md`](../PLAN.md) §8. Al tomar una,
+dejar su registro en `prompts_ejecutados/` + `respuestas/` y actualizar [`ARQUITECTURA.md`](ARQUITECTURA.md).
+
+## 1. Renombrar `agente_cocinachilena → agente_recetario` y abrir a recetas del mundo
+
+- **Estado hoy:** el agente funcional se llama `cocinachilena` y su prompt/datos están acotados a cocina
+  **chilena** (`data/recetas_cl.sqlite`).
+- **Propuesta:** renombrar a `agente_recetario` y **abrir prompt/datos a recetas del mundo** (no solo
+  Chile), sin perder el costeo en CLP ni la estimación nutricional. Actualizar `langgraph.json`,
+  `A2A_GRAFOS_LOCALES`, las fichas (agent cards) y la documentación.
+
+## 2. RAG de recetarios sobre documentos
+
+- **Estado hoy:** la **infra RAG** (`src/rag/`, API `cargar/buscar/disponible`, backend local
+  InMemoryVectorStore o Redis) está **conservada pero sin agente que la use** (en `.env`/deploy va
+  COMENTADA: `RAG_BACKEND`/`REDIS_URL`/`REDIS_INDEX` con índice por defecto `recetario_rag`).
+- **Propuesta:** indexar PDFs/MD de recetarios y que un agente consulte ese índice. Requiere activar el
+  backend (local o **Redis**) y rotar la `REDIS_URL` por el almacén de config (ver `deploy/set_redis_url.sh`).
+
+## 3. Incorporar nuevos servicios de catering (Redis y MCP)
+
+- Sumar **nuevos agentes** de catering (los que usarán **Redis** para el RAG y **MCP** para fuentes
+  externas de dominio — por eso se conservó la infra `src/rag/` y `src/integraciones/mcp_langchain.py`).
+  En `.env`/deploy, las variables `RAG_BACKEND`/`REDIS_URL`/`REDIS_INDEX` y `MCP_*` quedan comentadas y se
+  activan al incorporar cada servicio.
+
+## 4. Rebrand del texto del `administrador`
+
+- El texto de auto-presentación del `administrador` todavía dice «tarea2curso2» (se dejó TAL CUAL por
+  ahora). Reescribirlo para que se presente como **anfitrión del Recetario para Servicios de Catering**.
+
+## 5. ✅ HECHO — Memoria persistente en PostgreSQL (primario) + InMem (fallback)
+
+- La memoria persistente se **migró de SQLite a PostgreSQL primario (durable)** con **InMem
+  (SQLite `:memory:`) de fallback volátil** = tolerancia total (conversaciones, destinatarios, despachos,
+  accesos, eventos, perfiles — `src/memoria/bd.py`, `PG_DSN`). El **checkpointer del coordinador** usa
+  `PostgresSaver` con `PG_DSN` y cae a `InMemorySaver` si falla. PostgreSQL es un servicio **compartido**
+  del VPS; recetario usa **rol/base dedicados `recetario`** (aislados).
+- **Decisión formal:** [`decisiones/ADR-0001-memoria-corto-plazo.md`](decisiones/ADR-0001-memoria-corto-plazo.md).
+
+## 6. (Opcional, no en v1) Mover `config.sqlite` y `usuarios.sqlite` a PostgreSQL
+
+- Se **quedan en SQLite** (no migran en v1): `config.sqlite` (almacén de config de `ajustes.py`) y
+  `usuarios.sqlite` (login), además de `data/recetas_cl.sqlite` (catálogo = dato del producto, versionado
+  en git). Si se quisiera **literalmente todo** en Postgres, mover config/usuarios es trabajo futuro. (El
+  store de memoria ya va en Postgres, §5.)
+
+## 7. Durabilidad de los hilos de los AGENTES (no solo el coordinador)
+
+- Los agentes corren bajo `langgraph dev` (`langgraph-api`), cuya persistencia de hilos es **en memoria**
+  (runtime `inmem`). Para que el contexto de cada agente sobreviva reinicios haría falta `langgraph up`
+  (Docker, con su propia base) — más pesado. Evaluar si se justifica.
+
+## 8. Hardening de PostgreSQL: `listen_addresses = 'localhost'`
+
+- Si el PostgreSQL compartido escucha en `0.0.0.0:5432`, conviene fijar `listen_addresses = 'localhost'`
+  (y revisar `pg_hba.conf`) para que ni siquiera escuche hacia afuera; recetario solo lo usa en
+  `localhost`. Cambio en el VPS (con reinicio de `postgresql`), coordinado con los demás proyectos que
+  comparten la instancia.

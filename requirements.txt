@@ -1,0 +1,40 @@
+# --8<-- encabezado-grupo
+# Archivo: requirements.txt
+# Objetivo: Dependencias del proyecto (pip). Fuente de verdad: pyproject.toml (gestionado con uv).
+# Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2).
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261110 1514
+# Última modificación: 20261127
+# --8<-- fin-encabezado-grupo
+
+# runtime del agente (familia LangChain 1.x)
+langchain>=1.3,<2
+langchain-core>=1.6,<2
+langgraph>=1.2,<2
+langchain-google-genai>=4.3,<5
+pydantic>=2.7,<3
+fastapi>=0.110
+uvicorn>=0.29
+python-dotenv>=1.0
+httpx>=0.27
+# servidor local de LangGraph (expone A2A en /a2a/{assistant_id})
+langgraph-cli[inmem]>=0.4
+langgraph-api>=0.15.1
+# consumir agentes (langgraph_sdk + protocolo A2A)
+langgraph-sdk>=0.4
+a2a-sdk>=1.2
+# Cliente oficial MCP usado por la integración propia con LangChain/LangGraph (capacidad conservada).
+mcp==2.3.0
+# memoria persistente: PostgreSQL primario (durable) + InMem fallback (src/memoria/bd.py y checkpointer)
+psycopg[binary]>=3.2
+psycopg-pool>=3.2
+langgraph-checkpoint-postgres>=3.2,<4
+# pruebas y notebooks
+pytest>=8
+nbformat>=5.10
+ipykernel>=6
+# RAG sobre documentos (infra reusable en src/rag/): Redis como vector store + carga de documentos
+langchain-redis>=0.2
+redis>=5
+pypdf>=5
+langchain-text-splitters>=0.3

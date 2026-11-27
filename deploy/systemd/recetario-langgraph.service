@@ -1,0 +1,24 @@
+# --8<-- encabezado-grupo
+# Archivo: deploy/systemd/recetario-langgraph.service
+# Objetivo: Servicio systemd · langgraph dev con los 2 agentes locales (A2A nativo, :2026).
+# Proyecto: Recetario para Servicios de Catering (aislado de t2c2-*; puertos y env propios).
+# Nota: User/Group y rutas deben coincidir con el sitio ISPConfig que aloje recetario/ (se confirma al desplegar).
+# --8<-- fin-encabezado-grupo
+[Unit]
+Description=Recetario - langgraph dev (2 agentes A2A, :2026)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=web6
+Group=client1
+WorkingDirectory=/var/www/clients/client1/web6/home/etmkuseretmk2/recetario
+Environment=HOME=/var/www/clients/client1/web6/home/etmkuseretmk2
+Environment=PATH=/var/www/clients/client1/web6/home/etmkuseretmk2/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/etc/recetario.env
+ExecStart=/var/www/clients/client1/web6/home/etmkuseretmk2/.local/bin/uv run langgraph dev --no-browser --host 127.0.0.1 --port 2026
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

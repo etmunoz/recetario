@@ -1,27 +1,41 @@
-# Secretos y entorno — NUNCA al repo
+# --8<-- encabezado-grupo
+# Archivo: .gitignore
+# Objetivo: Archivos y carpetas ignorados por git.
+# Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2).
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261110 1450
+# Última modificación: 20261112 1508
+# --8<-- fin-encabezado-grupo
+
+# entorno y claves
 .env
-.env.local
-.env.*
-/etc/recetario.env
-CREDENCIALES.txt
-
-# Datos/estado/logs
-*.sqlite
-*.sqlite-*
-# …pero el catálogo de recetas SÍ se versiona (es dato del producto):
-!data/recetas_cl.sqlite
-logs/
-/run/
-
-# Python / venv / caché
 .venv/
 __pycache__/
 *.pyc
-.pytest_cache/
+# langgraph / notebooks
 .langgraph_api/
-
-# macOS / editor
+.ipynb_checkpoints/
+# uv
+uv.lock.bak
+# SO / editores
 .DS_Store
+.idea/
+.vscode/
 
-# Apaño de arranque local (si se usa), no es parte de la entrega
+# empaquetado de entrega
+dist/
+
+# BD SQLite generada (se reconstruye sola)
+data/*.sqlite
+# excepción: el catálogo de recetas es dato del producto y SÍ se versiona
+!data/recetas_cl.sqlite
+logs/
+
+# Credenciales del coordinador: local + en el zip, NUNCA en git
+CLAVE-COORDINADOR.txt
+
+# Apaño de arranque LOCAL (excluye meteo_mcp por cryptography en Mac); no es parte de la entrega
 langgraph.local.json
+
+# Credenciales de acceso al sitio en vivo (entrega al evaluador por vía privada; NUNCA al repo)
+CREDENCIALES.txt

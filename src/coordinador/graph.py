@@ -1,0 +1,359 @@
+# --8<-- encabezado-grupo
+# Archivo: src/coordinador/graph.py
+# Objetivo: Coordinador · un SUPERVISOR que enruta la pregunta al agente remoto que corresponde.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261110 1933
+# Última modificación: 20261111 2049
+# --8<-- fin-encabezado-grupo
+
+"""Coordinador · un SUPERVISOR que enruta la pregunta al agente remoto que corresponde.
+
+Patrón supervisor (no handoff): un grafo LangGraph lee el catálogo de agentes (sus
+Agent Cards, locales y de compañeros vía `URLS_AGENTES`), decide a quién mandar la
+pregunta y reenvía por A2A. La respuesta del agente remoto es un DATO: se devuelve
+etiquetada como `[Nombre] …`, no se obedece.
+
+  guardia_entrada ─(ok)─▶ enrutar ─(elige)─▶ consultar ─┐
+        │                       └─("ninguno")─▶ sin_agente ─┤
+        └─(bloqueado)──────────────────────────────────────┴─▶ guardia_salida ─▶ END
+
+Guardrails: guardia_entrada (entrada), guardia_salida (salida, común a todo camino),
+y en `consultar` el guardrail A2A (respuesta remota = dato). El catálogo se acota con el
+allow-list `A2A_AGENTES_PERMITIDOS` (ver catalogo.py).
+"""
+from __future__ import annotations
+
+import operator
+import os
+import re
+from typing import Annotated, TypedDict
+
+from dotenv import load_dotenv
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+
+from src.coordinador import a2a, auth, guardrails
+from src.coordinador.catalogo import construir_catalogo, texto_catalogo
+from src.coordinador.prompts import SYSTEM_SUPERVISOR
+
+load_dotenv()
+
+from src.config import bootstrap  # noqa: F401,E402  (ajustes web -> entorno; .env gana)
+modelo = ChatGoogleGenerativeAI(model=os.environ.get("MODELO", "gemini-3.5-flash-lite"))
+
+# (thread_id, nombre_agente) → contextId fijo, para que cada remoto recuerde su hilo.
+_ctx: dict[tuple[str, str], str] = {}
+
+
+class Decision(BaseModel):
+    """Objetivo: salida estructurada del supervisor. Campos: agente (str) elegido o 'ninguno';
+    motivo (str) una frase con la razón."""
+
+    agente: str = Field(description="Nombre EXACTO del catálogo, o 'ninguno'.")
+    motivo: str = Field(description="Una frase: por qué ese agente.")
+
+
+class Estado(TypedDict):
+    """Objetivo: estado del grafo coordinador. Campos: messages (conversación), elegido (agente),
+    motivo, respuesta final, bloqueado (lo frenó el guardrail de entrada), ruta (pasos recorridos:
+    guardia_entrada/supervisor/agente_local/agente_remoto/agente_no_disponible/sin_agente)."""
+
+    messages: Annotated[list, operator.add]
+    elegido: str
+    motivo: str
+    respuesta: str
+    origen: str
+    bloqueado: bool
+    ruta: Annotated[list[str], operator.add]
+    agente_previo: str  # agente del turno anterior (memoria durable); lo setea el gateway por turno
+    usuario: str        # login del usuario (lo setea el gateway); se pasa como contexto al administrador
+
+
+def _responder_local(graph_name: str, pregunta: str, thread: str) -> str:
+    """Objetivo: responder con la RÉPLICA LOCAL en proceso de un agente (fallback cuando el túnel
+    remoto no está). Importa `src.<graph_name>.graph` y lo invoca. Salida: str (texto) o ''."""
+    import importlib  # noqa: PLC0415
+
+    mod = importlib.import_module(f"src.{graph_name}.graph")
+    r = mod.graph.invoke({"messages": [HumanMessage(content=pregunta)]},
+                         {"configurable": {"thread_id": f"local-{thread}"}})
+    msg = r["messages"][-1].content
+    if isinstance(msg, list):
+        return " ".join(p.get("text", "") for p in msg if isinstance(p, dict)).strip()
+    return msg or ""
+
+
+def _ultimo_texto(messages: list) -> str:
+    """Objetivo: obtener el texto del último mensaje del usuario.
+    Entradas: messages (list) de mensajes (objetos o dicts).
+    Salida: str — el contenido de texto (o '')."""
+    for m in reversed(messages):
+        contenido = getattr(m, "content", None) if not isinstance(m, dict) else m.get("content")
+        if contenido:
+            if isinstance(contenido, str):
+                return contenido
+            return " ".join(p.get("text", "") for p in contenido if isinstance(p, dict))
+    return ""
+
+
+def _historial_breve(messages: list, n: int = 4) -> str:
+    """Objetivo: los últimos turnos (SIN el mensaje actual) como contexto para el supervisor, para que
+    las preguntas de seguimiento mantengan el agente del turno anterior. Salida: str (o '')."""
+    prev = messages[:-1] if messages else []
+    lineas = []
+    for m in prev[-n:]:
+        contenido = getattr(m, "content", None) if not isinstance(m, dict) else m.get("content")
+        rol = getattr(m, "type", None) if not isinstance(m, dict) else m.get("role", "")
+        if not contenido:
+            continue
+        if isinstance(contenido, list):
+            contenido = " ".join(p.get("text", "") for p in contenido if isinstance(p, dict))
+        etiqueta = "Usuario" if rol in ("human", "user") else "Asistente"
+        lineas.append(f"{etiqueta}: {str(contenido)[:200]}")
+    return "\n".join(lineas)
+
+
+def guardia_entrada(estado: Estado) -> dict:
+    """Objetivo (nodo): guardrail de ENTRADA. Frena preguntas vacías, demasiado largas o con
+    patrones de inyección/jailbreak ANTES de llamar al LLM o a un agente.
+    Entradas: estado (Estado) con los messages.
+    Salida: dict — si pasa {bloqueado:False, ruta:['guardia_entrada']}; si no, además
+    {respuesta (el aviso), messages}."""
+    v = guardrails.revisar_entrada(_ultimo_texto(estado["messages"]))
+    if v.ok:
+        return {"bloqueado": False, "ruta": ["guardia_entrada"]}
+    return {"bloqueado": True, "respuesta": v.mensaje, "ruta": ["guardia_entrada:bloqueado"]}
+
+
+def _normalizar_elegido(agente: str, catalogo: list) -> str:
+    """Objetivo: mapear lo que devolvió el supervisor al nombre EXACTO de un agente del catálogo,
+    tolerando 'Nombre: descripción' u otras variantes; o 'ninguno'. Así el ruteo no se cae por una
+    pequeña diferencia de formato en la salida del LLM. Salida: str."""
+    agente = (agente or "").strip()
+    if not agente or agente.lower() in ("ninguno", "none", "ningún agente", "ningun agente"):
+        return "ninguno"
+    nombres = [a.nombre for a in catalogo]
+    if agente in nombres:
+        return agente
+    base = agente.split(":")[0].strip()  # "Nombre: descripción" → "Nombre"
+    if base in nombres:
+        return base
+    for n in nombres:  # el nombre del catálogo es prefijo de lo devuelto (o viceversa)
+        if agente.startswith(n) or base.startswith(n) or n.startswith(base):
+            return n
+    return "ninguno"
+
+
+# Preguntas de seguimiento muy cortas ("¿y en Santiago?", "y el precio?", "y allá?").
+_RE_SEGUIMIENTO = re.compile(r"^\s*¿?\s*y\s+\w", re.IGNORECASE)
+
+
+def _agente_previo(messages: list, nombres: list[str]) -> str | None:
+    """Objetivo: nombre del último agente que respondió (marca '[Agente de X]' en un AIMessage), si
+    está en el catálogo. Sirve para que un seguimiento corto mantenga ese agente. Salida: str | None."""
+    for m in reversed(messages[:-1] if messages else []):
+        rol = getattr(m, "type", None) if not isinstance(m, dict) else m.get("role", "")
+        if rol not in ("ai", "assistant"):
+            continue
+        contenido = getattr(m, "content", None) if not isinstance(m, dict) else m.get("content")
+        if isinstance(contenido, list):
+            contenido = " ".join(p.get("text", "") for p in contenido if isinstance(p, dict))
+        mt = re.match(r"\s*\[([^\]]+)\]", contenido or "")
+        if mt and mt.group(1) in nombres:
+            return mt.group(1)
+    return None
+
+
+def enrutar(estado: Estado) -> dict:
+    """Objetivo (nodo): el supervisor decide a qué agente mandar la pregunta leyendo el catálogo.
+    Ante una pregunta de SEGUIMIENTO corta, mantiene (de forma determinista) el agente del turno
+    anterior. Entradas: estado (Estado) con los messages. Salida: {elegido, motivo, ruta:['supervisor']}."""
+    pregunta = _ultimo_texto(estado["messages"])
+    catalogo = construir_catalogo()
+    nombres = [a.nombre for a in catalogo]
+    # Seguimiento corto ("¿y en Santiago?"): el agente del turno anterior es una PISTA para el supervisor,
+    # NO un atajo que saltee el ruteo. Antes se reusaba a ciegas y un seguimiento que cambiaba de dominio
+    # (p. ej. "¿y en Santiago de Compostela?") se quedaba en meteorología de Chile y no podía responder.
+    # Fuente DURABLE del previo: 'agente_previo' lo pone el gateway desde el store SQLite (sobrevive
+    # reinicios); como respaldo, se infiere de los mensajes del hilo en memoria.
+    previo = (estado.get("agente_previo") or "").strip() or (_agente_previo(estado["messages"], nombres) or "")
+    es_seguimiento = len(pregunta.split()) <= 6 and bool(_RE_SEGUIMIENTO.match(pregunta))
+    historial = _historial_breve(estado["messages"])
+    humano = f"Catálogo de agentes:\n{texto_catalogo(catalogo)}\n\n"
+    if historial:
+        humano += f"<historial>\n{historial}\n</historial>\n\n"
+    if previo in nombres:
+        marca = "Esta parece una pregunta de SEGUIMIENTO. " if es_seguimiento else ""
+        humano += (f"<pista>{marca}El agente del turno anterior fue «{previo}». Si el seguimiento aplica "
+                   "al mismo agente, manténlo; si el nuevo lugar, entidad o tema corresponde a OTRO "
+                   "agente del catálogo, elige ese.</pista>\n\n")
+    humano += f"Pregunta del usuario:\n{pregunta}"
+    d = modelo.with_structured_output(Decision).invoke([
+        SystemMessage(content=SYSTEM_SUPERVISOR),
+        HumanMessage(content=humano),
+    ])
+    elegido = _normalizar_elegido(d.agente, catalogo)
+    return {"elegido": elegido, "motivo": d.motivo, "ruta": ["supervisor"]}
+
+
+def consultar(estado: Estado, config: RunnableConfig) -> dict:
+    """Objetivo (nodo): reenviar la pregunta al agente elegido por A2A y etiquetar la respuesta.
+    Entradas: estado (Estado) con 'elegido'; config (RunnableConfig) con el thread_id.
+    Salida: dict — {respuesta '[Nombre] …', messages, ruta:['agente_local'|'agente_remoto']}:
+    'agente_local' si el agente corre en el servidor propio (A2A_BASE), 'agente_remoto' si
+    es de un compañero (llega por su túnel)."""
+    pregunta = _ultimo_texto(estado["messages"])
+    catalogo = construir_catalogo()
+    elegido = next((a for a in catalogo if a.nombre == estado["elegido"]), None)
+    if elegido is None:
+        return {"respuesta": f"(no encontré al agente '{estado['elegido']}')", "ruta": ["sin_agente"]}
+    # Autorización (mínimo privilegio): defensa en profundidad además del allow-list del catálogo.
+    autorizado, motivo_auth = auth.autorizar(elegido.graph, "message_send")
+    if not autorizado:
+        guardrails.registrar_evento("autorizacion", "BLOCK", elegido.nombre, str(elegido.graph), motivo_auth)
+        return {"respuesta": f"No estás autorizado a consultar a {elegido.nombre}.", "ruta": ["no_autorizado"]}
+    thread = (config or {}).get("configurable", {}).get("thread_id") or "sin-hilo"
+    clave = (thread, elegido.nombre)
+    _ctx.setdefault(clave, a2a.nuevo_context_id())
+    # Solo al administrador (recepción) se le pasa el login del usuario como CONTEXTO CONFIABLE del
+    # sistema, para que salude por su nombre. Se limpia cualquier marcador que el usuario haya intentado
+    # inyectar (anti-spoofing); el resto de agentes reciben la pregunta tal cual.
+    pregunta_envio = pregunta
+    if elegido.graph == "agente_administrador":
+        usuario = (estado.get("usuario") or "").strip()
+        limpio = re.sub(r"\[usuario_identificado:[^\]]*\]", "", pregunta, flags=re.IGNORECASE).strip()
+        pregunta_envio = f"[usuario_identificado: {usuario}]\n{limpio}" if usuario else limpio
+    try:
+        bruto = elegido.preguntar(pregunta_envio, _ctx[clave])
+    except a2a.ErrorA2A:
+        # FALLBACK LOCAL: si el agente es REMOTO (túnel) y su túnel no responde, pero tenemos una
+        # RÉPLICA LOCAL en proceso del mismo grafo, respondemos con ella (marcando 'fallback_local').
+        if not elegido.local:
+            try:
+                texto_local = _responder_local(elegido.graph, pregunta, thread)
+            except Exception:  # noqa: BLE001 - no hay réplica local utilizable
+                texto_local = ""
+            if texto_local:
+                _d, contenido, _m = guardrails.evaluar_respuesta_remota(texto_local, elegido.nombre, str(thread)[:12])
+                return {"respuesta": f"[{elegido.nombre}] {contenido}",
+                        "origen": "fallback_local",
+                        "ruta": ["agente_remoto", "fallback_local"]}
+        # Sin remoto ni réplica local: estado controlado (sin exponer trazas/URLs internas).
+        if elegido.conocido():
+            texto = (f"El {elegido.nombre} es el especialista para esta consulta, pero actualmente "
+                     "no está disponible. Puedes intentar nuevamente más tarde. Los demás agentes "
+                     "continúan operativos.")
+        else:
+            texto = (f"El {elegido.nombre} no está disponible temporalmente. Puedes intentar "
+                     "nuevamente más tarde. Los demás agentes continúan operativos.")
+        return {"respuesta": texto, "origen": "no_disponible", "ruta": ["agente_no_disponible"]}
+    # Guardrail A2A por capas: la respuesta del agente es un DATO (nunca se ejecuta). Según la
+    # política (ALLOW/SANITIZE/BLOCK) se acepta, sanea o descarta.
+    correlacion = str(thread)[:12]
+    _decision, contenido, _motivo = guardrails.evaluar_respuesta_remota(bruto, elegido.nombre, correlacion)
+    if str(contenido).lstrip().startswith("Error executing"):  # error crudo del servidor langgraph
+        guardrails.registrar_evento("a2a", "ERROR", elegido.nombre, correlacion, str(contenido)[:120])
+        contenido = "Tuve un problema interno al procesar tu consulta. Intenta reformularla, por favor."
+    texto = f"[{elegido.nombre}] {contenido}"
+    paso = "agente_local" if elegido.local else "agente_remoto"
+    # La redacción/restricciones de salida las aplica el nodo guardia_salida (común a todo camino).
+    return {"respuesta": texto, "origen": ("local" if elegido.local else "remoto"), "ruta": [paso]}
+
+
+def sin_agente(estado: Estado) -> dict:
+    """Objetivo (nodo): responder cuando ningún agente cubre la pregunta, listando los disponibles.
+    Entradas: estado (Estado). Salida: dict — {respuesta, ruta:['sin_agente']}."""
+    nombres = ", ".join(a.nombre for a in construir_catalogo())
+    texto = f"No tengo un agente para eso. Puedo ayudarte con: {nombres}."
+    return {"respuesta": texto, "ruta": ["sin_agente"]}
+
+
+def guardia_salida(estado: Estado) -> dict:
+    """Objetivo (nodo): guardrail de SALIDA común a TODOS los caminos (consultar, sin_agente y
+    el aviso de guardia_entrada). Aplica las restricciones de salida (redacción de credenciales,
+    tope de longitud, no vacío) y emite el mensaje final.
+    Entradas: estado (Estado) con 'respuesta'. Salida: dict — {respuesta, messages, ruta}."""
+    final, _flags = guardrails.revisar_salida(estado.get("respuesta", ""))
+    return {"respuesta": final, "messages": [AIMessage(content=final)], "ruta": ["guardia_salida"]}
+
+
+def _rama_entrada(estado: Estado) -> str:
+    """Objetivo: arista tras el guardrail de entrada.
+    Entradas: estado (Estado). Salida: str — 'bloqueado' si el guardrail lo frenó, si no 'ok'."""
+    return "bloqueado" if estado.get("bloqueado") else "ok"
+
+
+def _rama(estado: Estado) -> str:
+    """Objetivo: arista condicional tras enrutar.
+    Entradas: estado (Estado) con 'elegido'.
+    Salida: str — 'consultar' si el elegido está en el catálogo, si no 'sin_agente'."""
+    nombres = {a.nombre for a in construir_catalogo()}
+    return "consultar" if estado.get("elegido") in nombres else "sin_agente"
+
+
+def _checkpointer():
+    """Objetivo: elegir el checkpointer del coordinador (memoria de corto plazo del hilo).
+    Con `PG_DSN` definido y Postgres alcanzable usa **PostgresSaver** — memoria DURABLE real que
+    sobrevive reinicios del gateway (a diferencia de `InMemorySaver`). Si `PG_DSN` no está o Postgres
+    no responde, cae a `InMemorySaver` (comportamiento previo) para NO tumbar el gateway. El
+    'agente_previo' sigue además en el store SQLite como respaldo determinista del seguimiento.
+    Salida: (checkpointer, etiqueta)."""
+    dsn = os.environ.get("PG_DSN", "").strip()
+    if not dsn:
+        return InMemorySaver(), "memoria"
+    try:
+        from psycopg_pool import ConnectionPool  # noqa: PLC0415
+        from langgraph.checkpoint.postgres import PostgresSaver  # noqa: PLC0415
+
+        # timeout=5: si el PG_DSN quedara mal, el fallback a InMemorySaver ocurre rápido y el
+        # arranque del gateway no se cuelga esperando conexiones (por defecto serían ~30s).
+        pool = ConnectionPool(conninfo=dsn, max_size=10, open=True, timeout=5,
+                              kwargs={"autocommit": True, "prepare_threshold": 0})
+        cp = PostgresSaver(pool)
+        cp.setup()  # crea/migra las tablas del checkpointer (idempotente)
+        return cp, "postgres"
+    except Exception as e:  # noqa: BLE001 - si Postgres no está, el gateway sigue con memoria volátil
+        print(f"[coordinador] PG_DSN presente pero PostgresSaver no disponible "
+              f"({type(e).__name__}): uso InMemorySaver.")
+        return InMemorySaver(), "memoria"
+
+
+def _construir_grafo():
+    """Objetivo: construir y compilar el grafo supervisor con guardrail de entrada
+    (guardia_entrada → enrutar → consultar/sin_agente).
+    Entradas: ninguna. Salida: grafo LangGraph compilado con el checkpointer de `_checkpointer()`
+    (PostgresSaver si hay `PG_DSN`, si no InMemorySaver)."""
+    g = StateGraph(Estado)
+    g.add_node("guardia_entrada", guardia_entrada)
+    g.add_node("enrutar", enrutar)
+    g.add_node("consultar", consultar)
+    g.add_node("sin_agente", sin_agente)
+    g.add_node("guardia_salida", guardia_salida)
+    g.add_edge(START, "guardia_entrada")
+    g.add_conditional_edges("guardia_entrada", _rama_entrada, {"ok": "enrutar", "bloqueado": "guardia_salida"})
+    g.add_conditional_edges("enrutar", _rama, {"consultar": "consultar", "sin_agente": "sin_agente"})
+    g.add_edge("consultar", "guardia_salida")
+    g.add_edge("sin_agente", "guardia_salida")
+    g.add_edge("guardia_salida", END)
+    checkpointer, etiqueta = _checkpointer()
+    print(f"[coordinador] checkpointer: {etiqueta}")
+    return g.compile(checkpointer=checkpointer)
+
+
+graph = _construir_grafo()
+
+
+if __name__ == "__main__":
+    # Demo: requiere `langgraph dev` (agentes locales) y GOOGLE_API_KEY.
+    hilo = {"configurable": {"thread_id": "demo-coord-1"}}
+    for pregunta in [
+        "Dame la receta del pastel de choclo y su costo",        # → agente_cocinachilena
+        "¿Qué puedes hacer? ¿con quién hablo?",                   # → agente_administrador
+        "¿Quién ganó el mundial de 1962?",                        # → ninguno
+    ]:
+        r = graph.invoke({"messages": [HumanMessage(content=pregunta)]}, hilo)
+        print(f"\n> {pregunta}\n  ruta: {' → '.join(r['ruta'])}\n  {r['respuesta']}")
