@@ -66,7 +66,8 @@ Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
 - `src/api/app.py` — gateway FastAPI (API_KEY).
 - `src/coordinador/` — supervisor + guardrails (se ajusta el catálogo, ver §5.4).
 - `src/canales/` — `web.py` (chat + voz, BFF), `monitor.py`, `correo.py`, `grafo_imagen.py`.
-- `src/memoria/` — SQLite (conversaciones, allowlist, despachos, accesos, eventos, perfiles).
+- `src/memoria/` — se **reescribe a PostgreSQL** (`psycopg`) conservando las mismas funciones públicas
+  (conversaciones, allowlist, despachos, accesos, eventos, perfiles) + capa de fallback volátil (§3.5).
 - `src/config/` — `ajustes.py`, `bootstrap.py`, `usuarios.py`, `estado.py`.
 - `src/fichas.py` — se reduce a `cocinachilena` + `administrador` (ver §5.4).
 - `tools/` — `configurar_fichas.py`, `reset_evaluador.py`, `prueba_voz_correo.py`, etc.
@@ -102,13 +103,17 @@ Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
 - **Importante:** PostgreSQL es un **servicio COMPARTIDO** de la VPS (lo usan otros proyectos). Recetario
   **no instala otro**: crea un **rol y base dedicados** (`recetario`) dentro de esa instancia, con su
   propio `PG_DSN` (aislado del resto). Pool con `timeout` corto para que el fallback sea inmediato.
-- **Alcance (a confirmar contigo):** hoy el checkpointer del coordinador ya es Postgres. El **store de la
-  app** (conversaciones, allowlist, despachos, accesos, eventos, perfiles) está en **SQLite**; si quieres
-  "**todo** en PostgreSQL" de forma literal, se migra ese store a Postgres (reescribir `src/memoria/bd.py`
-  de `sqlite3` a `psycopg`). Propongo: **v1 = checkpointer en Postgres (primario+fallback)**, y la
-  **migración del store a Postgres** la dejamos como paso siguiente planificado (§8) o la hacemos en el
-  scaffold si lo confirmas. *(El "InMem de fallback" aplica al checkpointer; para el store, la tolerancia
-  sería operar sin persistir mientras Postgres esté caído.)*
+- **Alcance (CONFIRMADO: TODO a PostgreSQL en v1).** No solo el checkpointer: el **store de la app**
+  (conversaciones, allowlist, despachos, accesos, eventos, perfiles) se **migra de SQLite a PostgreSQL**
+  reescribiendo `src/memoria/bd.py` de `sqlite3` a **`psycopg`** (mismo esquema de tablas, mismas
+  funciones públicas, para no tocar el resto del código). Toda la memoria persistente queda en Postgres.
+  - **Tolerancia total también para el store:** una capa de resiliencia envuelve el acceso — si la
+    conexión a Postgres falla, **no se cae**: degrada a un almacén **volátil en memoria** (la sesión
+    sigue funcionando sin persistir) y **reconecta** cuando Postgres vuelve. Mismo principio que el
+    checkpointer: Postgres manda; la memoria volátil es la red de seguridad.
+  - **Fuera de este alcance (se quedan como están):** `config.sqlite` (almacén de config de `ajustes.py`)
+    y `usuarios.sqlite` (login) — son **config y auth**, no "memoria" conversacional. Si quieres también
+    moverlos a Postgres, se decide aparte (es otro tipo de dato y toca el login).
 
 ## 4. Estructura objetivo del repo
 
@@ -157,6 +162,18 @@ recetario/
 9. `src/coordinador/` → el catálogo se construye desde `A2A_GRAFOS_LOCALES`; revisar `prompts.py` del
    supervisor (quitar menciones a agentes eliminados).
 10. `tools/configurar_fichas.py` → aplica solo las 2 fichas.
+
+### Fase 4b · Migrar el store de memoria a PostgreSQL (§3.5)
+10a. Reescribir **`src/memoria/bd.py`** de `sqlite3` a **`psycopg`**: mismas tablas y **mismas funciones
+     públicas** (`guardar_mensaje`, `ultimo_agente`, `registrar_destinatario`, `listar_destinatarios`,
+     `registrar_acceso`, `registrar_evento`, `guardar_perfil`, `obtener_perfil`, …) para no tocar el
+     resto del código (gateway, web, monitor).
+10b. **Capa de tolerancia:** si la conexión a Postgres falla, degradar a un **almacén volátil en
+     memoria** (no romper) y reconectar al volver Postgres. Pool reutilizable (idealmente el mismo del
+     checkpointer).
+10c. Esquema inicial (`CREATE TABLE IF NOT EXISTS …`) idempotente al arrancar, en la base `recetario`.
+10d. Ajustar los tests de memoria para Postgres (o marcarlos skip si no hay `PG_DSN`), manteniendo la
+     suite **hermética**.
 
 ### Fase 5 · Rebrand de PRODUCTO (no del agente)
 11. Título/encabezados de la UI (`src/canales/web.py`) → **"Recetario para Servicios de Catering"**.
@@ -223,9 +240,8 @@ proyectos: solo se agrega el rol/base `recetario`.
 2. **RAG de recetarios en documentos** (usar `src/rag/` + Redis; indexar PDFs/MD de recetas).
 3. Rebrand del texto del `administrador` (presentarse como anfitrión del Recetario).
 4. Nuevos agentes de catering (los que usarán Redis y MCP — por eso se conservó la infra).
-5. **(Si lo confirmas, §3.5)** Migrar el **store de la app** (conversaciones, allowlist, despachos,
-   accesos, eventos, perfiles) de SQLite a **PostgreSQL**, para centralizar *toda* la persistencia en
-   Postgres (reescribir `src/memoria/bd.py` a `psycopg`).
+5. *(Opcional, no en v1)* Mover también `config.sqlite` (ajustes) y `usuarios.sqlite` (login) a
+   PostgreSQL, si se quiere **literalmente todo** en Postgres. *(El store de memoria ya va en v1, §3.5.)*
 
 ## 9. Riesgos y mitigaciones
 | Riesgo | Mitigación |
@@ -237,15 +253,16 @@ proyectos: solo se agrega el rol/base `recetario`.
 | DNS del Mac no resuelve `etmk.cl` | Deploy/verificación por **IP** (`69.197.134.192`). |
 | Perder la capacidad Redis/MCP al podar | **Extraer** el RAG a `src/rag/` y **conservar** el adaptador MCP + libs (§3.4). |
 | Interferir con PostgreSQL compartido de otros proyectos | **No** se instala ni reconfigura la instancia; solo **rol/base `recetario`** aislados; `PG_DSN` propio (§6.5). |
-| Postgres caído deja al recetario sin servicio | **Fallback a InMemorySaver** automático (§3.5): sigue operando, sin persistir el hilo hasta que Postgres vuelva. |
+| Postgres caído deja al recetario sin servicio | **Fallback automático** (§3.5): checkpointer → InMemory; store → almacén volátil. Sigue operando, sin persistir hasta que Postgres vuelva. |
+| Migrar `src/memoria/bd.py` a Postgres rompe el resto | Conservar **las mismas funciones públicas** (firmas idénticas); gateway/web/monitor no se tocan. Tests de memoria adaptados; suite hermética. |
 
 ## 10. Checklist antes de construir
 - [ ] Apruebas este plan (o marcas los ajustes).
 - [ ] Confirmas puertos 2026/8800/8801/8802 (o prefieres otros).
 - [ ] Confirmas el nombre del sitio `recetario.etmk.cl`.
 - [ ] Confirmas que el deploy/ISPConfig lo haces tú (sudo) y yo preparo todo + te guío.
-- [ ] **Memoria (§3.5):** ¿v1 solo el **checkpointer en Postgres** (primario + fallback), o también
-      **migrar el store de la app** (conversaciones/allowlist/…) a Postgres ya en el scaffold?
+- [x] **Memoria (§3.5): CONFIRMADO — TODO a PostgreSQL en v1** (checkpointer **+** store de la app), con
+      fallback volátil para tolerancia total. (`config`/`usuarios` quedan en SQLite salvo que pidas moverlos.)
 
 ---
 

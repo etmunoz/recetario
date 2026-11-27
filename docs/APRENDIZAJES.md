@@ -57,6 +57,10 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   - **PostgreSQL es un servicio COMPARTIDO** del servidor (lo usan varios proyectos). Cada proyecto usa un
     **rol/base dedicados** (p. ej. `recetario`), con su propio `PG_DSN`. **Nunca** instalar otra instancia
     ni reconfigurar la compartida: solo `CREATE ROLE`/`CREATE DATABASE` para lo tuyo.
+  - **El patrón "primario + fallback volátil" puede cubrir TODA la persistencia**, no solo el checkpointer:
+    si se centraliza el store (conversaciones, allowlist, eventos, …) en Postgres (reescribir
+    `src/memoria/bd.py` a `psycopg`), envolverlo con una capa que, si Postgres cae, degrade a memoria
+    volátil y reconecte — así el servicio nunca se cae por una caída de la BD.
 - **`A2A_GRAFOS_LOCALES` debe incluir TODOS los agentes** o el catálogo del coordinador los excluye
   (síntoma: un agente nuevo nunca se elige, aunque esté en `langgraph.json`).
 - **Fichas (agent cards):** el catálogo del coordinador usa la **descripción de la card** que sirve
