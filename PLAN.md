@@ -192,9 +192,9 @@ recetario/
 | Servicio | Puerto | Rol |
 |---|---|---|
 | `recetario-langgraph` | **2026** | `langgraph dev` con los 2 agentes (A2A). |
-| `recetario-api` | **8800** | Gateway FastAPI (API_KEY). |
-| `recetario-web` | **8801** | BFF chat + voz (login por sesión). |
-| `recetario-monitor` | **8802** | Backoffice (accesos, despachos, eventos). |
+| `recetario-api` | **8810** | Gateway FastAPI (API_KEY). |
+| `recetario-web` | **8811** | BFF chat + voz (login por sesión). |
+| `recetario-monitor` | **8812** | Backoffice (accesos, despachos, eventos). |
 | `recetario-fichas` | — | Vigilante que re-aplica las agent cards. |
 
 ### 6.2. Secretos
@@ -218,11 +218,10 @@ falla, cae a `InMemorySaver` sin romperse (§3.5). **No se instala ni se toca** 
 proyectos: solo se agrega el rol/base `recetario`.
 
 ### 6.4. Publicación
-- Sitio ISPConfig **`recetario.etmk.cl`** (web nuevo) → Redirect **proxy** a `http://127.0.0.1:8801/`
+- Sitio ISPConfig **`recetario.etmk.cl`** (web nuevo) → Redirect **proxy** a `http://127.0.0.1:8811/`
   (la **web/chat/voz**, `recetario-web`).
-- **Monitor** (`recetario-monitor`, :8802): como en tarea_2, va en un subdominio propio
-  **`monitorrecetario.etmk.cl`** → proxy a `http://127.0.0.1:8802/` (a confirmar el nombre; o se deja
-  solo-local si prefieres no publicarlo).
+- **Monitor** (`recetario-monitor`, :8812): como en tarea_2, va en un subdominio propio
+  **`monitorrecetario.etmk.cl`** → proxy a `http://127.0.0.1:8812/`.
 - **SSL Let's Encrypt** + **Force-HTTPS antes del proxy** (+ HSTS) en cada sitio, igual que t2c2.
 - Egress: Gemini (y, cuando se usen, Redis/MCP). El backend (langgraph, api) escucha solo en 127.0.0.1.
 
@@ -251,7 +250,7 @@ proyectos: solo se agrega el rol/base `recetario`.
 ## 9. Riesgos y mitigaciones
 | Riesgo | Mitigación |
 |---|---|
-| Colisión de puertos/servicios con `t2c2-*` | Puertos y nombres **nuevos** (2026/8800/8801/8802, `recetario-*`). |
+| Colisión de puertos/servicios con `t2c2-*` | Puertos y nombres **nuevos** (2026/8810/8811/8812, `recetario-*`; **8801 estaba ocupado** — verificado con `ss -ltn`). |
 | Secretos en el repo (es privado, pero igual) | Nada de secretos; `.env`/`/etc/recetario.env` gitignorados; `.env.example` con valores ficticios. |
 | Romper la suite al podar agentes | Quitar también sus tests; dejar la suite **hermética** (lección del fix 072 de tarea_2). |
 | Referencias colgantes a agentes eliminados | Grep de `meteo`, `reiki`, `viajes`, etc. en prompts/fichas/catálogo antes de cerrar. |
@@ -262,11 +261,10 @@ proyectos: solo se agrega el rol/base `recetario`.
 | Migrar `src/memoria/bd.py` a Postgres rompe el resto | Conservar **las mismas funciones públicas** (firmas idénticas); gateway/web/monitor no se tocan. Tests de memoria adaptados; suite hermética. |
 
 ## 10. Checklist antes de construir
-- [ ] Apruebas este plan (o marcas los ajustes).
-- [ ] Confirmas puertos 2026/8800/8801/8802 (o prefieres otros).
-- [ ] Confirmas el nombre del sitio `recetario.etmk.cl` y si publicas el **monitor** como
-      `monitorrecetario.etmk.cl` (o lo dejas solo-local).
-- [ ] Confirmas que el deploy/ISPConfig lo haces tú (sudo) y yo preparo todo + te guío.
+- [x] **Plan aprobado** por el usuario (razonable).
+- [x] **Puertos verificados en el server (`ss -ltn`):** 8801 estaba ocupado → se usan **2026 / 8810 / 8811 / 8812** (libres). 5432 y 6379 compartidos, reusables.
+- [x] **Sitios CONFIRMADOS:** se publican **`recetario.etmk.cl`** (web) y **`monitorrecetario.etmk.cl`** (monitor).
+- [x] **ISPConfig:** lo configura el usuario (sudo), con **mi guía paso a paso en el momento**; yo preparo el resto.
 - [x] **Memoria (§3.5): CONFIRMADO — TODO a PostgreSQL en v1** (checkpointer **+** store de la app), con
       fallback volátil para tolerancia total. (`config`/`usuarios` quedan en SQLite salvo que pidas moverlos.)
 

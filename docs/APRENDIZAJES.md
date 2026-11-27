@@ -98,7 +98,7 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   al cargar (p. ej. el checkpointer), el server no levanta y `*-fichas` da **timeout** — revisar el log
   de langgraph corriéndolo a mano en un puerto alterno.
 - **Aislamiento entre proyectos:** cada uno con sus **servicios y puertos propios** (t2c2: 2025/8796/
-  8797/8798; recetario: 2026/8800/8801/8802) y su propio `/etc/<proyecto>.env`. Nunca compartir puertos.
+  8797/8798; recetario: 2026/8810/8811/8812) y su propio `/etc/<proyecto>.env`. Nunca compartir puertos.
 
 ## 6. Git y colaboración
 - **Push de archivos grandes:** el `http.postBuffer` por defecto es chico → `error: RPC failed; HTTP 400`.
