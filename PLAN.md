@@ -37,7 +37,7 @@ capacidades de Redis/MCP/Postgres**), dejando **un solo agente funcional hoy —
 | 9 | Despliegue | **Stack aislado** `recetario-*`, puertos nuevos, `/etc/recetario.env`, sitio `recetario.etmk.cl`. Sin tocar `t2c2-*`. |
 | 10 | Ejecución | **Opción A:** se scaffoldea desde la sesión actual; luego se continúa en una **sesión nueva** en la carpeta del repo. |
 | 11 | **Memoria persistente** | **Toda en PostgreSQL** (primaria); **InMemory solo como fallback** si la conexión a Postgres falla → **tolerancia total** (§3.5). |
-| 12 | **Servicios compartidos de la VPS** | PostgreSQL (y otros) son **comunes** a varios proyectos. Recetario **reutiliza** la instancia con **rol/base dedicados** (`recetario`), sin instalar ni tocar lo de otros (§6.5). |
+| 12 | **Servicios compartidos de la VPS** | PostgreSQL (y otros) son **comunes** a varios proyectos. Recetario **reutiliza** la instancia con **rol/base dedicados** (`recetario`), sin instalar ni tocar lo de otros (§6.3). |
 
 ## 2. Arquitectura resultante
 
@@ -62,14 +62,14 @@ Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
 
 ## 3. Inventario: qué se copia, qué se poda, qué se conserva
 
-### 3.1. Se COPIA tal cual (infraestructura)
+### 3.1. Se COPIA (infraestructura — tal cual, salvo `src/memoria/` que se reescribe a PostgreSQL, §3.5)
 - `src/api/app.py` — gateway FastAPI (API_KEY).
-- `src/coordinador/` — supervisor + guardrails (se ajusta el catálogo, ver §5.4).
+- `src/coordinador/` — supervisor + guardrails (se ajusta el catálogo, ver §5 · Fase 4).
 - `src/canales/` — `web.py` (chat + voz, BFF), `monitor.py`, `correo.py`, `grafo_imagen.py`.
 - `src/memoria/` — se **reescribe a PostgreSQL** (`psycopg`) conservando las mismas funciones públicas
   (conversaciones, allowlist, despachos, accesos, eventos, perfiles) + capa de fallback volátil (§3.5).
 - `src/config/` — `ajustes.py`, `bootstrap.py`, `usuarios.py`, `estado.py`.
-- `src/fichas.py` — se reduce a `cocinachilena` + `administrador` (ver §5.4).
+- `src/fichas.py` — se reduce a `cocinachilena` + `administrador` (ver §5 · Fase 4).
 - `tools/` — `configurar_fichas.py`, `reset_evaluador.py`, `prueba_voz_correo.py`, etc.
 - `requirements.txt`, `pyproject.toml`, `.gitignore`.
 
@@ -111,9 +111,10 @@ Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
     conexión a Postgres falla, **no se cae**: degrada a un almacén **volátil en memoria** (la sesión
     sigue funcionando sin persistir) y **reconecta** cuando Postgres vuelve. Mismo principio que el
     checkpointer: Postgres manda; la memoria volátil es la red de seguridad.
-  - **Fuera de este alcance (se quedan como están):** `config.sqlite` (almacén de config de `ajustes.py`)
-    y `usuarios.sqlite` (login) — son **config y auth**, no "memoria" conversacional. Si quieres también
-    moverlos a Postgres, se decide aparte (es otro tipo de dato y toca el login).
+  - **Fuera de este alcance (se quedan como están):** el **catálogo de recetas** `data/recetas_cl.sqlite`
+    (es **dato del producto/dominio**, no memoria conversacional; hoy SQLite, RAG después — §8),
+    `config.sqlite` (almacén de config de `ajustes.py`) y `usuarios.sqlite` (login). Si quieres también
+    mover config/usuarios a Postgres, se decide aparte (es otro tipo de dato y toca el login).
 
 ## 4. Estructura objetivo del repo
 
@@ -199,10 +200,10 @@ recetario/
 ### 6.2. Secretos
 - `/etc/recetario.env` (root:client1, 640): `GOOGLE_API_KEY`, `API_KEY` (nuevo), `A2A_BASE=http://127.0.0.1:2026`,
   `A2A_GRAFOS_LOCALES`, login (`WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL`), `MONITOR_*`, `SMTP_*`,
-  **`PG_DSN` ACTIVA** (memoria persistente, §6.5), y **comentadas para después** `REDIS_URL`/`RAG_BACKEND`/
+  **`PG_DSN` ACTIVA** (memoria persistente, §6.3), y **comentadas para después** `REDIS_URL`/`RAG_BACKEND`/
   `REDIS_INDEX`, `MCP_*`.
 
-### 6.5. Base de datos — PostgreSQL **compartido** (rol/base dedicados)
+### 6.3. Base de datos — PostgreSQL **compartido** (rol/base dedicados)
 PostgreSQL es un servicio **común** del servidor (lo usan otros proyectos). Recetario **reutiliza esa
 instancia** con un rol y base **propios** (aislados). El administrador, una vez en la VPS:
 ```bash
@@ -216,12 +217,16 @@ Con `PG_DSN` presente, el coordinador arranca con `PostgresSaver` (memoria durab
 falla, cae a `InMemorySaver` sin romperse (§3.5). **No se instala ni se toca** el PostgreSQL de los otros
 proyectos: solo se agrega el rol/base `recetario`.
 
-### 6.3. Publicación
-- Sitio ISPConfig **`recetario.etmk.cl`** (web nuevo) → Redirect **proxy** a `http://127.0.0.1:8801/`.
-- **SSL Let's Encrypt** + **Force-HTTPS antes del proxy** (+ HSTS), igual que t2c2.
-- Egress: Gemini (y, cuando se usen, Redis/MCP). Backend solo en 127.0.0.1.
+### 6.4. Publicación
+- Sitio ISPConfig **`recetario.etmk.cl`** (web nuevo) → Redirect **proxy** a `http://127.0.0.1:8801/`
+  (la **web/chat/voz**, `recetario-web`).
+- **Monitor** (`recetario-monitor`, :8802): como en tarea_2, va en un subdominio propio
+  **`monitorrecetario.etmk.cl`** → proxy a `http://127.0.0.1:8802/` (a confirmar el nombre; o se deja
+  solo-local si prefieres no publicarlo).
+- **SSL Let's Encrypt** + **Force-HTTPS antes del proxy** (+ HSTS) en cada sitio, igual que t2c2.
+- Egress: Gemini (y, cuando se usen, Redis/MCP). El backend (langgraph, api) escucha solo en 127.0.0.1.
 
-### 6.4. Flujo de despliegue
+### 6.5. Flujo de despliegue
 - `deploy/deploy_local_a_vps.sh` adaptado (destino `tarea_2_curso_2/` → `recetario/`), reinicio de los
   servicios `recetario-*` (sudo administrator), commit/push. **Nota operativa:** el Mac a veces no
   resuelve `etmk.cl`; hay fallback por IP.
@@ -259,7 +264,8 @@ proyectos: solo se agrega el rol/base `recetario`.
 ## 10. Checklist antes de construir
 - [ ] Apruebas este plan (o marcas los ajustes).
 - [ ] Confirmas puertos 2026/8800/8801/8802 (o prefieres otros).
-- [ ] Confirmas el nombre del sitio `recetario.etmk.cl`.
+- [ ] Confirmas el nombre del sitio `recetario.etmk.cl` y si publicas el **monitor** como
+      `monitorrecetario.etmk.cl` (o lo dejas solo-local).
 - [ ] Confirmas que el deploy/ISPConfig lo haces tú (sudo) y yo preparo todo + te guío.
 - [x] **Memoria (§3.5): CONFIRMADO — TODO a PostgreSQL en v1** (checkpointer **+** store de la app), con
       fallback volátil para tolerancia total. (`config`/`usuarios` quedan en SQLite salvo que pidas moverlos.)

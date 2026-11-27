@@ -32,7 +32,7 @@
 | SMTP (correo) | `SMTP_HOST=localhost` → **no hay servidor** → el **envío falla** (registrar correo sí funciona). | Postfix local real → envía. |
 | Redis / MCP | Dependen de tener `REDIS_URL` / token; se pueden reusar los remotos. | OK. |
 | Playwright / screenshots de navegador | El driver `node` de Playwright **no arranca** (libc++ vieja). El navegador integrado **no guarda** screenshots a disco. | — |
-| `langgraph dev` | In-memory (runtime `inmem`); persistencia de hilos solo en RAM. | Igual (inmem). Postgres durable solo para el **coordinador**, no para los hilos de agentes. |
+| `langgraph dev` | Runtime **`inmem`**: los **hilos internos de cada agente** viven solo en RAM (igual en Mac y VPS). | La **memoria durable** (checkpointer del coordinador **y el store de la app**) va **aparte, en PostgreSQL**. Lo que `langgraph dev` **no** persiste es el hilo interno de cada agente; durabilidad real de esos hilos requeriría `langgraph up` (Docker). No confundir ambas memorias. |
 
 **Consecuencia práctica:** para evidencia funcional "de verdad" (consultas reales, voz, correo) a menudo
 conviene la VPS; lo hermético (tests sin red/secretos) corre local.
@@ -48,7 +48,7 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
 - **El coordinador SÍ puede usar checkpointer propio**, porque corre dentro del **gateway FastAPI**, no
   bajo `langgraph dev`. Ahí va `PostgresSaver` **con fallback** a `InMemorySaver`:
   - `langgraph-checkpoint-postgres` 3.2.x **es compatible** con `langgraph-checkpoint` 4.3.1.
-  - `SqliteSaver` **NO** (pinnea checkpoint 2.x → degrada el stack). Ver ADR de tarea_2.
+  - `SqliteSaver` **NO** (pinnea checkpoint 2.x → degrada el stack): decisión heredada de tarea_2.
   - Pool con `timeout=5` para que, si `PG_DSN` está mal, el **fallback sea rápido** y el gateway no se
     cuelgue. **Regla:** ante cualquier fallo de Postgres → `InMemorySaver` (no romper el gateway).
   - **Patrón de memoria con tolerancia total:** PostgreSQL es el almacén **primario** de la memoria
