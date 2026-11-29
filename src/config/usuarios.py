@@ -187,6 +187,36 @@ def resetear_clave(usuario: str, nueva: str) -> bool:
     return _actualizar_clave(usuario, nueva, 1)
 
 
+def cambiar_rol(usuario: str, rol: str) -> bool:
+    """Objetivo: cambiar el rol de un usuario ('admin' o 'user').
+    Entradas: usuario (str), rol (str). Salida: True si se actualizó; False si el rol no es válido,
+    el usuario no existe o Postgres está caído (no se aceptan escrituras degradadas)."""
+    if rol not in ("admin", "user"):
+        return False
+    with _conn() as db:
+        if _degradado(db):
+            return False
+        cur = db.execute("UPDATE usuarios SET rol=%s, ts=%s WHERE usuario=%s", (rol, _ahora(), usuario))
+        ok = cur.rowcount > 0
+        if ok and db.durable:
+            _CACHE.pop(usuario, None)
+    return ok
+
+
+def borrar(usuario: str) -> bool:
+    """Objetivo: eliminar un usuario del login.
+    Entradas: usuario (str). Salida: True si se borró; False si no existía o Postgres está caído.
+    No toca su historial ni sus eventos: esos quedan como bitácora."""
+    with _conn() as db:
+        if _degradado(db):
+            return False
+        cur = db.execute("DELETE FROM usuarios WHERE usuario=%s", (usuario,))
+        ok = cur.rowcount > 0
+        if ok:
+            _CACHE.pop(usuario, None)
+    return ok
+
+
 def listar() -> list[dict]:
     """Objetivo: listar los usuarios (sin salt ni hash). Degradado: lo que haya en la caché."""
     with _conn() as db:

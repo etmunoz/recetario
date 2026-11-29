@@ -73,6 +73,7 @@ padding:7px 9px;font:inherit;font-size:13px;width:100%}
 input[type=checkbox]{width:auto}
 button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:8px 14px;font:inherit;
 font-weight:600;font-size:13px;cursor:pointer}
+button.sec{background:var(--soft);border:1px solid var(--brd);color:var(--txt);font-weight:500}
 button.del{background:transparent;border:1px solid var(--bad);color:var(--bad);padding:5px 10px}
 .fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end}
 label{display:block;color:var(--mut);font-size:11.5px;margin-bottom:4px}
@@ -153,7 +154,8 @@ def _login(error: str = "", aviso: str = "") -> bytes:
 
 
 def _marco(titulo: str, usuario: str, activo: str, cuerpo: str, msg: str = "") -> bytes:
-    tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas"), ("/config", "Claves")]
+    tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas"),
+            ("/usuarios", "Usuarios"), ("/config", "Claves")]
     nav = "".join(f'<a href="{h}" class="{"on" if h == activo else ""}">{t}</a>' for h, t in tabs)
     return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
             '<meta name=viewport content="width=device-width,initial-scale=1">'
@@ -191,6 +193,60 @@ def _panel(usuario: str, msg: str = "") -> bytes:
               'web</b>. Los cambios rigen de inmediato: el agente de cocina lee estas mismas tablas.</p>'
               '</div>')
     return _marco("Panel", usuario, "/", cuerpo, msg)
+
+
+def _usuarios(actual: str, csrf: str, msg: str = "") -> bytes:
+    """Gestión de las cuentas del sitio: clave, rol y alta/baja. `actual` es quien está logueado,
+    para impedir que se quite a sí mismo el rol admin o se borre y deje el sistema sin administrador."""
+    filas = ""
+    for u in usuarios.listar():
+        yo = u["usuario"] == actual
+        pend = ('<span class=chip>debe cambiarla</span>' if u["debe_cambiar"]
+                else '<span class=chip>clave propia</span>')
+        rol = f'<b>{_e(u["rol"])}</b>' + (' <span class=chip>tú</span>' if yo else '')
+        if yo:
+            acciones_rol = '<span style="color:var(--mut);font-size:12px">—</span>'
+            borrar = ''
+        else:
+            destino = "user" if u["rol"] == "admin" else "admin"
+            acciones_rol = ('<form method=post action="/usuarios/rol" style="display:inline">'
+                            f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                            f'<input type=hidden name=usuario value="{_e(u["usuario"])}">'
+                            f'<input type=hidden name=rol value="{destino}">'
+                            f'<button class=sec>Hacer {destino}</button></form>')
+            borrar = ('<form method=post action="/usuarios/borrar" style="display:inline">'
+                      f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                      f'<input type=hidden name=usuario value="{_e(u["usuario"])}">'
+                      '<button class=del onclick="return confirm(\'¿Borrar esta cuenta? '
+                      'No podrá volver a entrar.\')">Borrar</button></form>')
+        filas += ('<tr>'
+                  f'<td><b>{_e(u["usuario"])}</b></td><td>{rol}</td><td>{pend}</td>'
+                  f'<td style="color:var(--mut);font-size:12px">{_e(u["ts"])}</td>'
+                  '<td><form method=post action="/usuarios/reset" style="display:flex;gap:6px">'
+                  f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                  f'<input type=hidden name=usuario value="{_e(u["usuario"])}">'
+                  '<input name=nueva placeholder="clave nueva" style="width:150px">'
+                  '<button>Resetear</button></form></td>'
+                  f'<td style="white-space:nowrap">{acciones_rol} {borrar}</td></tr>')
+    cuerpo = (
+        '<div class=card><h2 style="margin-top:0">Nueva cuenta</h2>'
+        '<form method=post action="/usuarios/crear"><div class=fila>'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        '<div><label>Usuario</label><input name=usuario required></div>'
+        '<div><label>Clave inicial (mínimo 6)</label><input name=clave required></div>'
+        '<div><label>Rol</label><select name=rol><option value="user">user</option>'
+        '<option value="admin">admin</option></select></div>'
+        '<div><button>Crear</button></div></div></form>'
+        '<p style="color:var(--mut);margin:12px 0 0">La persona deberá cambiar esa clave en su primer '
+        'ingreso al sitio.</p></div>'
+        '<div class=card><h2 style="margin-top:0">Cuentas</h2>'
+        '<p style="color:var(--mut);margin:0 0 12px">Al resetear una clave, la persona queda obligada a '
+        'cambiarla en su próximo ingreso. Las claves se guardan con PBKDF2 y salt: <b>nadie puede '
+        'leerlas</b>, tampoco desde aquí — solo reemplazarlas. Sobre tu propia cuenta no puedes cambiar '
+        'el rol ni borrarte, para no dejar el sistema sin administrador.</p>'
+        '<div style="overflow-x:auto"><table><tr><th>Usuario</th><th>Rol</th><th>Estado</th>'
+        '<th>Última modificación</th><th>Resetear clave</th><th></th></tr>' + filas + '</table></div></div>')
+    return _marco("Usuarios", actual, "/usuarios", cuerpo, msg)
 
 
 def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
@@ -434,6 +490,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, _recetas(u, csrf, msg))
         if ruta == "/receta":
             return self._html(200, _receta(u, csrf, (q.get("nombre") or [""])[0], msg))
+        if ruta == "/usuarios":
+            return self._html(200, _usuarios(u, csrf, msg))
         if ruta == "/config":
             return self._html(200, _config(u, csrf, msg))
         return self._html(200, _panel(u, msg))
@@ -475,6 +533,45 @@ class Handler(BaseHTTPRequestHandler):
                 self._evento(u, "config: claves actualizadas (" + ", ".join(guardadas) + ")")
             res = {"ok": True} if guardadas else {"ok": False, "error": "No escribiste ninguna clave."}
             destino = "/config"
+        elif ruta.startswith("/usuarios/"):
+            destino = "/usuarios"
+            objetivo = (f.get("usuario") or "").strip()
+            if ruta == "/usuarios/reset":
+                res = ({"ok": True} if usuarios.resetear_clave(objetivo, f.get("nueva", ""))
+                       else {"ok": False, "error": "La clave debe tener al menos 6 caracteres."})
+                if res["ok"]:
+                    self._evento(u, f"usuarios: clave de «{objetivo}» reseteada")
+            elif ruta == "/usuarios/crear":
+                clave = f.get("clave", "")
+                if len(clave) < 6:
+                    res = {"ok": False, "error": "La clave inicial debe tener al menos 6 caracteres."}
+                elif not objetivo:
+                    res = {"ok": False, "error": "El nombre de usuario es obligatorio."}
+                elif any(x["usuario"] == objetivo for x in usuarios.listar()):
+                    res = {"ok": False, "error": f"El usuario «{objetivo}» ya existe."}
+                else:
+                    rol = f.get("rol") if f.get("rol") in ("admin", "user") else "user"
+                    res = ({"ok": True} if usuarios.crear(objetivo, clave, rol=rol, debe_cambiar=1)
+                           else {"ok": False, "error": "No se pudo crear (¿PostgreSQL caído?)."})
+                    if res["ok"]:
+                        self._evento(u, f"usuarios: cuenta «{objetivo}» creada con rol {rol}")
+            elif ruta == "/usuarios/rol":
+                if objetivo == u:
+                    res = {"ok": False, "error": "No puedes cambiar tu propio rol."}
+                else:
+                    rol = f.get("rol", "")
+                    res = ({"ok": True} if usuarios.cambiar_rol(objetivo, rol)
+                           else {"ok": False, "error": "No se pudo cambiar el rol."})
+                    if res["ok"]:
+                        self._evento(u, f"usuarios: «{objetivo}» pasó a rol {rol}")
+            elif ruta == "/usuarios/borrar":
+                if objetivo == u:
+                    res = {"ok": False, "error": "No puedes borrar tu propia cuenta."}
+                else:
+                    res = ({"ok": True} if usuarios.borrar(objetivo)
+                           else {"ok": False, "error": "No se pudo borrar la cuenta."})
+                    if res["ok"]:
+                        self._evento(u, f"usuarios: cuenta «{objetivo}» borrada")
         elif ruta == "/ingredientes/guardar":
             destino = "/ingredientes"
             res = bd_recetas.guardar_ingrediente(

@@ -105,3 +105,33 @@ def test_login_con_postgres_caido_usa_cache_y_rechaza_escrituras(monkeypatch):
     assert usuarios.seed(["ezequiel", "gustavo"], "clave-inicial", "ezequiel") is False
     assert usuarios.verificar("ezequiel", "clave-inicial") is False
     assert usuarios.verificar("ezequiel", "secreta-personal") is True
+
+
+def test_administracion_de_usuarios(monkeypatch):
+    """Alta, cambio de rol y baja de cuentas (lo que usa el sitio de administración)."""
+    from src.config import usuarios
+    importlib.reload(usuarios)
+    assert usuarios.crear("ana", "clave-inicial-1", rol="user") is True
+    assert usuarios.es_admin("ana") is False
+    assert usuarios.debe_cambiar("ana") is True
+    assert usuarios.cambiar_rol("ana", "admin") is True
+    assert usuarios.es_admin("ana") is True
+    assert usuarios.cambiar_rol("ana", "jefa") is False          # rol inválido
+    assert usuarios.cambiar_rol("nadie", "admin") is False       # no existe
+    assert usuarios.resetear_clave("ana", "corta") is False      # menos de 6 caracteres
+    assert usuarios.resetear_clave("ana", "clave-nueva-2") is True
+    assert usuarios.verificar("ana", "clave-nueva-2") is True
+    assert usuarios.borrar("ana") is True
+    assert usuarios.borrar("ana") is False                       # ya no está
+    assert usuarios.verificar("ana", "clave-nueva-2") is False
+
+
+def test_escrituras_de_usuarios_rechazadas_sin_postgres(monkeypatch):
+    """Con PG_DSN pero Postgres caído, tampoco se aceptan altas, bajas ni cambios de rol."""
+    from src.config import usuarios
+    importlib.reload(usuarios)
+    usuarios.crear("ana", "clave-inicial-1", rol="user")
+    monkeypatch.setenv("PG_DSN", DSN_MUERTO)
+    assert usuarios.crear("otra", "clave-inicial-1") is False
+    assert usuarios.cambiar_rol("ana", "admin") is False
+    assert usuarios.borrar("ana") is False

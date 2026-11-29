@@ -37,6 +37,8 @@ HOST = os.environ.get("WEB_HOST", "127.0.0.1")
 PORT = int(os.environ.get("WEB_PORT", "8811"))
 API_BASE = os.environ.get("API_BASE", "http://127.0.0.1:8810").rstrip("/")
 API_KEY = os.environ.get("API_KEY", "")
+# Sitio de administración (catálogo, usuarios y claves): vive aparte, en su propio servicio.
+ADMIN_URL = os.environ.get("ADMIN_URL", "https://administradorrecetario.etmk.cl").rstrip("/")
 WEB_USER = os.environ.get("WEB_USER", "")
 WEB_PASS = os.environ.get("WEB_PASS", "")
 
@@ -57,7 +59,7 @@ WEB_USERS = _parse_usuarios(os.environ.get("WEB_USERS", ""))
 if WEB_USER and WEB_PASS:
     WEB_USERS.setdefault(WEB_USER, WEB_PASS)  # compat: admin de un solo usuario
 
-PAGINA = r"""<!doctype html><html lang="es"><head><meta charset="utf-8">
+PAGINA_TPL = r"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Recetario · Catering</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -214,11 +216,13 @@ async function cargarChips(){try{const r=await fetch("api/agentes");if(!r.ok)ret
 document.getElementById("form").addEventListener("submit",async(e)=>{e.preventDefault();const inp=document.getElementById("inp"),btn=document.getElementById("btn");const texto=inp.value.trim();if(!texto)return;inp.value="";btn.disabled=true;burbuja("me",texto);historial.push({rol:"me",texto});typing();
  try{const r=await fetch("api/consulta",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pregunta:texto,sesion:thread})});const d=await r.json();d.pregunta=texto;document.getElementById("typing")?.remove();const resp=d.respuesta||d.detail||d.error||"(sin respuesta)";burbuja("bot",resp,d.elegido,d);historial.push({rol:"bot",texto:resp,nombre:d.elegido,d});guardarHist();pintarRuteo(d);hablar(resp);}catch(err){document.getElementById("typing")?.remove();burbuja("bot","Error de conexión: "+err);historial.push({rol:"bot",texto:"Error de conexión: "+err,nombre:"",d:null});guardarHist();}finally{btn.disabled=false;inp.focus();}});
 cargarChips();
-async function onboarding(){let yo={},mc={};try{yo=await (await fetch("api/yo")).json();}catch(e){}iniciarUsuario(yo.usuario||"anon");if(yo.usuario){const sb=document.querySelector("header .sub");if(sb)sb.textContent=sb.textContent+" · "+yo.usuario;}if(yo.admin){const a=document.createElement("a");a.href="/usuarios";a.className="tbtn";a.title="Gestionar usuarios";a.textContent="👤";a.style.textDecoration="none";const h=document.querySelector("header");h.insertBefore(a,document.getElementById("nuevo"));}if(historial.length)return;try{mc=await (await fetch("api/mi-correo")).json();}catch(e){}const ch=chat.querySelector(".empty");if(!ch)return;const saludo="¡Hola"+(yo.usuario?(" "+yo.usuario):"")+"! Soy tu asistente del Recetario para Servicios de Catering. Pregúntame por recetas de cocina chilena, ingredientes, costeo por porción y estimación nutricional — escribiendo o con el 🎤. A la derecha verás el ruteo, y puedes enviar una respuesta por ✉️ correo.";if(mc.correo){ch.innerHTML=saludo+"<br><br>📧 Tu correo registrado: <b>"+mc.correo+"</b>";return;}ch.innerHTML=saludo+"<br><br>📧 Para recibir respuestas por correo, registra tu email:<br><div style=\"margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap\"><input id=\"onbmail\" placeholder=\"tucorreo@ejemplo.com\" style=\"padding:9px 12px;border-radius:10px;border:1px solid var(--panel-brd);background:var(--soft);color:var(--txt)\"><button id=\"onbbtn\" class=\"btn-acc\">Registrar</button></div><div id=\"onbmsg\" style=\"margin-top:8px;font-size:12.5px\"></div>";const bo=document.getElementById("onbbtn");bo.addEventListener("click",async()=>{const correo=document.getElementById("onbmail").value.trim();const mg=document.getElementById("onbmsg");if(!correo||correo.indexOf("@")<0){mg.textContent="Escribe un correo válido.";return;}bo.disabled=true;mg.textContent="Registrando…";try{const r=await fetch("api/registrar-correo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({correo})});const j=await r.json();if(j.ok){mg.innerHTML="✅ ¡Listo! Tu correo <b>"+(j.correo||correo)+"</b> quedó registrado.";cargarCorreo();}else{mg.textContent="❌ "+(j.error||"no se pudo registrar");}}catch(e){mg.textContent="❌ "+e;}finally{bo.disabled=false;}});}
+async function onboarding(){let yo={},mc={};try{yo=await (await fetch("api/yo")).json();}catch(e){}iniciarUsuario(yo.usuario||"anon");if(yo.usuario){const sb=document.querySelector("header .sub");if(sb)sb.textContent=sb.textContent+" · "+yo.usuario;}if(yo.admin){const a=document.createElement("a");a.href="__ADMIN_URL__/usuarios";a.target="_blank";a.rel="noopener";a.className="tbtn";a.title="Administrar catálogo, usuarios y claves";a.textContent="👤";a.style.textDecoration="none";const h=document.querySelector("header");h.insertBefore(a,document.getElementById("nuevo"));}if(historial.length)return;try{mc=await (await fetch("api/mi-correo")).json();}catch(e){}const ch=chat.querySelector(".empty");if(!ch)return;const saludo="¡Hola"+(yo.usuario?(" "+yo.usuario):"")+"! Soy tu asistente del Recetario para Servicios de Catering. Pregúntame por recetas de cocina chilena, ingredientes, costeo por porción y estimación nutricional — escribiendo o con el 🎤. A la derecha verás el ruteo, y puedes enviar una respuesta por ✉️ correo.";if(mc.correo){ch.innerHTML=saludo+"<br><br>📧 Tu correo registrado: <b>"+mc.correo+"</b>";return;}ch.innerHTML=saludo+"<br><br>📧 Para recibir respuestas por correo, registra tu email:<br><div style=\"margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap\"><input id=\"onbmail\" placeholder=\"tucorreo@ejemplo.com\" style=\"padding:9px 12px;border-radius:10px;border:1px solid var(--panel-brd);background:var(--soft);color:var(--txt)\"><button id=\"onbbtn\" class=\"btn-acc\">Registrar</button></div><div id=\"onbmsg\" style=\"margin-top:8px;font-size:12.5px\"></div>";const bo=document.getElementById("onbbtn");bo.addEventListener("click",async()=>{const correo=document.getElementById("onbmail").value.trim();const mg=document.getElementById("onbmsg");if(!correo||correo.indexOf("@")<0){mg.textContent="Escribe un correo válido.";return;}bo.disabled=true;mg.textContent="Registrando…";try{const r=await fetch("api/registrar-correo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({correo})});const j=await r.json();if(j.ok){mg.innerHTML="✅ ¡Listo! Tu correo <b>"+(j.correo||correo)+"</b> quedó registrado.";cargarCorreo();}else{mg.textContent="❌ "+(j.error||"no se pudo registrar");}}catch(e){mg.textContent="❌ "+e;}finally{bo.disabled=false;}});}
 onboarding();
 window.__correoOK=false;let __dest=[];async function cargarCorreo(){try{const r=await fetch("api/correo");if(!r.ok)return;const c=await r.json();window.__correoOK=!!c.configurado;__dest=c.destinatarios||[];}catch(e){}}const mailModal=document.getElementById("mailModal");function abrirMail(d){const sel=document.getElementById("m_para");sel.innerHTML=(__dest.length?__dest:["(sin destinatarios)"]).map(x=>"<option>"+x+"</option>").join("");document.getElementById("m_asunto").value="Respuesta del sistema de agentes"+(d.elegido?(" — "+d.elegido):"");document.getElementById("m_cuerpo").value=d.respuesta||"";document.getElementById("m_estado").textContent="";mailModal.__d=d;mailModal.classList.add("show");}function cerrarMail(){mailModal.classList.remove("show");}document.getElementById("mailX").addEventListener("click",cerrarMail);document.getElementById("mailCancel").addEventListener("click",cerrarMail);mailModal.addEventListener("click",e=>{if(e.target===mailModal)cerrarMail();});document.getElementById("mailSend").addEventListener("click",async()=>{const d=mailModal.__d||{};const para=document.getElementById("m_para").value,asunto=document.getElementById("m_asunto").value,mensaje=document.getElementById("m_cuerpo").value;const est=document.getElementById("m_estado"),b=document.getElementById("mailSend");if(!para||para.charAt(0)==="("){est.textContent="No hay destinatario.";return;}b.disabled=true;est.textContent="Enviando…";try{const r=await fetch("api/enviar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({destinatario:para,asunto:asunto,mensaje:mensaje,pregunta:d.pregunta||"",agente:d.elegido||null,ruta:d.ruta||[]})});const j=await r.json();est.textContent=j.ok?"✅ Enviado.":("❌ "+(j.error||j.detail||"error"));if(j.ok)setTimeout(cerrarMail,900);}catch(e){est.textContent="❌ "+e;}finally{b.disabled=false;}});
 cargarCorreo();
 </script></body></html>"""
+
+PAGINA = PAGINA_TPL.replace("__ADMIN_URL__", ADMIN_URL)
 
 PAGINA_VOZ = """<!doctype html><html lang=es><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Recetario · Voz</title>
@@ -377,25 +381,6 @@ def _pagina_cambiar(usuario, obligatorio=False, error=""):
             + e + '<button type=submit>Guardar</button></form></body></html>')
 
 
-def _pagina_admin(usuario):
-    filas = ''
-    for u in usuarios.listar():
-        estado = 'pendiente de cambio' if u['debe_cambiar'] else 'ok'
-        filas += ('<tr><td>' + html.escape(u['usuario']) + '</td><td>' + html.escape(u['rol']) + '</td><td>'
-                  + estado + '</td><td><form method=post action="/usuarios/reset" style="display:flex;gap:6px;margin:0">'
-                  '<input type=hidden name=usuario value="' + html.escape(u['usuario']) + '">'
-                  '<input name=nueva type=text placeholder="nueva clave" style="width:150px">'
-                  '<button style="width:auto;margin:0;padding:6px 10px">Resetear</button></form></td></tr>')
-    return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
-            '<meta name=viewport content="width=device-width,initial-scale=1"><title>Usuarios - Admin</title>'
-            + _ESTILO_AUTH + '</head><body><div class=card style="width:min(94vw,680px)">'
-            '<h2>Gestion de usuarios</h2><div class=sub>Admin: ' + html.escape(usuario) +
-            ' - <a href="/">volver al chat</a></div>'
-            '<table><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Resetear clave</th></tr>' + filas +
-            '</table><div class=sub style="margin-top:12px">Al resetear, el usuario debera cambiarla en su proximo ingreso.</div>'
-            '</div></body></html>')
-
-
 class Handler(BaseHTTPRequestHandler):
     server_version = "recetario"  # no revelar BaseHTTP/Python en la cabecera Server
     sys_version = ""
@@ -469,20 +454,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/cambiar-clave")
         if ruta == "/cambiar-clave":
             return self._html(200, _pagina_cambiar(usuario, usuarios.debe_cambiar(usuario)))
-        if ruta == "/usuarios":
-            if not usuarios.es_admin(usuario):
-                return self._html(403, "<p>Solo el administrador puede ver esto.</p>")
-            return self._html(200, _pagina_admin(usuario))
         if ruta in ("/", "/index.html"):
             return self._html(200, PAGINA)
         if ruta in ("/voz", "/voz/"):
             return self._html(200, PAGINA_VOZ)
         if ruta == "/api/yo":
             return self._json(200, {"usuario": usuario, "admin": usuarios.es_admin(usuario)})
-        if ruta == "/api/usuarios":
-            if not usuarios.es_admin(usuario):
-                return self._json(403, {"error": "solo admin"})
-            return self._json(200, {"usuarios": usuarios.listar()})
         mapa = {"/api/salud": "/salud", "/api/agentes": "/agentes",
                 "/api/destinatarios": "/destinatarios", "/api/correo": "/correo",
                 "/api/mi-correo": "/mi-correo"}
@@ -532,17 +509,6 @@ class Handler(BaseHTTPRequestHandler):
             if ruta.startswith("/api/"):
                 return self._json(409, {"error": "debe cambiar su clave"})
             return self._redirect("/cambiar-clave")
-        if ruta == "/usuarios/reset":
-            if not usuarios.es_admin(usuario):
-                return self._html(403, "<p>Solo el administrador.</p>")
-            f = self._form()
-            _obj = f.get("usuario", [""])[0]
-            usuarios.resetear_clave(_obj, f.get("nueva", [""])[0])
-            try:
-                memoria.registrar_evento(_obj, "reset_admin")
-            except Exception:  # noqa: BLE001
-                pass
-            return self._redirect("/usuarios")
         mapa = {"/api/consulta": "/consulta", "/api/enviar": "/enviar",
                 "/api/registrar-correo": "/registrar-correo"}
         if ruta in mapa:
