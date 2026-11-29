@@ -63,8 +63,12 @@ horarios en `America/Santiago`.
 - **Almacén de config** (tabla `config`, `src/config/ajustes.py`): fija `GOOGLE_API_KEY`, `API_KEY`,
   `SMTP_PASS`, `REDIS_URL` desde `/config` del monitor, **sin tocar el `.env`/`/etc`**. El
   `.env`/EnvironmentFile **tiene prioridad**.
-- **Monitor** (:8812): accesos al gateway (200/401), despachos, allowlist, **eventos de usuario**,
-  indicador de **cuota de Gemini** y `/config`.
+- **Monitor** (:8812): accesos al gateway (200/401), despachos, allowlist, **eventos de usuario** e
+  indicador de **cuota de Gemini**. Solo observación.
+- **Administrador** (:8813, `administradorrecetario.etmk.cl`): CRUD de **todo lo paramétrico** sin tocar
+  código ni desplegar — ingredientes (precio CLP, kcal, grupo, alérgenos, aptitud vegetariana/vegana),
+  recetas y sus cantidades — más las **claves por web** (`/config`, movido desde el monitor). Entra solo
+  quien tenga **rol admin**, con el mismo login del sitio.
 - **Correo**: despacho a destinatarios de la **allowlist** (nunca auto-envío), con la **ruta** de los
   agentes y el **gráfico del grafo** al pie. Buzón `recetario@etmk.cl`.
 - **Capacidades conservadas para después:** RAG sobre documentos de recetas (infra en `src/rag/`,
@@ -118,6 +122,8 @@ uv run uvicorn src.api.app:app --host 127.0.0.1 --port 8810
 uv run python src/canales/web.py
 # 4) monitor (opcional)
 uv run python src/canales/monitor.py
+# 5) administrador del catálogo (opcional)
+uv run python src/canales/admin.py
 ```
 
 En servidor, usar los servicios systemd `recetario-*` y la publicación con proxy: ver
@@ -141,13 +147,13 @@ uv run --with pytest pytest tests/test_tarea2.py -q
 ```
 
 El chat está en `http://127.0.0.1:8811/` y la voz en `http://127.0.0.1:8811/voz` (Chrome/Edge, con
-permiso de micrófono). En vivo: **`recetario.etmk.cl`** (chat/voz) y **`monitorrecetario.etmk.cl`**
-(backoffice).
+permiso de micrófono). En vivo: **`recetario.etmk.cl`** (chat/voz), **`monitorrecetario.etmk.cl`**
+(observación) y **`administradorrecetario.etmk.cl`** (catálogo y claves).
 
 ## Detener
 
 Corta cada proceso (Ctrl-C) o, con systemd:
-`sudo systemctl stop recetario-web recetario-api recetario-fichas recetario-langgraph`.
+`sudo systemctl stop recetario-admin recetario-monitor recetario-web recetario-api recetario-fichas recetario-langgraph`.
 
 ## Seguridad
 

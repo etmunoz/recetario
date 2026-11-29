@@ -1,0 +1,525 @@
+# --8<-- encabezado-grupo
+# Archivo: src/canales/admin.py
+# Objetivo: Sitio de administración (:8813): CRUD del catálogo paramétrico y claves por web, solo para admins.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261129 1700
+# Última modificación: 20261129 1700
+# --8<-- fin-encabezado-grupo
+
+"""Sitio de administración — `administradorrecetario.etmk.cl` (proxy a 127.0.0.1:8813).
+
+Permite editar **todo lo paramétrico** del recetario sin tocar código ni desplegar:
+
+- **Ingredientes:** unidad, precio en CLP, kcal, grupo, aptitud vegetariana/vegana y alérgenos.
+- **Recetas:** porciones base, descripción y las cantidades de cada ingrediente.
+- **Claves por web** (`/config`): ingreso alternativo de `GOOGLE_API_KEY`, `API_KEY` y `SMTP_PASS`
+  sin tocar `/etc` (el `.env`/EnvironmentFile sigue teniendo prioridad). Antes vivía en el monitor,
+  protegido por una única clave compartida; aquí queda por usuario con rol admin.
+
+Los cambios rigen de inmediato: el agente de cocina lee las mismas tablas de PostgreSQL.
+
+Acceso: **solo usuarios con rol admin**, con el mismo login del sitio (`src/config/usuarios.py`), así
+no hay un juego extra de credenciales. Sesión en cookie `recadminsid` (HttpOnly+SameSite=Lax+Secure,
+8 h), anti-fuerza-bruta y **token CSRF** en cada formulario. Cada cambio queda en la bitácora de
+eventos (`src/memoria/bd.py`), visible en el monitor.
+"""
+from __future__ import annotations
+
+import html
+import os
+import secrets
+import sys as _sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, urlparse
+
+_sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from src.agente_cocinachilena import bd_recetas  # noqa: E402
+from src.config import ajustes, estado  # noqa: E402
+from src.config import bootstrap  # noqa: F401,E402  (ajustes -> entorno; el .env gana)
+from src.config import usuarios  # noqa: E402
+from src.memoria import bd as memoria  # noqa: E402
+
+HOST = os.environ.get("ADMIN_HOST", "127.0.0.1")
+PORT = int(os.environ.get("ADMIN_PORT", "8813"))
+
+SESIONES: dict = {}
+SESION_TTL = 8 * 3600
+INTENTOS: dict = {}
+MAX_FALLOS = 6
+VENTANA_FALLOS = 300
+
+_ESTILO = """<style>
+:root{--bg:#0b0d13;--panel:#161922;--brd:rgba(255,255,255,.10);--soft:rgba(255,255,255,.05);
+--txt:#e8eaf0;--mut:#9aa3b6;--acc:#7c5cff;--ok:#34d399;--bad:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);
+font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--brd);
+background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header .sub{color:var(--mut);font-size:12.5px}
+nav{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+nav a{color:var(--txt);text-decoration:none;padding:7px 13px;border-radius:9px;background:var(--soft);
+border:1px solid var(--brd);font-size:13px}
+nav a.on{background:var(--acc);border-color:var(--acc)}
+main{padding:20px;max-width:1180px;margin:0 auto}
+h2{font-size:15px;margin:22px 0 10px}
+.card{background:var(--panel);border:1px solid var(--brd);border-radius:13px;padding:16px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--brd);vertical-align:middle}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+tr:hover td{background:var(--soft)}
+input,select{background:#0e1119;color:var(--txt);border:1px solid var(--brd);border-radius:8px;
+padding:7px 9px;font:inherit;font-size:13px;width:100%}
+input[type=checkbox]{width:auto}
+button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:8px 14px;font:inherit;
+font-weight:600;font-size:13px;cursor:pointer}
+button.del{background:transparent;border:1px solid var(--bad);color:var(--bad);padding:5px 10px}
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end}
+label{display:block;color:var(--mut);font-size:11.5px;margin-bottom:4px}
+.msg{padding:10px 13px;border-radius:9px;margin-bottom:14px;font-size:13px}
+.msg.ok{background:rgba(52,211,153,.12);border:1px solid var(--ok);color:var(--ok)}
+.msg.bad{background:rgba(248,113,113,.12);border:1px solid var(--bad);color:var(--bad)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--soft);
+border:1px solid var(--brd);font-size:11.5px;color:var(--mut);margin-right:4px}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+.cifra{background:var(--soft);border:1px solid var(--brd);border-radius:11px;padding:13px}
+.cifra b{display:block;font-size:23px;margin-bottom:2px}
+.cifra span{color:var(--mut);font-size:12px}
+a.lnk{color:var(--acc);text-decoration:none}
+.card form{margin:0}
+</style>"""
+
+_ESTILO_LOGIN = _ESTILO + """<style>
+body{display:grid;place-items:center;height:100vh}
+.login{background:var(--panel);border:1px solid var(--brd);border-radius:15px;padding:26px;width:min(92vw,360px)}
+.login h2{margin:0 0 4px}.login .sub{color:var(--mut);font-size:12.5px;margin-bottom:16px}
+.login label{margin-top:11px}.login button{width:100%;margin-top:16px;padding:10px}
+</style>"""
+
+
+def _e(v) -> str:
+    """Escapa para HTML: todo lo que venga de la base o de un formulario pasa por aquí."""
+    return html.escape(str(v if v is not None else ""))
+
+
+# ── sesión ───────────────────────────────────────────────────────────────────────────────────────
+def _throttled(usuario: str) -> bool:
+    rec = INTENTOS.get(usuario)
+    return bool(rec and rec[0] >= MAX_FALLOS and (time.time() - rec[1]) < VENTANA_FALLOS)
+
+
+def _fallo(usuario: str) -> None:
+    rec = INTENTOS.get(usuario, [0, 0.0])
+    if time.time() - rec[1] > VENTANA_FALLOS:
+        rec = [0, time.time()]
+    INTENTOS[usuario] = [rec[0] + 1, time.time()]
+
+
+def _abrir_sesion(usuario: str) -> str:
+    """Crea la sesión con su propio token CSRF. Salida: id de sesión para la cookie."""
+    tok = secrets.token_urlsafe(32)
+    SESIONES[tok] = {"usuario": usuario, "ts": time.time(), "csrf": secrets.token_urlsafe(24)}
+    INTENTOS.pop(usuario, None)
+    return tok
+
+
+def _sesion(cookie: str | None):
+    """Sesión viva de la cookie, o None. Caduca a las 8 h."""
+    for parte in (cookie or "").split(";"):
+        if "=" not in parte:
+            continue
+        k, v = parte.strip().split("=", 1)
+        if k == "recadminsid":
+            ses = SESIONES.get(v)
+            if ses and time.time() - ses["ts"] < SESION_TTL:
+                return ses
+            SESIONES.pop(v, None)
+    return None
+
+
+# ── páginas ──────────────────────────────────────────────────────────────────────────────────────
+def _login(error: str = "", aviso: str = "") -> bytes:
+    msg = f'<div class="msg bad">{_e(error)}</div>' if error else ''
+    msg += f'<div class="msg ok">{_e(aviso)}</div>' if aviso else ''
+    return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
+            '<meta name=viewport content="width=device-width,initial-scale=1">'
+            '<title>Administrador - Recetario</title>' + _ESTILO_LOGIN +
+            '</head><body><form class=login method=post action="/login">'
+            '<h2>Administrador</h2>'
+            '<div class=sub>Recetario para Servicios de Catering · solo administradores</div>'
+            '<label>Usuario</label><input name=usuario autofocus autocomplete=username>'
+            '<label>Clave</label><input name=clave type=password autocomplete=current-password>'
+            + msg + '<button type=submit>Entrar</button></form></body></html>').encode()
+
+
+def _marco(titulo: str, usuario: str, activo: str, cuerpo: str, msg: str = "") -> bytes:
+    tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas"), ("/config", "Claves")]
+    nav = "".join(f'<a href="{h}" class="{"on" if h == activo else ""}">{t}</a>' for h, t in tabs)
+    return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
+            '<meta name=viewport content="width=device-width,initial-scale=1">'
+            f'<title>{_e(titulo)} - Administrador</title>' + _ESTILO +
+            '</head><body><header><div><h1>Administrador del Recetario</h1>'
+            f'<div class=sub>Catálogo y claves · {_e(usuario)}</div></div>'
+            f'<nav>{nav}<a href="/salir">Salir</a></nav></header>'
+            f'<main>{msg}{cuerpo}</main></body></html>').encode()
+
+
+def _panel(usuario: str, msg: str = "") -> bytes:
+    r = bd_recetas.resumen_catalogo()
+    avisos = ""
+    if not r["durable"]:
+        avisos += ('<div class="msg bad">PostgreSQL no responde: estás viendo el almacén volátil. '
+                   '<b>Lo que edites ahora se perderá al reiniciar.</b></div>')
+    if r["recetas_sin_ingredientes"]:
+        avisos += (f'<div class="msg bad">{r["recetas_sin_ingredientes"]} receta(s) sin ingredientes: '
+                   'no se pueden costear ni clasificar.</div>')
+    if r["sin_kcal"]:
+        avisos += (f'<div class="msg bad">{r["sin_kcal"]} ingrediente(s) con kcal en 0: la estimación '
+                   'nutricional de sus recetas queda corta.</div>')
+    cuerpo = (avisos + '<div class=card><div class=cifras>'
+              f'<div class=cifra><b>{r["recetas"]}</b><span>recetas</span></div>'
+              f'<div class=cifra><b>{r["ingredientes"]}</b><span>ingredientes</span></div>'
+              f'<div class=cifra><b>{r["items"]}</b><span>cantidades</span></div>'
+              f'<div class=cifra><b>{r["backend"]}</b><span>almacén · esquema {_e(r["esquema"])}</span></div>'
+              '</div></div>'
+              '<div class=card><h2 style="margin-top:0">Qué se administra aquí</h2>'
+              '<p style="color:var(--mut);line-height:1.6;margin:0">'
+              'Todo lo paramétrico: los <b>precios en CLP</b> con que se costea cada receta, las '
+              '<b>kcal</b> de la estimación nutricional, el <b>grupo</b> y los <b>alérgenos</b> de cada '
+              'ingrediente, las <b>aptitudes vegetariana y vegana</b> que deciden las recomendaciones '
+              'por restricción, y las <b>recetas</b> con sus cantidades. También las <b>claves por '
+              'web</b>. Los cambios rigen de inmediato: el agente de cocina lee estas mismas tablas.</p>'
+              '</div>')
+    return _marco("Panel", usuario, "/", cuerpo, msg)
+
+
+def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
+    g = estado.gemini()
+    color = "ok" if g.get("ok") else ("bad" if g.get("ok") is False else "")
+    txt = {True: "OK", False: "con problemas", None: "sin uso aún"}[g.get("ok")]
+    banner = (f'<div class="msg {color}">Clave Gemini: <b>{txt}</b>'
+              f'{" · " + _e(g.get("detalle")) if g.get("detalle") else ""}'
+              f'{" · " + _e(g.get("ts")) if g.get("ts") else ""}</div>') if color else ""
+    est = ajustes.estados()
+    campos = ""
+    etiquetas = {"GOOGLE_API_KEY": "Clave de Gemini", "API_KEY": "API_KEY del gateway",
+                 "SMTP_PASS": "Clave del buzón de correo", "REDIS_URL": "URL de Redis (RAG, futuro)",
+                 "RAG_BACKEND": "Backend del RAG (local|redis)", "REDIS_INDEX": "Índice del RAG"}
+    for clave in ajustes.PERMITIDAS:
+        en_entorno = bool(os.environ.get(clave))
+        donde = ('<span class=chip>definida en el entorno (tiene prioridad)</span>' if en_entorno
+                 else ('<span class=chip>definida aquí</span>' if est.get(clave)
+                       else '<span class=chip>sin definir</span>'))
+        campos += (f'<div style="margin-bottom:13px"><label>{_e(etiquetas.get(clave, clave))} '
+                   f'<code>{clave}</code> {donde}</label>'
+                   f'<input name="{clave}" type=password autocomplete=new-password '
+                   'placeholder="(dejar vacío para no cambiar)"></div>')
+    cuerpo = (banner +
+              '<div class=card><h2 style="margin-top:0">Claves por web</h2>'
+              '<p style="color:var(--mut);margin:0 0 14px;line-height:1.6">Ingreso <b>alternativo</b> de '
+              'secretos, para no editar <code>/etc/recetario.env</code> (que requiere sudo). Si una clave '
+              'ya está en el entorno del servicio, <b>esa tiene prioridad</b> y lo que guardes aquí no la '
+              'reemplaza. Un campo vacío no cambia nada. Los valores no se muestran nunca: solo si están '
+              'definidos o no.</p>'
+              f'<form method=post action="/config"><input type=hidden name=csrf value="{_e(csrf)}">'
+              + campos + '<button>Guardar</button></form></div>')
+    return _marco("Claves", usuario, "/config", cuerpo, msg)
+
+
+def _ingredientes(usuario: str, csrf: str, msg: str = "") -> bytes:
+    filas = ""
+    for i in bd_recetas.listar_ingredientes():
+        opts = "".join(f'<option value="{g}"{" selected" if g == i["grupo"] else ""}>{g}</option>'
+                       for g in bd_recetas.GRUPOS)
+        filas += (
+            '<tr><form method=post action="/ingredientes/guardar">'
+            f'<input type=hidden name=csrf value="{_e(csrf)}">'
+            f'<input type=hidden name=nombre value="{_e(i["nombre"])}">'
+            f'<td><b>{_e(i["nombre"])}</b></td>'
+            f'<td><input name=unidad value="{_e(i["unidad"])}" style="width:80px"></td>'
+            f'<td><input name=precio_clp value="{_e(i["precio_clp"])}" style="width:85px"></td>'
+            f'<td><input name=kcal value="{_e(i["kcal"])}" style="width:75px"></td>'
+            f'<td><select name=grupo>{opts}</select></td>'
+            f'<td style="text-align:center"><input type=checkbox name=apto_vegetariano value=1'
+            f'{" checked" if i["apto_vegetariano"] else ""}></td>'
+            f'<td style="text-align:center"><input type=checkbox name=apto_vegano value=1'
+            f'{" checked" if i["apto_vegano"] else ""}></td>'
+            f'<td><input name=alergenos value="{_e(i["alergenos"])}" placeholder="gluten,lactosa"></td>'
+            '<td style="white-space:nowrap"><button>Guardar</button></form> '
+            '<form method=post action="/ingredientes/borrar" style="display:inline">'
+            f'<input type=hidden name=csrf value="{_e(csrf)}">'
+            f'<input type=hidden name=nombre value="{_e(i["nombre"])}">'
+            '<button class=del onclick="return confirm(\'¿Borrar este ingrediente?\')">Borrar</button>'
+            '</form></td></tr>')
+    opts_nuevo = "".join(f'<option value="{g}">{g}</option>' for g in bd_recetas.GRUPOS)
+    cuerpo = (
+        '<div class=card><h2 style="margin-top:0">Nuevo ingrediente</h2>'
+        f'<form method=post action="/ingredientes/guardar"><div class=fila>'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        '<div><label>Nombre</label><input name=nombre required></div>'
+        '<div><label>Unidad</label><input name=unidad placeholder="g, ml, unidad" required></div>'
+        '<div><label>Precio CLP por unidad</label><input name=precio_clp value="0"></div>'
+        '<div><label>kcal por unidad</label><input name=kcal value="0"></div>'
+        f'<div><label>Grupo</label><select name=grupo>{opts_nuevo}</select></div>'
+        '<div><label>Alérgenos (coma)</label><input name=alergenos placeholder="gluten"></div>'
+        '<div><label>Apto vegetariano</label><input type=checkbox name=apto_vegetariano value=1 checked></div>'
+        '<div><label>Apto vegano</label><input type=checkbox name=apto_vegano value=1 checked></div>'
+        '<div><button>Agregar</button></div></div></form></div>'
+        '<div class=card><h2 style="margin-top:0">Ingredientes</h2>'
+        '<p style="color:var(--mut);margin:0 0 12px">El <b>precio es por una unidad</b> de las que usa la '
+        'receta, sin conversiones. El nombre no se edita: es la clave con que las recetas lo referencian.</p>'
+        '<div style="overflow-x:auto"><table><tr><th>Ingrediente</th><th>Unidad</th><th>Precio CLP</th>'
+        '<th>kcal</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th><th></th></tr>'
+        + filas + '</table></div></div>')
+    return _marco("Ingredientes", usuario, "/ingredientes", cuerpo, msg)
+
+
+def _recetas(usuario: str, csrf: str, msg: str = "") -> bytes:
+    filas = ""
+    for r in bd_recetas.listar_recetas():
+        c = bd_recetas.clasificar(r["nombre"])
+        costo = bd_recetas.costear_receta(r["nombre"], 4)
+        marcas = "".join(f'<span class=chip>{t}</span>' for k, t in
+                         (("vegetariano", "vegetariano"), ("vegano", "vegano"), ("sin_gluten", "sin gluten"))
+                         if c.get(k))
+        marcas += "".join(f'<span class=chip>{_e(a)}</span>' for a in c.get("alergenos", []))
+        filas += (f'<tr><td><a class=lnk href="/receta?nombre={quote(r["nombre"])}">'
+                  f'<b>{_e(r["nombre"])}</b></a>'
+                  f'<div style="color:var(--mut);font-size:12px">{_e(r["descripcion"])}</div></td>'
+                  f'<td>{_e(r["porciones_base"])}</td>'
+                  f'<td>${costo.get("por_persona_clp", 0):,}</td><td>{marcas}</td>'
+                  f'<td><a class=lnk href="/receta?nombre={quote(r["nombre"])}">Editar</a></td></tr>')
+    cuerpo = (
+        '<div class=card><h2 style="margin-top:0">Nueva receta</h2>'
+        '<form method=post action="/recetas/guardar"><div class=fila>'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        '<div><label>Nombre</label><input name=nombre required></div>'
+        '<div><label>Porciones base</label><input name=porciones_base value="4"></div>'
+        '<div style="grid-column:span 2"><label>Descripción</label><input name=descripcion></div>'
+        '<div><button>Crear</button></div></div></form></div>'
+        '<div class=card><h2 style="margin-top:0">Recetas</h2>'
+        '<div style="overflow-x:auto"><table><tr><th>Receta</th><th>Porciones</th>'
+        '<th>Costo/persona</th><th>Clasificación</th><th></th></tr>' + filas + '</table></div></div>')
+    return _marco("Recetas", usuario, "/recetas", cuerpo, msg)
+
+
+def _receta(usuario: str, csrf: str, nombre: str, msg: str = "") -> bytes:
+    det = bd_recetas.ver_receta(nombre)
+    if det.get("nota"):
+        return _marco("Receta", usuario, "/recetas", f'<div class="msg bad">{_e(det["nota"])}</div>')
+    nombre = det["nombre"]
+    costo = bd_recetas.costear_receta(nombre, det["porciones_base"])
+    clas = bd_recetas.clasificar(nombre)
+    nut = bd_recetas.info_nutricional(nombre, det["porciones_base"])
+    detalle = {d["ingrediente"]: d for d in costo.get("detalle", [])}
+    filas = ""
+    for ing in det["ingredientes"]:
+        d = detalle.get(ing["ingrediente"], {})
+        filas += ('<tr><form method=post action="/items/guardar">'
+                  f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                  f'<input type=hidden name=receta value="{_e(nombre)}">'
+                  f'<input type=hidden name=ingrediente value="{_e(ing["ingrediente"])}">'
+                  f'<td>{_e(ing["ingrediente"])}</td>'
+                  f'<td><input name=cantidad value="{_e(ing["cantidad"])}" style="width:90px"></td>'
+                  f'<td>{_e(ing["unidad"])}</td>'
+                  f'<td>${d.get("costo_clp", 0):,}</td>'
+                  '<td style="white-space:nowrap"><button>Guardar</button></form> '
+                  '<form method=post action="/items/borrar" style="display:inline">'
+                  f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                  f'<input type=hidden name=receta value="{_e(nombre)}">'
+                  f'<input type=hidden name=ingrediente value="{_e(ing["ingrediente"])}">'
+                  '<button class=del>Quitar</button></form></td></tr>')
+    usados = {i["ingrediente"] for i in det["ingredientes"]}
+    opts = "".join(f'<option value="{_e(i["nombre"])}">{_e(i["nombre"])} ({_e(i["unidad"])})</option>'
+                   for i in bd_recetas.listar_ingredientes() if i["nombre"] not in usados)
+    marcas = "".join(f'<span class=chip>{t}</span>' for k, t in
+                     (("vegetariano", "vegetariano"), ("vegano", "vegano"), ("sin_gluten", "sin gluten"))
+                     if clas.get(k)) or '<span class=chip>sin marcas</span>'
+    cuerpo = (
+        f'<div class=card><h2 style="margin-top:0">{_e(nombre)}</h2>'
+        '<form method=post action="/recetas/guardar"><div class=fila>'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        f'<input type=hidden name=nombre value="{_e(nombre)}">'
+        f'<div><label>Porciones base</label><input name=porciones_base value="{_e(det["porciones_base"])}"></div>'
+        '<div style="grid-column:span 2"><label>Descripción</label>'
+        f'<input name=descripcion value="{_e(det["descripcion"])}"></div>'
+        '<div><button>Guardar</button></div></div></form>'
+        f'<div style="margin-top:14px">{marcas}'
+        f'<span class=chip>total ${costo.get("total_clp", 0):,}</span>'
+        f'<span class=chip>${costo.get("por_persona_clp", 0):,} por persona</span>'
+        f'<span class=chip>{nut.get("kcal_por_persona_aprox", 0)} kcal por persona</span></div></div>'
+        '<div class=card><h2 style="margin-top:0">Ingredientes de la receta</h2>'
+        '<div style="overflow-x:auto"><table><tr><th>Ingrediente</th><th>Cantidad</th><th>Unidad</th>'
+        f'<th>Costo ({_e(det["porciones_base"])} pers.)</th><th></th></tr>' + filas + '</table></div>'
+        '<form method=post action="/items/guardar" style="margin-top:14px"><div class=fila>'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        f'<input type=hidden name=receta value="{_e(nombre)}">'
+        f'<div><label>Agregar ingrediente</label><select name=ingrediente>{opts}</select></div>'
+        '<div><label>Cantidad</label><input name=cantidad></div>'
+        '<div><button>Agregar</button></div></div></form></div>'
+        '<div class=card><form method=post action="/recetas/borrar">'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        f'<input type=hidden name=nombre value="{_e(nombre)}">'
+        '<button class=del onclick="return confirm(\'¿Borrar la receta y sus ingredientes?\')">'
+        'Borrar esta receta</button> <a class=lnk href="/recetas" style="margin-left:10px">Volver</a>'
+        '</form></div>')
+    return _marco(nombre, usuario, "/recetas", cuerpo, msg)
+
+
+# ── servidor ─────────────────────────────────────────────────────────────────────────────────────
+class Handler(BaseHTTPRequestHandler):
+    server_version = "recetario-admin"  # no revelar BaseHTTP/Python en la cabecera Server
+    sys_version = ""
+
+    def end_headers(self):
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        super().end_headers()
+
+    def log_message(self, formato, *args):  # noqa: A002
+        pass  # los cambios quedan en la bitácora de eventos, no en stdout
+
+    def _html(self, code: int, body: bytes, cookie: str | None = None):
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _redirect(self, destino: str, cookie: str | None = None):
+        self.send_response(303)
+        self.send_header("Location", destino)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+
+    def _form(self) -> dict:
+        largo = int(self.headers.get("Content-Length") or 0)
+        if largo > 64_000:
+            return {}
+        datos = self.rfile.read(largo).decode("utf-8", "replace")
+        return {k: v[0] for k, v in parse_qs(datos, keep_blank_values=True).items()}
+
+    def _evento(self, usuario: str, texto: str) -> None:
+        try:
+            memoria.registrar_evento(usuario, texto)
+        except Exception:  # noqa: BLE001 - la bitácora nunca debe tumbar una edición
+            pass
+
+    def do_GET(self):  # noqa: N802
+        ruta = urlparse(self.path).path
+        if ruta == "/salud":
+            return self._html(200, b'{"estado":"ok"}')
+        if ruta == "/salir":
+            for parte in (self.headers.get("Cookie") or "").split(";"):
+                if "=" in parte and parte.strip().split("=", 1)[0] == "recadminsid":
+                    SESIONES.pop(parte.strip().split("=", 1)[1], None)
+            return self._redirect("/", cookie="recadminsid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure")
+        ses = _sesion(self.headers.get("Cookie"))
+        if not ses:
+            return self._html(200, _login())
+        u, csrf = ses["usuario"], ses["csrf"]
+        q = parse_qs(urlparse(self.path).query)
+        msg = ""
+        if q.get("ok"):
+            msg = f'<div class="msg ok">{_e(q["ok"][0])}</div>'
+        if q.get("error"):
+            msg = f'<div class="msg bad">{_e(q["error"][0])}</div>'
+        if ruta == "/ingredientes":
+            return self._html(200, _ingredientes(u, csrf, msg))
+        if ruta == "/recetas":
+            return self._html(200, _recetas(u, csrf, msg))
+        if ruta == "/receta":
+            return self._html(200, _receta(u, csrf, (q.get("nombre") or [""])[0], msg))
+        if ruta == "/config":
+            return self._html(200, _config(u, csrf, msg))
+        return self._html(200, _panel(u, msg))
+
+    def do_POST(self):  # noqa: N802, C901
+        ruta = urlparse(self.path).path
+        if ruta == "/login":
+            f = self._form()
+            usuario, clave = (f.get("usuario") or "").strip(), f.get("clave") or ""
+            if _throttled(usuario):
+                return self._html(429, _login("Demasiados intentos. Espera unos minutos."))
+            if not usuarios.verificar(usuario, clave):
+                _fallo(usuario)
+                self._evento(usuario or "?", "admin: ingreso rechazado")
+                return self._html(401, _login("Usuario o clave incorrectos."))
+            if not usuarios.es_admin(usuario):
+                _fallo(usuario)
+                self._evento(usuario, "admin: ingreso rechazado (sin rol admin)")
+                return self._html(403, _login("Tu usuario no es administrador."))
+            if usuarios.debe_cambiar(usuario):
+                return self._html(200, _login(
+                    "Primero define tu clave definitiva en recetario.etmk.cl y vuelve a entrar aquí."))
+            tok = _abrir_sesion(usuario)
+            self._evento(usuario, "admin: ingreso")
+            return self._redirect("/", cookie=f"recadminsid={tok}; Path=/; HttpOnly; SameSite=Lax; Secure")
+
+        ses = _sesion(self.headers.get("Cookie"))
+        if not ses:
+            return self._html(200, _login())
+        u, f = ses["usuario"], self._form()
+        if f.get("csrf") != ses["csrf"]:
+            return self._redirect("/?error=" + quote("Formulario vencido. Recarga la página."))
+
+        destino, res = "/", {"ok": False, "error": "Acción desconocida."}
+        if ruta == "/config":
+            guardadas = [c for c in ajustes.PERMITIDAS if (f.get(c) or "").strip()
+                         and ajustes.set(c, f[c].strip())]
+            if guardadas:
+                self._evento(u, "config: claves actualizadas (" + ", ".join(guardadas) + ")")
+            res = {"ok": True} if guardadas else {"ok": False, "error": "No escribiste ninguna clave."}
+            destino = "/config"
+        elif ruta == "/ingredientes/guardar":
+            destino = "/ingredientes"
+            res = bd_recetas.guardar_ingrediente(
+                f.get("nombre"), f.get("unidad"), f.get("precio_clp"), f.get("kcal"), f.get("grupo"),
+                f.get("apto_vegetariano", 0), f.get("apto_vegano", 0), f.get("alergenos", ""))
+            if res["ok"]:
+                self._evento(u, f"catálogo: ingrediente «{f.get('nombre')}» guardado")
+        elif ruta == "/ingredientes/borrar":
+            destino = "/ingredientes"
+            res = bd_recetas.borrar_ingrediente(f.get("nombre"))
+            if res["ok"]:
+                self._evento(u, f"catálogo: ingrediente «{f.get('nombre')}» borrado")
+        elif ruta == "/recetas/guardar":
+            res = bd_recetas.guardar_receta(f.get("nombre"), f.get("porciones_base"), f.get("descripcion", ""))
+            destino = f"/receta?nombre={quote(res.get('nombre', ''))}" if res["ok"] else "/recetas"
+            if res["ok"]:
+                self._evento(u, f"catálogo: receta «{f.get('nombre')}» guardada")
+        elif ruta == "/recetas/borrar":
+            destino = "/recetas"
+            res = bd_recetas.borrar_receta(f.get("nombre"))
+            if res["ok"]:
+                self._evento(u, f"catálogo: receta «{f.get('nombre')}» borrada")
+        elif ruta in ("/items/guardar", "/items/borrar"):
+            destino = f"/receta?nombre={quote(f.get('receta', ''))}"
+            if ruta == "/items/guardar":
+                res = bd_recetas.guardar_item(f.get("receta"), f.get("ingrediente"), f.get("cantidad"))
+                accion = "fijado en"
+            else:
+                res = bd_recetas.borrar_item(f.get("receta"), f.get("ingrediente"))
+                accion = "quitado de"
+            if res["ok"]:
+                self._evento(u, f"catálogo: «{f.get('ingrediente')}» {accion} «{f.get('receta')}»")
+
+        sep = "&" if "?" in destino else "?"
+        if res["ok"]:
+            return self._redirect(f"{destino}{sep}ok=" + quote("Cambio guardado"))
+        return self._redirect(f"{destino}{sep}error=" + quote(res.get("error", "No se pudo guardar")))
+
+
+def main() -> None:
+    """Levanta el sitio de administración (solo 127.0.0.1; se publica por el proxy de ISPConfig)."""
+    bd_recetas.asegurar_bd()
+    print(f"Administrador en http://{HOST}:{PORT} (login por sesión, solo rol admin)")
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

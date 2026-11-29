@@ -43,11 +43,13 @@ flowchart TB
     subgraph CL["Navegador (usuarios)"]
       CHAT["Chat + Voz · login por sesion"]
       MON["Monitor / backoffice"]
+      ADM["Administrador del catalogo"]
     end
 
     subgraph EDGE["Publicacion · ISPConfig proxy + HTTPS (Let's Encrypt + Force-HTTPS + HSTS)"]
       P1["recetario.etmk.cl"]
       P2["monitorrecetario.etmk.cl"]
+      P3["administradorrecetario.etmk.cl"]
     end
 
     CHAT --> P1
@@ -55,7 +57,8 @@ flowchart TB
 
     subgraph APP["VPS web6 · servicios systemd · solo 127.0.0.1"]
       BFF["recetario-web · BFF (:8811)<br/>sesion PBKDF2+cookie, agrega X-API-Key y X-Usuario"]
-      MONI["recetario-monitor (:8812)<br/>accesos 200/401, eventos, cuota Gemini, /config"]
+      MONI["recetario-monitor (:8812)<br/>accesos 200/401, eventos, cuota Gemini"]
+      ADMI["recetario-admin (:8813)<br/>CRUD catalogo parametrico + claves /config · solo rol admin"]
       API["recetario-api · FastAPI (:8810)<br/>API_KEY · unico acceso a los agentes"]
       FICHAS["recetario-fichas · vigilante de agent cards"]
       subgraph COORD["Coordinador · supervisor (StateGraph)"]
@@ -118,7 +121,8 @@ flowchart TB
 | Componente | Servicio | Puerto | Código | Rol |
 |---|---|---|---|---|
 | Chat + Voz (BFF) | `recetario-web` | 8811 | `src/canales/web.py` | Login por sesión, proxy server-side con `X-API-Key`/`X-Usuario` |
-| Monitor | `recetario-monitor` | 8812 | `src/canales/monitor.py` | Accesos, eventos, cuota Gemini, `/config` |
+| Monitor | `recetario-monitor` | 8812 | `src/canales/monitor.py` | Accesos, eventos, cuota Gemini |
+| Administrador | `recetario-admin` | 8813 | `src/canales/admin.py` | CRUD del catálogo paramétrico y claves por web (`/config`); solo rol admin |
 | Gateway | `recetario-api` | 8810 | `src/api/app.py` | FastAPI protegido por `API_KEY`; único acceso a agentes |
 | Coordinador | (en gateway) | — | `src/coordinador/` | Supervisor: guardias + ruteo por turno |
 | Agentes A2A | `recetario-langgraph` | 2026 | `src/agente_cocinachilena/`, `src/agente_administrador/` | 2 grafos LangGraph (A2A nativo; en local por defecto `:2024`) |

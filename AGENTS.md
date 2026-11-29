@@ -39,7 +39,12 @@ despliegue está en [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) y
    `X-API-Key` + `X-Usuario` server-side; el navegador **nunca** ve la API_KEY.
 5. **Correo** (`src/canales/correo.py`) · despacho a la **allowlist** con la ruta y el **gráfico del grafo**.
 6. **Monitor** (`src/canales/monitor.py`, `:8812`) · accesos (200/401), despachos, allowlist, **eventos de
-   usuario**, cuota de Gemini y `/config`.
+   usuario** y cuota de Gemini. Solo observación; ya no gestiona secretos.
+6b. **Administrador** (`src/canales/admin.py`, `:8813`) · CRUD del **catálogo paramétrico** (ingredientes
+   con precio/kcal/grupo/alérgenos/aptitudes, recetas y sus cantidades) y **claves por web** (`/config`,
+   movido desde el monitor). Login por sesión con el **mismo** `usuarios.py`, **solo rol admin**, token
+   CSRF por formulario y bitácora de cada cambio en `eventos`. Lo que se edita rige de inmediato: el
+   agente de cocina lee las mismas tablas.
 7. **Persistencia — TODA en PostgreSQL** (`src/memoria/almacen.py` es el motor común) con **InMem de
    fallback volátil** (tolerancia total). Cinco almacenes: memoria conversacional (`src/memoria/bd.py`:
    conversaciones, destinatarios, despachos, accesos, eventos, perfiles), **config** y **estado de la
@@ -107,7 +112,7 @@ recetario/
 ├── src/rag/                      infra RAG reusable (CONSERVADA, sin agente aún)
 ├── src/coordinador/              supervisor (guardias + ruteo; checkpointer Postgres/InMemory)
 ├── src/api/app.py                gateway FastAPI protegido por API_KEY
-├── src/canales/                  web.py (BFF) · correo.py · monitor.py · grafo_imagen.py
+├── src/canales/                  web.py (BFF) · admin.py (CRUD catálogo) · correo.py · monitor.py · grafo_imagen.py
 ├── src/memoria/                  almacen.py (motor PG + fallback) · bd.py (memoria conversacional)
 ├── src/config/                   ajustes.py · bootstrap.py · usuarios.py · estado.py
 ├── tools/migrar_sqlite_a_postgres.py   migración única de la data histórica en SQLite

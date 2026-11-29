@@ -21,7 +21,8 @@ y deja **solo 2 agentes**.
 | `recetario-fichas` | — | Vigilante: re-aplica las fichas (agent cards) cuando langgraph las borra. |
 | `recetario-api` | 8810 | Gateway **FastAPI** protegido por **API_KEY**. Único acceso a los agentes. |
 | `recetario-web` | 8811 | Frontend **BFF** (chat + voz integrada, login por sesión); añade API_KEY + X-Usuario server-side. |
-| `recetario-monitor` | 8812 | Backoffice: accesos (200/401), despachos, allowlist, eventos de usuario, cuota Gemini y `/config`. |
+| `recetario-monitor` | 8812 | Backoffice de observación: accesos (200/401), despachos, allowlist, eventos de usuario y cuota Gemini. |
+| `recetario-admin` | 8813 | Administración: CRUD del catálogo paramétrico y claves por web (`/config`). Solo rol admin. |
 
 ## Requisitos previos
 
@@ -76,6 +77,7 @@ sudo systemctl enable --now recetario-fichas
 sudo systemctl enable --now recetario-api
 sudo systemctl enable --now recetario-web
 sudo systemctl enable --now recetario-monitor
+sudo systemctl enable --now recetario-admin
 
 # 4) Verificar
 curl -s http://127.0.0.1:8810/salud                       # {"estado":"ok"}
@@ -91,8 +93,10 @@ systemctl status recetario-langgraph recetario-api recetario-web --no-pager
 
 Los subdominios `*.etmk.cl` ya resuelven (wildcard). Por **cada** subdominio:
 
-1. **Website** en ISPConfig para `recetario.etmk.cl` y `monitorrecetario.etmk.cl`.
-2. **Redirect** tipo **proxy**: el sitio a `http://127.0.0.1:8811/`, el monitor a `http://127.0.0.1:8812/`.
+1. **Website** en ISPConfig para `recetario.etmk.cl`, `monitorrecetario.etmk.cl` y
+   `administradorrecetario.etmk.cl`.
+2. **Redirect** tipo **proxy**: el sitio a `http://127.0.0.1:8811/`, el monitor a
+   `http://127.0.0.1:8812/` y el administrador a `http://127.0.0.1:8813/`.
 3. **SSL + Let's Encrypt** en ese website.
 4. **Force-HTTPS ANTES del proxy** — en *Options → Apache Directives*, antes de la regla de proxy:
    ```apache
@@ -144,5 +148,5 @@ sudo systemctl restart recetario-web recetario-api recetario-monitor recetario-l
 
 ```bash
 sudo systemctl restart recetario-api
-sudo systemctl stop recetario-monitor recetario-web recetario-api recetario-fichas recetario-langgraph   # orden inverso
+sudo systemctl stop recetario-admin recetario-monitor recetario-web recetario-api recetario-fichas recetario-langgraph   # orden inverso
 ```

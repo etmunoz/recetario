@@ -1,6 +1,6 @@
 # --8<-- encabezado-grupo
 # Archivo: src/canales/monitor.py
-# Objetivo: Monitor/backoffice: accesos, despachos, destinatarios, historial, estado Gemini y config web de secretos.
+# Objetivo: Monitor/backoffice de operacion: accesos, despachos, destinatarios, historial y estado Gemini.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1629
 # Última modificación: 20261117 1852
@@ -9,7 +9,7 @@
 """Monitor/backoffice de operación (stdlib http.server, login Basic Auth).
 
 Vistas: `/` (panel: estado de la clave Gemini, accesos 200/401, despachos, allowlist, historial) y
-`/config` (ingreso ALTERNATIVO de secretos por web: GOOGLE_API_KEY, API_KEY, SMTP_PASS; el .env tiene
+El ingreso de secretos por web se movio al Administrador (`/config` de administradorrecetario), donde
 prioridad). Cambiar la GOOGLE_API_KEY requiere reiniciar recetario-langgraph y recetario-api para aplicar.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from src.config import ajustes, estado
+from src.config import estado
 from src.memoria import bd as memoria
 
 HOST = os.environ.get("MONITOR_HOST", "127.0.0.1")
@@ -74,7 +74,7 @@ def _pagina_panel() -> bytes:
     html = f"""<!doctype html><html lang=es><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Monitor &middot; Recetario</title>{_ESTILO}</head><body>
 <h1>Monitor de operacion &mdash; Recetario para Catering</h1>
-<p><a href="config">&#9881; Configuracion (claves por web)</a></p>
+<p>&#9881; Las claves por web se administran en <a href="https://administradorrecetario.etmk.cl/config">el Administrador</a> (acceso por usuario con rol admin).</p>
 {_banner_gemini()}
 <div class=cards>
   <div class=card>Accesos<b>{r['total']}</b></div>
@@ -93,35 +93,6 @@ def _pagina_panel() -> bytes:
 <h2>Historial de conversacion (reciente)</h2>
 {_tabla(['Fecha','Sesion','Rol','Agente','Contenido'], memoria.historial_reciente(30), ['ts','sesion','rol','agente','contenido'])}
 <p class=foot>fail2ban se gestiona a nivel de servidor (requiere administrador). Horas en America/Santiago.</p>
-</body></html>"""
-    return html.encode()
-
-
-def _pagina_config(guardado: bool = False) -> bytes:
-    est = ajustes.estados()
-
-    def badge(k):
-        if os.environ.get(k):
-            return '<span class=ok>definida en .env (prioritaria)</span>'
-        return '<span class=ok>definida por web</span>' if est.get(k) else '<span class=no>no definida</span>'
-
-    aviso = '<div class=aviso>Ajustes guardados. Reinicia <code>recetario-langgraph</code> y <code>recetario-api</code> para aplicar.</div>' if guardado else ''
-    html = f"""<!doctype html><html lang=es><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Configuracion &middot; Recetario</title>{_ESTILO}</head><body>
-<h1>Configuracion &mdash; claves por web</h1>
-<p><a href=".">&larr; Volver al panel</a></p>
-{_banner_gemini()}
-{aviso}
-<p class=nota>Ingreso <b>alternativo</b> de secretos. Si una clave ya esta en el <code>.env</code> del servicio, esa <b>tiene prioridad</b>. Deja un campo vacio para no cambiarlo.</p>
-<form class=cfg method=post action=config>
-  <label>GOOGLE_API_KEY &mdash; estado: {badge('GOOGLE_API_KEY')}</label>
-  <input type=password name=google_api_key autocomplete=off placeholder="pegar clave de Gemini">
-  <label>API_KEY (gateway) &mdash; estado: {badge('API_KEY')}</label>
-  <input type=password name=api_key autocomplete=off placeholder="(opcional)">
-  <label>SMTP_PASS (buzon) &mdash; estado: {badge('SMTP_PASS')}</label>
-  <input type=password name=smtp_pass autocomplete=off placeholder="(opcional)">
-  <button type=submit>Guardar</button>
-</form>
 </body></html>"""
     return html.encode()
 
@@ -149,21 +120,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if not self._auth_ok():
             return self._login()
-        if self.path in ("/config", "/config/"):
-            return self._html(200, _pagina_config())
         return self._html(200, _pagina_panel())
 
     def do_POST(self):  # noqa: N802
-        if not self._auth_ok():
-            return self._login()
-        if self.path in ("/config", "/config/"):
-            n = int(self.headers.get("Content-Length", "0"))
-            datos = urllib.parse.parse_qs(self.rfile.read(n).decode()) if n else {}
-            for campo, clave in {"google_api_key": "GOOGLE_API_KEY", "api_key": "API_KEY", "smtp_pass": "SMTP_PASS"}.items():
-                val = (datos.get(campo, [""])[0] or "").strip()
-                if val:
-                    ajustes.set(clave, val)
-            return self._html(200, _pagina_config(guardado=True))
         return self._html(404, b"<p>no encontrado</p>")
 
     def log_message(self, *a):
@@ -171,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    print(f"Monitor en http://{HOST}:{PORT} (login Basic Auth; / panel y /config)")
+    print(f"Monitor en http://{HOST}:{PORT} (login Basic Auth; solo panel)")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 
 
