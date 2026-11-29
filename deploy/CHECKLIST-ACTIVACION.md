@@ -6,8 +6,13 @@
 
 # Checklist de activación — Recetario para Servicios de Catering (web6)
 
+> **ACTIVADO el 2026-11-29.** Los 5 servicios `recetario-*` corren, los dos sitios están publicados con
+> SSL + HSTS y la persistencia vive en PostgreSQL (base y esquema `recetario`, `public` vacío). El swap
+> de 2 GB ya existía. Queda pendiente: crear el buzón `recetario@etmk.cl` (hoy despacha como
+> `tarea2curso2@etmk.cl`) y las evidencias de rúbrica de §6.
+
 ## 0. Antes de empezar (recomendado)
-- [ ] **Swap** (la RAM está ajustada): crear 2 GB y activarlo.
+- [x] **Swap** (la RAM está ajustada): crear 2 GB y activarlo.
   ```bash
   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
   sudo mkswap /swapfile && sudo swapon /swapfile
@@ -17,18 +22,20 @@
 - [ ] (Opcional) revisar `clamd` (≈966 MB) si la RAM queda corta.
 
 ## 1. Memoria PostgreSQL — rol/base dedicados `recetario`
-- [ ] PostgreSQL es un servicio **COMPARTIDO** del VPS; crear **rol/base dedicados** (aislados, sin tocar
+- [x] PostgreSQL es un servicio **COMPARTIDO** del VPS; crear **rol/base dedicados** (aislados, sin tocar
   la instancia de otros proyectos) y rotar la clave:
   ```bash
   sudo -u postgres psql -c "CREATE ROLE recetario LOGIN PASSWORD 'rotar';"
   sudo -u postgres psql -c "CREATE DATABASE recetario OWNER recetario;"
   # rotar la clave a una aleatoria y anotarla para el PG_DSN (sin pasarla por el chat)
   ```
-- [ ] Dejar `PG_DSN=postgresql://recetario:***@localhost:5432/recetario` en `/etc/recetario.env`. Con él,
+- [x] Dejar `PG_DSN=postgresql://recetario:***@localhost:5432/recetario` en `/etc/recetario.env`. Con él,
   memoria y checkpointer son durables; sin él (o si Postgres falla) caen a **InMem** (tolerancia total).
 
 ## 2. Secretos — `/etc/recetario.env`
-- [ ] Editar el borrador y **pegar** `GOOGLE_API_KEY` y `SMTP_PASS` (las demás ya vienen generadas):
+- [x] **Hecho de otra forma:** el borrador se generó **desde `/etc/t2c2.env`** (hereda `GOOGLE_API_KEY`,
+  `WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL`, `MONITOR_*` y `SMTP_*`) y se sobreescribieron `API_KEY`,
+  `PG_DSN`, `PG_SCHEMA`, `A2A_BASE` y los puertos. Si se repite a mano:
   ```bash
   nano ~/recetario.env.borrador      # (como etmkuseretmk2)
   ```
@@ -37,18 +44,18 @@
   sudo cp /var/www/clients/client1/web6/home/etmkuseretmk2/recetario.env.borrador /etc/recetario.env
   sudo chown root:client1 /etc/recetario.env && sudo chmod 640 /etc/recetario.env   # grupo client1: web6 lo lee
   ```
-- [ ] Verificar `A2A_BASE=http://127.0.0.1:2026` y `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`.
+- [x] Verificar `A2A_BASE=http://127.0.0.1:2026` y `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`.
 - [ ] (Opcional, FUTURO) **RAG/MCP**: `RAG_BACKEND`/`REDIS_URL`/`REDIS_INDEX` (def. `recetario_rag`) y
   `MCP_*` quedan **comentadas** hasta que se incorporen servicios de catering (hoy sin agente que los use).
 
 ## 3. Servicios systemd
-- [ ] Instalar y recargar:
+- [x] Instalar y recargar:
   ```bash
   cd /var/www/clients/client1/web6/home/etmkuseretmk2/recetario
   sudo cp deploy/systemd/recetario-*.service /etc/systemd/system/
   sudo systemctl daemon-reload
   ```
-- [ ] Habilitar y arrancar **en orden**:
+- [x] Habilitar y arrancar **en orden**:
   ```bash
   sudo systemctl enable --now recetario-langgraph
   sudo systemctl enable --now recetario-fichas
@@ -56,10 +63,10 @@
   sudo systemctl enable --now recetario-web
   sudo systemctl enable --now recetario-monitor
   ```
-- [ ] Ver estado: `systemctl status recetario-* --no-pager`
+- [x] Ver estado: `systemctl status recetario-* --no-pager`
 
 ## 4. Verificación local (en la VPS)
-- [ ] Gateway salud / acceso:
+- [x] Gateway salud / acceso:
   ```bash
   curl -s http://127.0.0.1:8810/salud
   curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8810/agentes            # 401
@@ -71,13 +78,21 @@
   curl -s -X POST http://127.0.0.1:8810/consulta -H "X-API-Key: $API_KEY" \
        -H "Content-Type: application/json" -d '{"pregunta":"receta de pastel de choclo y su costo"}'
   ```
-- [ ] (Si hay `PG_DSN`) confirmar en el log `[coordinador] checkpointer: postgres` en la primera `/consulta`.
+- [x] Confirmado por el resultado, que es mejor evidencia que el log: tras la primera `/consulta` las
+  tablas `checkpoint_*` aparecen **dentro del esquema `recetario`** y `public` sigue con 0 tablas.
+- [x] **Migración de la data histórica** (paso nuevo, antes del primer arranque de `recetario-web`):
+  ```bash
+  cd ~/recetario && set -a && . /etc/recetario.env && set +a
+  .venv/bin/python tools/migrar_sqlite_a_postgres.py --desde ~/tarea_2_curso_2            # dry-run
+  .venv/bin/python tools/migrar_sqlite_a_postgres.py --desde ~/tarea_2_curso_2 --aplicar
+  ```
+  Resultado: 6 usuarios (con su clave real), config 1, estado 1, catálogo 20/37/106.
 
 ## 5. Publicación (ISPConfig, con proxy, SIN DNS)
-- [ ] Website `recetario.etmk.cl` → Redirect **proxy** a `http://127.0.0.1:8811/`.
-- [ ] Website `monitorrecetario.etmk.cl` → Redirect **proxy** a `http://127.0.0.1:8812/`.
-- [ ] SSL + Let's Encrypt en cada uno.
-- [ ] **Force-HTTPS + HSTS antes del proxy** (Options → Apache Directives):
+- [x] Website `recetario.etmk.cl` → Redirect **proxy** a `http://127.0.0.1:8811/`.
+- [x] Website `monitorrecetario.etmk.cl` → Redirect **proxy** a `http://127.0.0.1:8812/`.
+- [x] SSL + Let's Encrypt en cada uno.
+- [x] **Force-HTTPS + HSTS antes del proxy** (Options → Apache Directives):
   ```apache
   RewriteEngine On
   RewriteCond %{HTTPS} off

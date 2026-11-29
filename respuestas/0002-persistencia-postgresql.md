@@ -102,11 +102,45 @@ por la primera línea del docstring (o por un genérico `"<archivo> del proyecto
 cambiaban por la fecha y se restauraron a mano los `Objetivo:` dañados. **No volver a correrlo sin
 arreglarlo** (anotado en `docs/MEJORAS_FUTURAS.md`).
 
-## 9. Pendiente
+## 9. Despliegue a la VPS — HECHO el 2026-11-29
 
-1. **Borrar las 4 tablas** contaminadas en `t2c2.public` del Mac (espera OK).
-2. **Deploy a la VPS** (runbook ya preparado), ahora con dos pasos nuevos: crear rol/base `recetario`
-   **antes** de levantar los servicios, y correr la migración si se quiere heredar los 6 usuarios.
-3. Arreglar `tools/aplicar_encabezados.py`.
-4. Backlog de `docs/MEJORAS_FUTURAS.md`: rebrand del `administrador` y del prompt de `cocinachilena`
+Antes de desplegar se verificó de quién eran las 4 tablas contaminadas (el usuario advirtió que otras
+apps manejan recetas). **`trabajofinalcurso2` usa los mismos nombres de tabla y la misma base `t2c2` en
+su `.env` local**, así que se comprobó con tres huellas estructurales: `receta_items` **sin clave
+primaria** (la DDL de tfc2 define `PRIMARY KEY (receta, ingrediente)`), columnas de recetario
+(`porciones_base`/`precio_clp`, no `cocina`/`alergenos`/`kcal`) y **cero rastro de tfc2** en esa base
+(sin `usuarios`, `estado` ni su tabla `_ping`). Eran mías. Se respaldaron con `pg_dump` a
+`~/respaldos/respaldo_4_tablas_t2c2_20261129-1628.sql` y se borraron; `t2c2.public` quedó con sus 10
+tablas originales.
+
+| Paso | Resultado |
+|---|---|
+| rsync del código | 104 archivos, sin `.env`, SQLite ni bitácora |
+| `uv sync` en la VPS | 31 s · Python 3.13.18 · psycopg 3.3.9 · checkpoint-postgres 3.2.1 + checkpoint 4.3.1 |
+| Suite en la VPS | 144 passed, 14 skipped |
+| `/etc/recetario.env` | generado **desde `/etc/t2c2.env`**; `API_KEY` y clave de Postgres nuevas (44/32 chars, generadas en el server) |
+| Rol/base `recetario` | creados por el usuario con la clave ya presente en el env (por stdin, sin exponerla) |
+| Migración | 6 usuarios + config + estado + catálogo 20/37/106 |
+| 5 servicios systemd | `active`; puertos 2026/8810/8811/8812 escuchando |
+| Gateway | `/salud` ok · `/agentes` 401 sin clave, 200 con clave (2 agentes) |
+| Consulta real | ruteó a cocinachilena y costeó el pastel de choclo con datos de PostgreSQL |
+| Sitios | `recetario.etmk.cl` 302 → `/login` 200 · `monitorrecetario.etmk.cl` 401 (Basic) · HSTS + X-Frame-Options + nosniff |
+| **Aislamiento** | **15 tablas, todas en el esquema `recetario`; `public` con 0** — incluidas las `checkpoint_*` de PostgresSaver |
+
+## 10. Pendiente
+
+1. **Buzón `recetario@etmk.cl`**: lo crea el usuario en ISPConfig. Hoy despacha como
+   `tarea2curso2@etmk.cl` (provisorio, heredado del env de tarea_2).
+2. **Historial conversacional de tarea_2** (586 conversaciones, 373 accesos, 37 eventos, 10 despachos,
+   3 destinatarios): NO migrado, a la espera de decisión. Se trae con `--memoria`.
+3. **RAM**: 797 MB disponibles con los 4 stacks arriba. Si aprieta, detener `clamd` (≈1 GB).
+4. Usuario **`profesor`** heredado de tarea_2: se dejó; se borra desde `/usuarios` del monitor.
+5. `recetario.config` heredó un **`REDIS_URL`** de tarea_2: inocuo hoy (ningún agente usa RAG), útil
+   cuando se active el RAG del backlog.
+6. `src/canales/web.py` no implementa `do_HEAD`: una petición HEAD responde **501** (los GET están bien).
+   Afecta solo a monitores externos que sondeen con HEAD.
+7. Arreglar `tools/aplicar_encabezados.py` (ver §8).
+8. Backlog de `docs/MEJORAS_FUTURAS.md`: rebrand del `administrador` y del prompt de `cocinachilena`
    (todavía deriva a agentes podados), RAG sobre documentos, nuevos agentes.
+9. Portar el aislamiento por esquema a **`trabajofinalcurso2`**: su `.env` local apunta a la base `t2c2`
+   y usa los mismos nombres de tabla que tarea_2, sin `search_path` propio.
