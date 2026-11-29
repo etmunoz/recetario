@@ -38,12 +38,30 @@ load_dotenv()
 _TABLAS = ("recetas", "ingredientes", "receta_items")
 
 
+# Grupos de ingrediente que ofrece el administrador (etiqueta informativa y de filtrado).
+GRUPOS = ("carne", "pescado", "lacteo", "huevo", "grasa_animal", "cereal", "verdura",
+          "fruta", "legumbre", "condimento", "bebida", "otro")
+
+# Columnas paramétricas que se agregaron a `ingredientes` (antes eran diccionarios en este módulo):
+# kcal, grupo, apto_vegetariano, apto_vegano y alergenos. Se administran por el sitio de
+# administración; aquí solo quedan como SEMILLA inicial (ver INGREDIENTES/KCAL/CARNICOS más abajo).
+_COLS_NUEVAS = (
+    ("kcal", "REAL NOT NULL DEFAULT 0"),
+    ("grupo", "TEXT NOT NULL DEFAULT 'otro'"),
+    ("apto_vegetariano", "INTEGER NOT NULL DEFAULT 1"),
+    ("apto_vegano", "INTEGER NOT NULL DEFAULT 1"),
+    ("alergenos", "TEXT NOT NULL DEFAULT ''"),
+)
+
+
 def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan id autoincremental
     """DDL del catálogo (idéntico en PostgreSQL y en el fallback InMem)."""
+    cols_extra = ", ".join(f"{c} {t}" for c, t in _COLS_NUEVAS)
     return [
         "CREATE TABLE IF NOT EXISTS recetas (nombre TEXT PRIMARY KEY, porciones_base INTEGER, "
         "descripcion TEXT)",
-        "CREATE TABLE IF NOT EXISTS ingredientes (nombre TEXT PRIMARY KEY, unidad TEXT, precio_clp REAL)",
+        f"CREATE TABLE IF NOT EXISTS ingredientes (nombre TEXT PRIMARY KEY, unidad TEXT, "
+        f"precio_clp REAL, {cols_extra})",
         "CREATE TABLE IF NOT EXISTS receta_items (receta TEXT NOT NULL, ingrediente TEXT NOT NULL, "
         "cantidad REAL NOT NULL)",
     ]
@@ -117,8 +135,83 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
 }
 
 
+def _grupo_semilla(nombre: str) -> str:
+    """Grupo inicial de un ingrediente, derivado de los conjuntos históricos de este módulo."""
+    if nombre in ("carne molida", "posta de vacuno", "trutro de pollo", "longaniza", "vienesa"):
+        return "carne"
+    if nombre == "congrio":
+        return "pescado"
+    if nombre == "leche":
+        return "lacteo"
+    if nombre in ("huevo", "mayonesa"):
+        return "huevo"
+    if nombre == "manteca":
+        return "grasa_animal"
+    if nombre in ("harina", "pan de completo", "pancutras", "arroz", "mote"):
+        return "cereal"
+    if nombre in ("porotos", "lentejas"):
+        return "legumbre"
+    if nombre in ("palta", "huesillo", "pasas", "aceitunas", "tomate"):
+        return "fruta"
+    if nombre in ("aceite", "azúcar", "comino", "polvos de hornear"):
+        return "condimento"
+    if nombre == "vino tinto":
+        return "bebida"
+    if nombre in ("cebolla", "ajo", "choclo", "albahaca", "zapallo", "papa", "zanahoria",
+                  "ají verde", "cilantro", "poroto verde"):
+        return "verdura"
+    return "otro"
+
+
+def _alergenos_semilla(nombre: str) -> str:
+    """Alérgenos iniciales (CSV), derivados de los conjuntos históricos de este módulo."""
+    a = []
+    if nombre in CON_GLUTEN:
+        a.append("gluten")
+    if nombre == "leche":
+        a.append("lactosa")
+    if nombre in ("huevo", "mayonesa"):
+        a.append("huevo")
+    return ",".join(a)
+
+
+def _params_semilla(nombre: str) -> tuple:
+    """Valores paramétricos iniciales de un ingrediente: (kcal, grupo, apto_veg, apto_vegano, alergenos)."""
+    return (float(KCAL.get(nombre, 0)), _grupo_semilla(nombre),
+            0 if nombre in CARNICOS else 1, 0 if nombre in ANIMALES else 1,
+            _alergenos_semilla(nombre))
+
+
+def _actualizar_esquema(db) -> None:  # noqa: ANN001
+    """Agrega las columnas paramétricas a un catálogo ya existente (solo PostgreSQL; el fallback
+    InMem se crea de cero con ellas). Idempotente: usa ADD COLUMN IF NOT EXISTS."""
+    if not db.durable:
+        return
+    for col, tipo in _COLS_NUEVAS:
+        db.execute(f"ALTER TABLE ingredientes ADD COLUMN IF NOT EXISTS {col} {tipo}")
+
+
+def _rellenar_parametros(db) -> int:
+    """Completa los parámetros de los ingredientes que siguen con los valores por defecto (grupo
+    'otro' y kcal 0), es decir los de un catálogo migrado antes de que estas columnas existieran.
+    No pisa nada que se haya editado en el administrador. Salida: filas completadas."""
+    filas = db.execute("SELECT nombre FROM ingredientes WHERE grupo = 'otro' AND kcal = 0").fetchall()
+    n = 0
+    for f in filas:
+        nombre = f["nombre"]
+        kcal, grupo, veg, vegano, alerg = _params_semilla(nombre)
+        if grupo == "otro" and kcal == 0 and not alerg and veg and vegano:
+            continue  # nada que aportar desde la semilla
+        db.execute("UPDATE ingredientes SET kcal=%s, grupo=%s, apto_vegetariano=%s, "
+                   "apto_vegano=%s, alergenos=%s WHERE nombre=%s",
+                   (kcal, grupo, veg, vegano, alerg, nombre))
+        n += 1
+    return n
+
+
 def asegurar_bd(forzar: bool = False) -> str:
-    """Objetivo: sembrar el catálogo en el backend activo si está vacío (o si `forzar`).
+    """Objetivo: sembrar el catálogo en el backend activo si está vacío (o si `forzar`), y mantener
+    el esquema al día (columnas paramétricas).
     Entradas: forzar (bool) para recrearlo desde los diccionarios del módulo.
     Salida: str — backend activo ('pg' durable | 'mem' volátil)."""
     with _conn() as db:
@@ -129,18 +222,23 @@ def asegurar_bd(forzar: bool = False) -> str:
                 db.execute(f"DROP TABLE IF EXISTS {t}")
             for stmt in _ddl():
                 db.execute(stmt)
+        else:
+            _actualizar_esquema(db)
         if forzar or db.execute("SELECT COUNT(*) AS n FROM recetas").fetchone()["n"] == 0:
             for t in _TABLAS:
                 db.execute(f"DELETE FROM {t}")
             for nombre, (unidad, precio) in INGREDIENTES.items():
-                db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp) VALUES (%s,%s,%s)",
-                           (nombre, unidad, precio))
+                db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                           "apto_vegetariano, apto_vegano, alergenos) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                           (nombre, unidad, precio, *_params_semilla(nombre)))
             for nombre, (porciones, desc, items) in RECETAS.items():
                 db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s)",
                            (nombre, porciones, desc))
                 for ing, cant in items:
                     db.execute("INSERT INTO receta_items (receta, ingrediente, cantidad) VALUES (%s,%s,%s)",
                                (nombre, ing, cant))
+        else:
+            _rellenar_parametros(db)
         _SEMBRADO[db.backend] = True
         return db.backend
 
@@ -209,8 +307,10 @@ def costear_receta(nombre: str, personas: int = 4) -> dict:
                 "detalle": detalle, "total_clp": round(total), "por_persona_clp": round(total / personas)}
 
 
-# ── restricciones y nutrición (derivadas de los ingredientes; estimación, no asesoría) ──────────
-# Clasificación de ingredientes (no etiquetada a mano en cada receta: se infiere de estos conjuntos).
+# ── restricciones y nutrición ───────────────────────────────────────────────────────────────────
+# IMPORTANTE: desde que el catálogo es administrable, la FUENTE DE VERDAD de estos parámetros es la
+# tabla `ingredientes` (columnas kcal, grupo, apto_vegetariano, apto_vegano, alergenos). Lo que sigue
+# es solo la SEMILLA con la que se puebla un catálogo nuevo (o se completa uno migrado).
 CARNICOS = {"carne molida", "posta de vacuno", "trutro de pollo", "longaniza", "congrio", "vienesa"}
 ANIMALES = CARNICOS | {"huevo", "leche", "mayonesa", "manteca"}
 CON_GLUTEN = {"harina", "pan de completo", "pancutras", "vienesa"}
@@ -235,24 +335,41 @@ def _resolver(nombre: str) -> str | None:
 
 
 def clasificar(nombre: str) -> dict:
-    """Objetivo: marcar si una receta es vegetariana, vegana y/o sin gluten (según sus ingredientes)."""
-    real = _resolver(nombre)
-    if not real:
-        return {"nota": f"No tengo la receta «{nombre}»."}
-    ings = {ing for ing, _ in RECETAS[real][2]}
-    return {"receta": real, "vegetariano": not (ings & CARNICOS),
-            "vegano": not (ings & ANIMALES), "sin_gluten": not (ings & CON_GLUTEN)}
+    """Objetivo: marcar si una receta es vegetariana, vegana y/o sin gluten.
+    Se deriva de los PARÁMETROS DE CADA INGREDIENTE en la base (`apto_vegetariano`, `apto_vegano`,
+    `alergenos`), editables desde el sitio de administración — ya no de conjuntos en el código."""
+    asegurar_bd()
+    with _conn() as db:
+        r = _buscar_receta(db, nombre)
+        if not r:
+            return {"nota": f"No tengo la receta «{nombre}»."}
+        filas = db.execute(
+            "SELECT g.apto_vegetariano, g.apto_vegano, g.alergenos FROM receta_items i "
+            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
+    return {
+        "receta": r["nombre"],
+        "vegetariano": all(f["apto_vegetariano"] for f in filas),
+        "vegano": all(f["apto_vegano"] for f in filas),
+        "sin_gluten": not any("gluten" in (f["alergenos"] or "") for f in filas),
+        "alergenos": sorted({a.strip() for f in filas for a in (f["alergenos"] or "").split(",") if a.strip()}),
+    }
 
 
 def info_nutricional(nombre: str, personas: int = 4) -> dict:
-    """Objetivo: estimación nutricional APROXIMADA (kcal) de una receta para `personas`."""
-    real = _resolver(nombre)
-    if not real:
-        return {"nota": f"No tengo la receta «{nombre}». Usa listar_recetas para ver las disponibles."}
-    porciones, _desc, items = RECETAS[real]
-    factor = personas / (porciones or personas)
-    total = sum(KCAL.get(ing, 0) * cant * factor for ing, cant in items)
-    return {"receta": real, "personas": personas, "kcal_total_aprox": round(total),
+    """Objetivo: estimación nutricional APROXIMADA (kcal) de una receta para `personas`.
+    Las kcal por unidad de cada ingrediente viven en la base (columna `kcal`), administrables."""
+    asegurar_bd()
+    with _conn() as db:
+        r = _buscar_receta(db, nombre)
+        if not r:
+            return {"nota": f"No tengo la receta «{nombre}». Usa listar_recetas para ver las disponibles."}
+        base = r["porciones_base"] or personas
+        factor = personas / base
+        filas = db.execute(
+            "SELECT i.cantidad, g.kcal FROM receta_items i JOIN ingredientes g "
+            "ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
+    total = sum((f["kcal"] or 0) * f["cantidad"] * factor for f in filas)
+    return {"receta": r["nombre"], "personas": personas, "kcal_total_aprox": round(total),
             "kcal_por_persona_aprox": round(total / personas),
             "nota": "Estimación aproximada a partir de valores tipo; no es asesoría nutricional."}
 
