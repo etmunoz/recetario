@@ -7,11 +7,11 @@
 # --8<-- fin-encabezado-grupo
 
 [project]
-name = "tarea-1-curso-2"
+name = "recetario"
 version = "0.1.0"
-description = "Taller A2A (Curso 2 · Sesión 1): agente de viajes LangGraph expuesto por A2A nativo, swarm y agente conversacional."
+description = "Recetario para Servicios de Catering: sistema multiagente A2A (LangGraph) con gateway FastAPI, canal web con voz, correo y persistencia en PostgreSQL."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 authors = [{ name = "Grupo: Fabio Durán · Gustavo Reyes · Ezequiel Muñoz" }]
 dependencies = [
   # runtime del agente (familia LangChain 1.x)

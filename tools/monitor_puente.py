@@ -48,11 +48,12 @@ RAIZ = Path(__file__).resolve().parent.parent
 LOG_DEF = RAIZ / "logs" / "puente-acceso.log"
 
 # Valores por defecto para el origen remoto --vps (del despliegue actual; override por entorno).
-VPS_SSH_DEF = os.environ.get("MONITOR_VPS_SSH", "etmkuseragente@etmk.cl")
-VPS_LOG_DEF = os.environ.get(
-    "MONITOR_VPS_LOG",
-    "/var/www/clients/client1/web1/home/etmkuseragente/tarea_1_curso_2/logs/puente-acceso.log",
-)
+# Esta herramienta viene de tarea_1_curso_2 y observa un "puente A2A" que el Recetario NO tiene.
+# Sus valores por defecto apuntaban al home de OTRO usuario del servidor, de otro proyecto: se
+# quitaron. Sin estas dos variables de entorno, el modo remoto no arranca, que es lo correcto
+# mientras no exista un puente propio. Su permanencia se decide en el paso 7 de la adopción.
+VPS_SSH_DEF = os.environ.get("MONITOR_VPS_SSH", "")
+VPS_LOG_DEF = os.environ.get("MONITOR_VPS_LOG", "")
 
 # Línea del log: "<ts>\t<ip>\t\"GET /ruta HTTP/1.1\" 200 -"
 _RE = re.compile(r'^(?P<ts>\S+)\t(?P<ip>[^\t]+)\t"(?P<metodo>\S+)\s+(?P<ruta>\S+)[^"]*"\s+(?P<cod>\d{3})')

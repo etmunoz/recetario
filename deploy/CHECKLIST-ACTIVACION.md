@@ -8,8 +8,8 @@
 
 > **ACTIVADO el 2026-11-29.** Los 5 servicios `recetario-*` corren, los dos sitios están publicados con
 > SSL + HSTS y la persistencia vive en PostgreSQL (base y esquema `recetario`, `public` vacío). El swap
-> de 2 GB ya existía. Queda pendiente: crear el buzón `recetario@etmk.cl` (hoy despacha como
-> `tarea2curso2@etmk.cl`) y las evidencias de rúbrica de §6.
+> de 2 GB ya existía. El buzón `recetario@etmk.cl` quedó creado y verificado (envía y recibe).
+> Queda pendiente: las evidencias de rúbrica de §6.
 
 ## 0. Antes de empezar (recomendado)
 - [x] **Swap** (la RAM está ajustada): crear 2 GB y activarlo.

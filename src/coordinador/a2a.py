@@ -8,7 +8,7 @@
 
 """Cliente A2A general: habla con cualquier agente expuesto por `langgraph dev`.
 
-A diferencia de `src/consumidor/a2a_cliente.py` (atado al agente de viajes), este
+A diferencia del cliente A2A de tarea_1 (atado a un solo agente), este
 recibe la `base_url` y el `graph` de cada agente, así sirve para los agentes locales
 y para los de los compañeros (sus túneles). Reglas de AGENTS.md: el `assistant_id`
 se busca con `POST {base}/assistants/search {"graph_id": graph}`, el `contextId` es

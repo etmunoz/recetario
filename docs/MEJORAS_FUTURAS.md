@@ -33,12 +33,14 @@ dejar su registro en `prompts_ejecutados/` + `respuestas/` y actualizar [`ARQUIT
   En `.env`/deploy, las variables `RAG_BACKEND`/`REDIS_URL`/`REDIS_INDEX` y `MCP_*` quedan comentadas y se
   activan al incorporar cada servicio.
 
-## 4. Rebrand del texto del `administrador`
+## 4. ✅ HECHO — Rebrand del texto del `administrador`
 
-- El texto de auto-presentación del `administrador` todavía dice «tarea2curso2» (se dejó TAL CUAL por
-  ahora). Reescribirlo para que se presente como **anfitrión del Recetario para Servicios de Catering**.
-- Junto con eso: el prompt de `cocinachilena` todavía deriva a agentes **podados** (meteorología,
-  viajes, reiki, ML, bioinformática) en su regla de "fuera de tema". Hay que dejar solo `administrador`.
+- El `administrador` ya no se presenta como «tarea2curso2»: responde que es el **Agente Administrador
+  del Recetario para Servicios de Catering**, tanto en su prompt como en la ficha (agent card) que
+  publica `langgraph`.
+- Junto con eso se cerró lo otro: el prompt de `cocinachilena` ya no deriva a los agentes **podados**
+  (meteorología, viajes, reiki, ML, bioinformática); solo menciona al `administrador`, que es el único
+  otro agente que existe.
 
 ## 5. ✅ HECHO — Memoria persistente en PostgreSQL (primario) + InMem (fallback)
 

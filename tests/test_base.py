@@ -1,5 +1,5 @@
 # --8<-- encabezado-grupo
-# Archivo: tests/test_tarea2.py
+# Archivo: tests/test_base.py
 # Objetivo: Pruebas de las piezas base del sistema sin secretos ni red (API_KEY, memoria, fichas, admin, correo).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2; 2 agentes: cocina + administrador).

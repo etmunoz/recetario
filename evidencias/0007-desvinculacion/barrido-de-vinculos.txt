@@ -1,0 +1,37 @@
+EVIDENCIA · Registro 0007 — barrido completo de vínculos con los proyectos de origen
+Capturada: 2026-11-29 20:51 -03   ·   Máquina: Mac de desarrollo
+Comando:   git grep sobre todo el árbol versionado, clasificando cada coincidencia
+Qué prueba: que no queda ningún vínculo funcional con tarea_1_curso_2 ni tarea_2_curso_2;
+            las menciones restantes son historia declarada del origen, no dependencias.
+---------------------------------------------------------------
+VÍNCULOS REALES ENCONTRADOS Y CERRADOS (9):
+  1. pyproject.toml      name = tarea-1-curso-2            -> recetario
+  2. pyproject.toml      description = «agente de viajes»  -> la del recetario
+  3. pyproject.toml      requires-python >=3.11            -> >=3.13 (la real)
+  4. uv.lock             name = tarea-1-curso-2            -> regenerado
+  5. prompts.py          el agente se presentaba como «tarea2curso2» ante el usuario
+  6. fichas.py           la agent card decía «se llama tarea2curso2»
+  7. monitor_puente.py   apuntaba al home de OTRO usuario del servidor (web1/etmkuseragente)
+  8. empaquetar_entrega  empaquetaba con el nombre tarea_1_curso_2
+  9. a2a.py              citaba src/consumidor/a2a_cliente.py, que no existe acá
+  + tests/test_tarea2.py -> tests/test_base.py
+  + dos afirmaciones que habían quedado FALSAS: el checklist decía que el correo
+    despachaba como tarea2curso2@etmk.cl, y el backlog que el administrador seguía
+    presentándose así. Ambas corregidas.
+
+BARRIDO DE CONTROL (nada funcional debe aparecer):
+  src/coordinador/a2a.py:11:A diferencia del cliente A2A de tarea_1 (atado a un solo agente), este
+  tools/monitor_puente.py:51:# Esta herramienta viene de tarea_1_curso_2 y observa un "puente A2A" que el Recetario NO tiene.
+
+IDENTIDAD DEL AGENTE, VERIFICADA EN EJECUCIÓN:
+  prompt : Eres el **Agente Administrador** del **Recetario para Servicios de Catering**:
+  ficha  : Recepción y orientación del Recetario para Servicios de Catering: da la bienvenida salud...
+
+MENCIONES QUE QUEDAN, Y POR QUÉ SON LEGÍTIMAS:
+  README, AGENTS, LEAME, ARQUITECTURA, CONVENCIONES, los ADR y la bitácora citan
+  tarea_2_curso_2 como ORIGEN del proyecto: es historia declarada, no dependencia.
+  deploy/* dice «aislado de t2c2-*», que es justamente la afirmación de independencia.
+  migrar_sqlite_a_postgres.py nombra la ruta de origen porque es su insumo.
+
+SUITE TRAS LOS CAMBIOS:
+  151 passed, 10 skipped in 4.00s

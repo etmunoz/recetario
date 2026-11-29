@@ -28,7 +28,7 @@ FICHAS: dict[str, dict[str, str]] = {
     "agente_administrador": {
         "name": "Agente Administrador",
         "description": (
-            "Recepción y orientación del sistema de agentes (se llama «tarea2curso2»): da la bienvenida "
+            "Recepción y orientación del Recetario para Servicios de Catering: da la bienvenida "
             "saludando según la hora de Santiago, recuerda el nombre del usuario (y lo pregunta si no lo "
             "sabe), conoce las habilidades de todos los demás y dice qué agentes hay y a quién conviene "
             "preguntarle. También atiende saludos, cortesías y despedidas. No resuelve la consulta "

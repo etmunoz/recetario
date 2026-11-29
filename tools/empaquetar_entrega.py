@@ -8,11 +8,11 @@
 
 """Arma el zip de entrega del grupo con la estructura del Paso 9 del taller.
 
-Todo cuelga de UNA carpeta raíz con el nombre de la repo (`tarea_1_curso_2/`), de
+Todo cuelga de UNA carpeta raíz con el nombre de la repo (`recetario/`), de
 modo que al deszipear quede ordenado en una sola carpeta:
 
-    grupo-<N>-tarea_1_curso_2.zip
-    └── tarea_1_curso_2/
+    grupo-<N>-recetario.zip
+    └── recetario/
         ├── LEEME.txt               qué hacer tras deszipear
         ├── documento-entrega.pdf   (o .md si no se exportó el PDF)
         ├── blueprint-ezequiel.md
@@ -21,7 +21,7 @@ modo que al deszipear quede ordenado en una sola carpeta:
         └── proyecto/               el proyecto COMPLETO (todo lo versionado en git)
 
 Además deja esa misma estructura (sin `proyecto/`, que es la repo entera) como una
-carpeta versionada dentro de la repo: `entrega/tarea_1_curso_2/`. Así se ve la
+carpeta versionada dentro de la repo: `entrega/recetario/`. Así se ve la
 entrega sin tener que armar el zip. Esa carpeta la REGENERA este script: vuelve a
 correrlo antes de entregar.
 
@@ -39,7 +39,7 @@ import zipfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-CARPETA = RAIZ.name  # nombre de la repo = carpeta raíz de la entrega (tarea_1_curso_2)
+CARPETA = RAIZ.name  # nombre de la repo = carpeta raíz de la entrega (recetario)
 
 # Evidencias que deberían estar (las dos .png son capturas manuales).
 EVIDENCIAS_REQUERIDAS = [
@@ -136,12 +136,12 @@ def empaquetar(grupo: str) -> Path:
     tracked = _git_ls_files()
 
     with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
-        # 1) la carpeta de entrega materializada -> tarea_1_curso_2/<...>
+        # 1) la carpeta de entrega materializada -> recetario/<...>
         for p in sorted(base.rglob("*")):
             if p.is_file():
                 z.write(p, f"{CARPETA}/{p.relative_to(base).as_posix()}")
 
-        # 2) proyecto/ = todo lo versionado, bajo tarea_1_curso_2/proyecto/
+        # 2) proyecto/ = todo lo versionado, bajo recetario/proyecto/
         #    (se excluye dist/ y la propia carpeta de entrega para no duplicarla)
         prefijo_entrega = f"entrega/{CARPETA}/"
         n_proyecto = 0
