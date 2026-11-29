@@ -68,7 +68,12 @@ horarios en `America/Santiago`.
 - **Administrador** (:8813, `administradorrecetario.etmk.cl`): CRUD de **todo lo paramétrico** sin tocar
   código ni desplegar — ingredientes (precio CLP, kcal, grupo, alérgenos, aptitud vegetariana/vegana),
   recetas y sus cantidades — más las **claves por web** (`/config`, movido desde el monitor). Entra solo
-  quien tenga **rol admin**, con el mismo login del sitio.
+  **cualquier usuario** del sitio, con su misma clave; las secciones **Usuarios** y **Claves** quedan
+  reservadas al **rol admin**.
+- **Un solo usuario y una sola clave para las tres aplicaciones**: chat, monitor y administrador validan
+  contra el mismo almacén (`src/config/usuarios.py`) mediante `src/canales/sesion.py`. No es single
+  sign-on —cada servicio es un proceso aparte, así que se entra una vez en cada sitio—, pero las
+  credenciales son las mismas.
 - **Correo**: despacho a destinatarios de la **allowlist** (nunca auto-envío), con la **ruta** de los
   agentes y el **gráfico del grafo** al pie. Buzón `recetario@etmk.cl`.
 - **Capacidades conservadas para después:** RAG sobre documentos de recetas (infra en `src/rag/`,

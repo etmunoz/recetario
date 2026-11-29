@@ -14,7 +14,6 @@ prioridad). Cambiar la GOOGLE_API_KEY requiere reiniciar recetario-langgraph y r
 """
 from __future__ import annotations
 
-import base64
 import html as _html
 import os
 import urllib.parse
@@ -23,13 +22,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from src.config import estado
+from src.canales import sesion
+from src.config import estado, usuarios
 from src.memoria import bd as memoria
 
 HOST = os.environ.get("MONITOR_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MONITOR_PORT", "8812"))
-USER = os.environ.get("MONITOR_USER", "")
-PASS = os.environ.get("MONITOR_PASS", "")
+# MONITOR_USER/MONITOR_PASS quedaron sin uso: el monitor ya no usa Basic Auth con una credencial
+# compartida, sino el MISMO login por usuario que el chat y el administrador (src/config/usuarios.py).
 
 _ESTILO = """<style>
  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:960px;margin:0 auto;padding:16px;color:#222;background:#fafafa}
@@ -102,45 +102,93 @@ def _pagina_panel() -> bytes:
 {_tabla(['Fecha','Usuario','Evento'], memoria.eventos(40), ['ts','usuario','evento'])}
 <h2>Historial de conversacion (reciente)</h2>
 {_tabla(['Fecha','Sesion','Rol','Agente','Contenido'], memoria.historial_reciente(30), ['ts','sesion','rol','agente','contenido'])}
-<p class=foot>fail2ban se gestiona a nivel de servidor (requiere administrador). Horas en America/Santiago.</p>
+<p class=foot><a href="/salir">Cerrar sesion</a> &middot; fail2ban se gestiona a nivel de servidor (requiere administrador). Horas en America/Santiago.</p>
 </body></html>"""
     return html.encode()
 
 
+def _pagina_login(error: str = "") -> bytes:
+    """Login del monitor: el mismo usuario y clave del chat y del administrador."""
+    err = f'<p class="no">{_html.escape(error)}</p>' if error else ""
+    return (f"""<!doctype html><html lang=es><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Ingreso &middot; Monitor</title>{_ESTILO}</head><body>
+<h1>Monitor del Recetario</h1>
+<p class=nota>Entra con tu <b>mismo usuario y clave</b> del sitio y del administrador.</p>
+<form method=post action="/login" class=cfg>
+  <label>Usuario</label><input name=usuario autofocus autocomplete=username>
+  <label>Clave</label><input name=clave type=password autocomplete=current-password>
+  {err}
+  <button type=submit>Entrar</button>
+</form>
+</body></html>""").encode()
+
+
 class Handler(BaseHTTPRequestHandler):
-    def _auth_ok(self) -> bool:
-        if not PASS:
-            return False
-        cab = self.headers.get("Authorization", "")
-        if not cab.startswith("Basic "):
-            return False
-        try:
-            u, p = base64.b64decode(cab[6:]).decode().split(":", 1)
-        except Exception:  # noqa: BLE001
-            return False
-        return u == USER and p == PASS
+    server_version = "recetario-monitor"  # no revelar BaseHTTP/Python en la cabecera Server
+    sys_version = ""
 
-    def _login(self):
-        self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="Monitor Recetario"'); self.end_headers()
+    def end_headers(self):
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        super().end_headers()
 
-    def _html(self, code, body):
+    def _html(self, code, body, cookie=None):
         self.send_response(code); self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        self.send_header("Content-Length", str(len(body)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers(); self.wfile.write(body)
+
+    def _redirect(self, destino, cookie=None):
+        self.send_response(303); self.send_header("Location", destino)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
 
     def do_GET(self):  # noqa: N802
-        if not self._auth_ok():
-            return self._login()
+        ruta = urllib.parse.urlparse(self.path).path
+        if ruta == "/salud":
+            return self._html(200, b'{"estado":"ok"}')
+        if ruta == "/salir":
+            return self._redirect("/", cookie=sesion.cerrar(self.headers.get("Cookie"),
+                                                            sesion.COOKIE_MONITOR))
+        if not sesion.de_cookie(self.headers.get("Cookie"), sesion.COOKIE_MONITOR):
+            return self._html(200, _pagina_login())
         return self._html(200, _pagina_panel())
 
     def do_POST(self):  # noqa: N802
-        return self._html(404, b"<p>no encontrado</p>")
+        if urllib.parse.urlparse(self.path).path != "/login":
+            return self._html(404, b"<p>no encontrado</p>")
+        n = int(self.headers.get("Content-Length", "0") or 0)
+        datos = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace")) if n else {}
+        usuario = (datos.get("usuario", [""])[0] or "").strip()
+        clave = datos.get("clave", [""])[0] or ""
+        if sesion.throttled(usuario):
+            return self._html(429, _pagina_login("Demasiados intentos. Espera unos minutos."))
+        if not usuarios.verificar(usuario, clave):
+            sesion.fallo(usuario)
+            try:
+                memoria.registrar_evento(usuario or "?", "monitor: ingreso rechazado")
+            except Exception:  # noqa: BLE001
+                pass
+            return self._html(401, _pagina_login("Usuario o clave incorrectos."))
+        if usuarios.debe_cambiar(usuario):
+            return self._html(200, _pagina_login(
+                "Primero define tu clave definitiva en recetario.etmk.cl y vuelve a entrar aquí."))
+        tok = sesion.abrir(usuario, admin=usuarios.es_admin(usuario))
+        try:
+            memoria.registrar_evento(usuario, "monitor: ingreso")
+        except Exception:  # noqa: BLE001
+            pass
+        return self._redirect("/", cookie=sesion.cookie(sesion.COOKIE_MONITOR, tok))
 
     def log_message(self, *a):
         return
 
 
 def main() -> None:
-    print(f"Monitor en http://{HOST}:{PORT} (login Basic Auth; solo panel)")
+    print(f"Monitor en http://{HOST}:{PORT} (login por sesión, mismo usuario del sitio)")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 
 

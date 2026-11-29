@@ -27,14 +27,13 @@ from __future__ import annotations
 
 import html
 import os
-import secrets
 import sys as _sys
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from src.agente_cocinachilena import bd_recetas  # noqa: E402
+from src.canales import sesion  # noqa: E402
 from src.config import ajustes, estado  # noqa: E402
 from src.config import bootstrap  # noqa: F401,E402  (ajustes -> entorno; el .env gana)
 from src.config import usuarios  # noqa: E402
@@ -42,12 +41,6 @@ from src.memoria import bd as memoria  # noqa: E402
 
 HOST = os.environ.get("ADMIN_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ADMIN_PORT", "8813"))
-
-SESIONES: dict = {}
-SESION_TTL = 8 * 3600
-INTENTOS: dict = {}
-MAX_FALLOS = 6
-VENTANA_FALLOS = 300
 
 _ESTILO = """<style>
 :root{--bg:#0b0d13;--panel:#161922;--brd:rgba(255,255,255,.10);--soft:rgba(255,255,255,.05);
@@ -103,41 +96,6 @@ def _e(v) -> str:
     return html.escape(str(v if v is not None else ""))
 
 
-# ── sesión ───────────────────────────────────────────────────────────────────────────────────────
-def _throttled(usuario: str) -> bool:
-    rec = INTENTOS.get(usuario)
-    return bool(rec and rec[0] >= MAX_FALLOS and (time.time() - rec[1]) < VENTANA_FALLOS)
-
-
-def _fallo(usuario: str) -> None:
-    rec = INTENTOS.get(usuario, [0, 0.0])
-    if time.time() - rec[1] > VENTANA_FALLOS:
-        rec = [0, time.time()]
-    INTENTOS[usuario] = [rec[0] + 1, time.time()]
-
-
-def _abrir_sesion(usuario: str) -> str:
-    """Crea la sesión con su propio token CSRF. Salida: id de sesión para la cookie."""
-    tok = secrets.token_urlsafe(32)
-    SESIONES[tok] = {"usuario": usuario, "ts": time.time(), "csrf": secrets.token_urlsafe(24)}
-    INTENTOS.pop(usuario, None)
-    return tok
-
-
-def _sesion(cookie: str | None):
-    """Sesión viva de la cookie, o None. Caduca a las 8 h."""
-    for parte in (cookie or "").split(";"):
-        if "=" not in parte:
-            continue
-        k, v = parte.strip().split("=", 1)
-        if k == "recadminsid":
-            ses = SESIONES.get(v)
-            if ses and time.time() - ses["ts"] < SESION_TTL:
-                return ses
-            SESIONES.pop(v, None)
-    return None
-
-
 # ── páginas ──────────────────────────────────────────────────────────────────────────────────────
 def _login(error: str = "", aviso: str = "") -> bytes:
     msg = f'<div class="msg bad">{_e(error)}</div>' if error else ''
@@ -153,20 +111,31 @@ def _login(error: str = "", aviso: str = "") -> bytes:
             + msg + '<button type=submit>Entrar</button></form></body></html>').encode()
 
 
-def _marco(titulo: str, usuario: str, activo: str, cuerpo: str, msg: str = "") -> bytes:
-    tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas"),
-            ("/usuarios", "Usuarios"), ("/config", "Claves")]
+def _marco(titulo: str, usuario: str, activo: str, cuerpo: str, msg: str = "",
+           admin: bool = False) -> bytes:
+    """Arma la página. Las pestañas Usuarios y Claves solo se muestran a quien tiene rol admin;
+    el permiso de verdad se aplica en las rutas (ocultar un enlace no es seguridad)."""
+    tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas")]
+    if admin:
+        tabs += [("/usuarios", "Usuarios"), ("/config", "Claves")]
     nav = "".join(f'<a href="{h}" class="{"on" if h == activo else ""}">{t}</a>' for h, t in tabs)
     return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
             '<meta name=viewport content="width=device-width,initial-scale=1">'
             f'<title>{_e(titulo)} - Administrador</title>' + _ESTILO +
             '</head><body><header><div><h1>Administrador del Recetario</h1>'
-            f'<div class=sub>Catálogo y claves · {_e(usuario)}</div></div>'
+            f'<div class=sub>{"Catálogo, usuarios y claves" if admin else "Catálogo"} · {_e(usuario)}{"" if admin else " · sin rol admin"}</div></div>'
             f'<nav>{nav}<a href="/salir">Salir</a></nav></header>'
             f'<main>{msg}{cuerpo}</main></body></html>').encode()
 
 
-def _panel(usuario: str, msg: str = "") -> bytes:
+_SIN_PERMISO = ('<div class="msg bad">Esta sección es solo para administradores.</div>'
+                '<div class=card><h2 style="margin-top:0">Sin permiso</h2>'
+                '<p style="color:var(--mut);margin:0">La gestión de cuentas y de claves de API está '
+                'reservada al rol <b>admin</b>. Tú puedes editar el catálogo: ingredientes, recetas y '
+                'cantidades. Si necesitas más, pídele a un administrador que te cambie el rol.</p></div>')
+
+
+def _panel(usuario: str, msg: str = "", admin: bool = False) -> bytes:
     r = bd_recetas.resumen_catalogo()
     avisos = ""
     if not r["durable"]:
@@ -189,10 +158,14 @@ def _panel(usuario: str, msg: str = "") -> bytes:
               'Todo lo paramétrico: los <b>precios en CLP</b> con que se costea cada receta, las '
               '<b>kcal</b> de la estimación nutricional, el <b>grupo</b> y los <b>alérgenos</b> de cada '
               'ingrediente, las <b>aptitudes vegetariana y vegana</b> que deciden las recomendaciones '
-              'por restricción, y las <b>recetas</b> con sus cantidades. También las <b>claves por '
-              'web</b>. Los cambios rigen de inmediato: el agente de cocina lee estas mismas tablas.</p>'
+              'por restricción, y las <b>recetas</b> con sus cantidades. '
+              + ('También las <b>claves por web</b> y las <b>cuentas de usuario</b>. '
+                 if admin else
+                 'La gestión de <b>cuentas</b> y de <b>claves de API</b> queda reservada a los '
+                 'administradores. ')
+              + 'Los cambios rigen de inmediato: el agente de cocina lee estas mismas tablas.</p>'
               '</div>')
-    return _marco("Panel", usuario, "/", cuerpo, msg)
+    return _marco("Panel", usuario, "/", cuerpo, msg, admin)
 
 
 def _usuarios(actual: str, csrf: str, msg: str = "") -> bytes:
@@ -246,7 +219,7 @@ def _usuarios(actual: str, csrf: str, msg: str = "") -> bytes:
         'el rol ni borrarte, para no dejar el sistema sin administrador.</p>'
         '<div style="overflow-x:auto"><table><tr><th>Usuario</th><th>Rol</th><th>Estado</th>'
         '<th>Última modificación</th><th>Resetear clave</th><th></th></tr>' + filas + '</table></div></div>')
-    return _marco("Usuarios", actual, "/usuarios", cuerpo, msg)
+    return _marco("Usuarios", actual, "/usuarios", cuerpo, msg, True)
 
 
 def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
@@ -279,10 +252,10 @@ def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
               'definidos o no.</p>'
               f'<form method=post action="/config"><input type=hidden name=csrf value="{_e(csrf)}">'
               + campos + '<button>Guardar</button></form></div>')
-    return _marco("Claves", usuario, "/config", cuerpo, msg)
+    return _marco("Claves", usuario, "/config", cuerpo, msg, True)
 
 
-def _ingredientes(usuario: str, csrf: str, msg: str = "") -> bytes:
+def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> bytes:
     filas = ""
     for i in bd_recetas.listar_ingredientes():
         opts = "".join(f'<option value="{g}"{" selected" if g == i["grupo"] else ""}>{g}</option>'
@@ -327,10 +300,10 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "") -> bytes:
         '<div style="overflow-x:auto"><table><tr><th>Ingrediente</th><th>Unidad</th><th>Precio CLP</th>'
         '<th>kcal</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th><th></th></tr>'
         + filas + '</table></div></div>')
-    return _marco("Ingredientes", usuario, "/ingredientes", cuerpo, msg)
+    return _marco("Ingredientes", usuario, "/ingredientes", cuerpo, msg, admin)
 
 
-def _recetas(usuario: str, csrf: str, msg: str = "") -> bytes:
+def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> bytes:
     filas = ""
     for r in bd_recetas.listar_recetas():
         c = bd_recetas.clasificar(r["nombre"])
@@ -356,13 +329,14 @@ def _recetas(usuario: str, csrf: str, msg: str = "") -> bytes:
         '<div class=card><h2 style="margin-top:0">Recetas</h2>'
         '<div style="overflow-x:auto"><table><tr><th>Receta</th><th>Porciones</th>'
         '<th>Costo/persona</th><th>Clasificación</th><th></th></tr>' + filas + '</table></div></div>')
-    return _marco("Recetas", usuario, "/recetas", cuerpo, msg)
+    return _marco("Recetas", usuario, "/recetas", cuerpo, msg, admin)
 
 
-def _receta(usuario: str, csrf: str, nombre: str, msg: str = "") -> bytes:
+def _receta(usuario: str, csrf: str, nombre: str, msg: str = "", admin: bool = False) -> bytes:
     det = bd_recetas.ver_receta(nombre)
     if det.get("nota"):
-        return _marco("Receta", usuario, "/recetas", f'<div class="msg bad">{_e(det["nota"])}</div>')
+        return _marco("Receta", usuario, "/recetas", f'<div class="msg bad">{_e(det["nota"])}</div>',
+                      "", admin)
     nombre = det["nombre"]
     costo = bd_recetas.costear_receta(nombre, det["porciones_base"])
     clas = bd_recetas.clasificar(nombre)
@@ -419,7 +393,7 @@ def _receta(usuario: str, csrf: str, nombre: str, msg: str = "") -> bytes:
         '<button class=del onclick="return confirm(\'¿Borrar la receta y sus ingredientes?\')">'
         'Borrar esta receta</button> <a class=lnk href="/recetas" style="margin-left:10px">Volver</a>'
         '</form></div>')
-    return _marco(nombre, usuario, "/recetas", cuerpo, msg)
+    return _marco(nombre, usuario, "/recetas", cuerpo, msg, admin)
 
 
 # ── servidor ─────────────────────────────────────────────────────────────────────────────────────
@@ -470,14 +444,11 @@ class Handler(BaseHTTPRequestHandler):
         if ruta == "/salud":
             return self._html(200, b'{"estado":"ok"}')
         if ruta == "/salir":
-            for parte in (self.headers.get("Cookie") or "").split(";"):
-                if "=" in parte and parte.strip().split("=", 1)[0] == "recadminsid":
-                    SESIONES.pop(parte.strip().split("=", 1)[1], None)
-            return self._redirect("/", cookie="recadminsid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure")
-        ses = _sesion(self.headers.get("Cookie"))
+            return self._redirect("/", cookie=sesion.cerrar(self.headers.get("Cookie"), sesion.COOKIE_ADMIN))
+        ses = sesion.de_cookie(self.headers.get("Cookie"), sesion.COOKIE_ADMIN)
         if not ses:
             return self._html(200, _login())
-        u, csrf = ses["usuario"], ses["csrf"]
+        u, csrf, admin = ses["usuario"], ses["csrf"], ses.get("admin", False)
         q = parse_qs(urlparse(self.path).query)
         msg = ""
         if q.get("ok"):
@@ -485,40 +456,38 @@ class Handler(BaseHTTPRequestHandler):
         if q.get("error"):
             msg = f'<div class="msg bad">{_e(q["error"][0])}</div>'
         if ruta == "/ingredientes":
-            return self._html(200, _ingredientes(u, csrf, msg))
+            return self._html(200, _ingredientes(u, csrf, msg, admin))
         if ruta == "/recetas":
-            return self._html(200, _recetas(u, csrf, msg))
+            return self._html(200, _recetas(u, csrf, msg, admin))
         if ruta == "/receta":
-            return self._html(200, _receta(u, csrf, (q.get("nombre") or [""])[0], msg))
-        if ruta == "/usuarios":
-            return self._html(200, _usuarios(u, csrf, msg))
-        if ruta == "/config":
-            return self._html(200, _config(u, csrf, msg))
-        return self._html(200, _panel(u, msg))
+            return self._html(200, _receta(u, csrf, (q.get("nombre") or [""])[0], msg, admin))
+        if ruta in ("/usuarios", "/config"):
+            if not admin:  # el permiso se aplica en la ruta, no solo ocultando la pestaña
+                self._evento(u, f"admin: intento de entrar a {ruta} sin rol admin")
+                return self._html(403, _marco("Sin permiso", u, "/", _SIN_PERMISO, "", admin))
+            return self._html(200, (_usuarios if ruta == "/usuarios" else _config)(u, csrf, msg))
+        return self._html(200, _panel(u, msg, admin))
 
     def do_POST(self):  # noqa: N802, C901
         ruta = urlparse(self.path).path
         if ruta == "/login":
             f = self._form()
             usuario, clave = (f.get("usuario") or "").strip(), f.get("clave") or ""
-            if _throttled(usuario):
+            if sesion.throttled(usuario):
                 return self._html(429, _login("Demasiados intentos. Espera unos minutos."))
             if not usuarios.verificar(usuario, clave):
-                _fallo(usuario)
+                sesion.fallo(usuario)
                 self._evento(usuario or "?", "admin: ingreso rechazado")
                 return self._html(401, _login("Usuario o clave incorrectos."))
-            if not usuarios.es_admin(usuario):
-                _fallo(usuario)
-                self._evento(usuario, "admin: ingreso rechazado (sin rol admin)")
-                return self._html(403, _login("Tu usuario no es administrador."))
             if usuarios.debe_cambiar(usuario):
                 return self._html(200, _login(
                     "Primero define tu clave definitiva en recetario.etmk.cl y vuelve a entrar aquí."))
-            tok = _abrir_sesion(usuario)
-            self._evento(usuario, "admin: ingreso")
-            return self._redirect("/", cookie=f"recadminsid={tok}; Path=/; HttpOnly; SameSite=Lax; Secure")
+            es_admin = usuarios.es_admin(usuario)
+            tok = sesion.abrir(usuario, admin=es_admin)
+            self._evento(usuario, "admin: ingreso" + ("" if es_admin else " (sin rol admin)"))
+            return self._redirect("/", cookie=sesion.cookie(sesion.COOKIE_ADMIN, tok))
 
-        ses = _sesion(self.headers.get("Cookie"))
+        ses = sesion.de_cookie(self.headers.get("Cookie"), sesion.COOKIE_ADMIN)
         if not ses:
             return self._html(200, _login())
         u, f = ses["usuario"], self._form()
@@ -526,6 +495,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/?error=" + quote("Formulario vencido. Recarga la página."))
 
         destino, res = "/", {"ok": False, "error": "Acción desconocida."}
+        if (ruta.startswith("/usuarios/") or ruta == "/config") and not ses.get("admin", False):
+            self._evento(u, f"admin: intento de {ruta} sin rol admin")
+            return self._html(403, _marco("Sin permiso", u, "/", _SIN_PERMISO, "", False))
         if ruta == "/config":
             guardadas = [c for c in ajustes.PERMITIDAS if (f.get(c) or "").strip()
                          and ajustes.set(c, f[c].strip())]
