@@ -112,7 +112,7 @@ arquitectura del Agente Auditor. No es un documento más: **reordena tres pasos 
 ## Secuencia de adopción
 
 - [x] 0. Diagnóstico — *2026-11-29*
-- [ ] 1. `puntero`
+- [x] 1. `puntero` — *2026-11-29*
 - [ ] 2. `higiene`
 - [ ] 3. `reglas`
 - [ ] 4. `estructura`

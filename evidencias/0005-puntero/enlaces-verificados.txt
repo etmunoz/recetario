@@ -1,0 +1,30 @@
+EVIDENCIA · Registro 0005 — la puerta de entrada no promete lo que no existe
+Capturada: 2026-11-29 20:29 -03   ·   Máquina: Mac de desarrollo
+Comando:   verificación de cada enlace relativo de AGENTS.md contra el sistema de archivos
+Qué prueba: el criterio del paso 1 — un puntero roto es peor que ninguno.
+---------------------------------------------------------------
+enlaces relativos .......... 24
+que resuelven a un archivo . 24
+ROTOS ...................... 0
+
+destinos verificados:
+   OK   ARQUITECTURA.txt
+   OK   CONVENCIONES.md
+   OK   CONVENCIONES.md
+   OK   PLAN.md
+   OK   README.md
+   OK   analisis.md
+   OK   deploy/CHECKLIST-ACTIVACION.md
+   OK   deploy/README-RECETARIO.md
+   OK   docs/APRENDIZAJES.md
+   OK   docs/ARQUITECTURA.md
+   OK   docs/MEJORAS_FUTURAS.md
+   OK   docs/adopcion_ingenieria.md
+   OK   docs/decisiones/
+   OK   docs/decisiones/ADR-0002-persistencia-unica-postgresql.md
+   OK   evidencias/
+   OK   prompts_ejecutados/
+   OK   resultados/
+
+el archivo que aún no existe, declarado como pendiente:
+   línea 65: | Reglas de desarrollo | `docs/reglas/reglas_desarrollo.md` **🚧 lo crea el paso 3** · mientras tanto

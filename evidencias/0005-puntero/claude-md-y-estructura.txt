@@ -1,0 +1,22 @@
+EVIDENCIA · Registro 0005 — CLAUDE.md no duplica reglas
+Capturada: 2026-11-29 20:29 -03   ·   Máquina: Mac
+Qué prueba: los dos archivos no pueden tener contenido, porque divergirían.
+---------------------------------------------------------------
+CLAUDE.md completo (1 línea, 11 bytes):
+   @AGENTS.md
+
+AGENTS.md — secciones:
+   8:# AGENTS.md · Recetario para Servicios de Catering
+   25:## Por qué existe este archivo
+   32:## Los límites del agente
+   43:### Lo mínimo que hay que respetar en este proyecto
+   61:## Dónde está cada cosa
+   83:## Piezas
+   130:## Flujo del coordinador
+   154:## Reglas de arquitectura
+   172:## Estructura
+   191:## Entorno
+   198:## Reglas de ingeniería
+
+encabezado exacto de la sección del manual central (señal de adopción):
+   198:## Reglas de ingeniería

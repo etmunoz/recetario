@@ -2,10 +2,76 @@
 > **Archivo:** `AGENTS.md`  
 > **Objetivo:** AGENTS.md · Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261110 1514 · **Última modificación:** 20261129 1609
+> **Creación:** 20261110 1514 · **Última modificación:** 20261129 2040
 <!--/encabezado-grupo-->
 
 # AGENTS.md · Recetario para Servicios de Catering
+
+> [!CAUTION]
+> **Detené cualquier generación de código.** Antes de escribir una línea en este repositorio, leé en
+> este orden:
+>
+> 1. **`docs/reglas/reglas_desarrollo.md`** — las reglas de desarrollo del proyecto.
+>    **🚧 Todavía no existe**: lo crea el paso 3 (`reglas`) de la adopción. Mientras tanto, las reglas
+>    duras están en [Los límites del agente](#los-límites-del-agente), más abajo en este archivo.
+> 2. [`CONVENCIONES.md`](CONVENCIONES.md) — encabezados, bitácora obligatoria, commits e idioma.
+> 3. [`docs/adopcion_ingenieria.md`](docs/adopcion_ingenieria.md) — en qué paso va la adopción del
+>    manual y qué se decidió no tocar.
+> 4. [`analisis.md`](analisis.md) — **qué debe llegar a ser este sistema**: la brecha contra el punto 6
+>    de la arquitectura del Agente Auditor, con 39 requerimientos identificados.
+> 5. [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — el diagrama vivo del sistema.
+> 6. El **manual central de ingeniería** (ver [Reglas de ingeniería](#reglas-de-ingeniería), al final).
+
+## Por qué existe este archivo
+
+Es la **puerta de entrada** del repositorio: quien llega —persona o agente— no tiene por qué saber
+dónde viven las reglas, y las reglas que no se encuentran no se cumplen. Este archivo no las repite:
+dice dónde están y qué es lo que no se puede romper mientras tanto. **No lo borres**; si algo acá
+quedó viejo, se corrige acá.
+
+## Los límites del agente
+
+| Nivel | Qué |
+|---|---|
+| **Siempre** | Escribir todo archivo de texto en **UTF-8, sin BOM**. Dejar la bitácora de tres patas de [`CONVENCIONES.md` §2](CONVENCIONES.md). Verificar con la suite antes de dar algo por hecho. |
+| **Preguntá primero** | Cambios de alcance; borrar cualquier cosa; tocar `/etc`, systemd o la base de datos del servidor; reiniciar servicios en producción; publicar o enviar algo hacia afuera. |
+| **Nunca** | Commitear un secreto. Commitear o publicar **sin instrucción explícita del PM en ese momento**. Saltarse un hook o una verificación. Escribir sobre datos reales desde una prueba. **Modificar otro repositorio o proyecto sin autorización expresa del PM** — sin ella se pregunta, entendiendo antes el contexto del otro; lo que le toca a otro proyecto se escribe como entrega en este. |
+
+> **Al PM:** no le concedas al agente permisos permanentes de escritura fuera de la carpeta del
+> proyecto. Es el único control técnico de la regla entre proyectos; lo demás es confianza.
+
+### Lo mínimo que hay que respetar en este proyecto
+
+Cinco reglas duras. Las cinco salen de algo que ya pasó o que ya costó caro.
+
+1. **La base de datos del VPS es compartida y está en producción.** Todo lo de este proyecto vive en la
+   base `recetario` **y en el esquema `recetario`** (`PG_SCHEMA`), fijado por conexión. **Nunca en
+   `public`**, nunca en la base de otro proyecto. Una corrida de tests con un `.env` heredado ya
+   escribió cuatro tablas en el `public` ajeno: por eso existe el esquema propio.
+2. **La suite es hermética por construcción y así se mantiene.** `tests/conftest.py` vacía `PG_DSN`
+   para todos los tests. Ningún test toca un PostgreSQL real; si uno lo necesita, lo declara explícito.
+3. **Los secretos no pasan por el repositorio ni por el chat.** Van en `/etc/recetario.env` o en el
+   almacén de config; se **generan en el servidor** y se leen enmascarados. `credenciales/` está
+   gitignorada y excluida del despliegue.
+4. **El gateway es el único acceso a los agentes** (solo `127.0.0.1`), y el **correo solo va a la
+   allowlist**, nunca auto-envío.
+5. **Toda la persistencia es PostgreSQL.** No se vuelve a introducir un archivo SQLite
+   (ver [`ADR-0002`](docs/decisiones/ADR-0002-persistencia-unica-postgresql.md)).
+
+## Dónde está cada cosa
+
+| Qué buscás | Dónde |
+|---|---|
+| Reglas de desarrollo | `docs/reglas/reglas_desarrollo.md` **🚧 lo crea el paso 3** · mientras tanto [`CONVENCIONES.md`](CONVENCIONES.md) |
+| Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
+| Arquitectura técnica (viva) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · vista rápida en [`ARQUITECTURA.txt`](ARQUITECTURA.txt) |
+| Decisiones tomadas | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 y ADR-0002 |
+| Plan de origen y backlog | [`PLAN.md`](PLAN.md) · [`docs/MEJORAS_FUTURAS.md`](docs/MEJORAS_FUTURAS.md) |
+| Gotchas que ya costaron horas | [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) |
+| Despliegue y activación | [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) · [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
+| Bitácora | [`prompts_ejecutados/`](prompts_ejecutados/) · [`resultados/`](resultados/) · [`evidencias/`](evidencias/) |
+| Estado de la adopción | [`docs/adopcion_ingenieria.md`](docs/adopcion_ingenieria.md) |
+| Vista de usuario | [`README.md`](README.md) |
 
 Sistema multi-agente **A2A nativo** (LangGraph) con un **gateway FastAPI** como único acceso, canal
 **web** (chat + voz) con login **multiusuario**, **correo**, **monitor** y **memoria** PostgreSQL (con
@@ -128,3 +194,16 @@ recetario/
 - Claves solo en `.env` (ignorado) o en el almacén de config. `.env.example` lista las variables.
 - Levantar los agentes: `uv run langgraph dev --host 127.0.0.1 --port 2024` (en local). En servidor:
   servicios systemd `recetario-*` en `:2026` (ver `deploy/README-RECETARIO.md`).
+
+## Reglas de ingeniería
+
+El manual de ingeniería es **central**: vive en [`etmunoz/ingenieria`](https://github.com/etmunoz/ingenieria), no en este repositorio. Este proyecto lo usa por:
+
+- **el plugin de Claude Code** `ingenieria@etmunoz`.
+
+Instalar y actualizar: [`INSTALACION.md`](https://github.com/etmunoz/ingenieria/blob/main/INSTALACION.md). **Actualizar el plugin de Claude Code lleva dos comandos** —`marketplace update` y después `plugin update`—: el primero solo no cambia nada, y nada lo avisa.
+
+**El límite, en las dos direcciones:**
+
+- Las reglas propias de este proyecto —stack, módulos, convenciones, dominio— **no van al manual central**: viven en `docs/reglas/reglas_desarrollo.md`.
+- Una práctica del manual equivocada o incompleta **no se corrige desde acá**: ni en una copia local, que se pierde al sincronizar, ni en el repositorio central, que es otro proyecto. Se escribe como propuesta en este proyecto —con la plantilla `propuesta_al_manual.md` del central— y el PM la lleva.
