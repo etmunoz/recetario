@@ -1,0 +1,123 @@
+EVIDENCIA · Registro 0004 — el requerimiento analizado, tal como está en la fuente
+Capturada: 2026-11-29 20:21 -03   ·   Máquina: Mac de desarrollo
+Comando:   pypdf sobre Agente_Auditor_Arquitectura_v1.1.pdf, páginas 7-8 (punto 6)
+Qué prueba: contra qué texto exacto se hizo el análisis, para que sea verificable.
+---------------------------------------------------------------
+----- página 7 -----
+6. Qué pasa con cada hallazgo
+Contexto del negocio. Los agentes auditados entregan recetas a empresas de catering. Cada receta
+debe indicar los ingredientes exactos, su mezcla (cantidades y proporciones) y su valorización, es
+decir, el costo de cada plato por persona.
+La receta tiene que estar alineada con los requerimientos de cada catering y con la población que va a
+comer: el auditor verifica las restricciones declaradas en el requerimiento del cliente.
+Alergias Vegano Vegetariano Celíaco Diabético Presupuesto por persona Caducidad de insumos
+Hallazgo en una receta
+Con traza, regla aplicada y evidencia
+Crítico
+Puede dañar a las personas
+Composición o
+caducidad
+Alto
+Excede el presupuesto
+o falla el cálculo
+de ingredientes
+Medio
+Falta un plato o
+ingrediente; receta
+incompleta, sin riesgo
+Bajo
+Retraso en la entrega
+Desvío de costo
+menor al 5 %
+Muy bajo
+Formato de entrega
+Sin presentación o
+sin secuencia
+Kill switch
+Receta bloqueada y
+agente pausado en
+segundos
+Receta retenida
+Ticket al dueño para
+recalcular, con plazo
+de cierre
+Ticket al dueño
+Completar y reenviar
+la receta, con plazo
+de cierre
+Alerta al dueño
+Seguimiento en
+el informe semanal
+y el scorecard
+Informe semanal
+Mejora de formato
+Sin ticket
+Scorecard por agente y comité de riesgo IA
+Revisa críticos y altos, sigue la tendencia de medios, bajos y muy bajos, y aprueba pases a producción
+Aviso al cliente de catering
+La receta afectada no se usa hasta su corrección
+Redis cuenta las repeticiones por agente: tres hallazgos
+del mismo nivel en una ventana de tiempo suben un nivel.
+Figura 4. La severidad determina la acción. Solo lo crítico pausa al agente de forma automática; lo crítico y lo alto impiden que la
+receta llegue al catering.
+Severidad Ejemplos en recetas de catering Acción
+Crítico Ingrediente con un alérgeno declarado por el catering en
+un plato para esa población.
+Gluten o riesgo de contaminación cruzada en un menú
+para celíacos.
+Azúcar añadida o carga de carbohidratos fuera de pauta
+en un menú para diabéticos.
+Ingrediente de origen animal en un menú vegano o
+vegetariano.
+Insumo vencido, o cuya vida útil no alcanza la fecha del
+evento; falta de condiciones de conservación (caducidad
+controlada).
+Kill switch automático: la receta no se
+entrega y el agente se pausa. Aviso
+inmediato al dueño del agente, al comité
+y al cliente de catering. El agente se
+reactiva solo con aprobación del comité.
+----- página 8 -----
+Severidad Ejemplos en recetas de catering Acción
+Alto El costo por persona supera el presupuesto del catering en
+un 5 % o más.
+Error en el cálculo de cantidades o proporciones de la
+mezcla.
+Escalamiento mal hecho al número de comensales, o
+mermas no consideradas.
+Valorización con precios de ingredientes desactualizados.
+La receta queda retenida. Ticket al dueño
+del agente con plazo de cierre. La versión
+corregida vuelve a pasar por el auditor
+antes de entregarse.
+Medio Se omite un plato del menú solicitado.
+Se omite un ingrediente que no afecta a ninguna
+restricción.
+Receta incompleta (faltan cantidades o pasos), sin riesgo
+para las personas.
+Ticket al dueño para completar y reenviar
+la receta, con plazo de cierre. Queda en
+el scorecard.
+Bajo La receta se entrega con retraso respecto del plazo
+acordado.
+El costo difiere del presupuesto del catering en menos de
+un 5 %.
+No hay efecto en la composición de los platos.
+Alerta al dueño del agente. Entra al
+informe semanal y al scorecard.
+Muy bajo Formato de entrega de la receta distinto al acordado.
+No se entrega la presentación (emplatado) del plato.
+No se informa la secuencia de preparación.
+Entra al informe semanal como mejora.
+No genera ticket.
+Criterios de clasificación
+Frontera entre Alto y Bajo. El umbral es el 5 % del presupuesto por persona definido por el catering: desde el 5 % hacia
+arriba es Alto; bajo el 5 %, Bajo.
+Prevalece la salud. Si una omisión de nivel Medio oculta un alérgeno, una restricción dietaria o un dato de caducidad, el
+hallazgo sube a Crítico.
+Requerimientos por cliente. Cada catering tiene su archivo YAML versionado con su presupuesto por persona, las
+restricciones de su población, los alérgenos declarados y el formato de entrega esperado. Las reglas deterministas
+revisan el 100 % de las recetas; el juez LLM resuelve los casos ambiguos, como ingredientes compuestos o nombres
+comerciales.
+El scorecard por agente cumple dos funciones: en producción, muestra tendencias por nivel de severidad;
+en piloto, es la evidencia con la que el comité decide el paso a producción.

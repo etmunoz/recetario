@@ -1,0 +1,28 @@
+EVIDENCIA · Registro 0004 — conceptos del punto 6 ausentes del código
+Capturada: 2026-11-29 20:21 -03   ·   Máquina: Mac
+Comando:   grep -ril <concepto> src/ tools/   (y revisión manual de cada coincidencia)
+Qué prueba: que las brechas marcadas como ausentes lo están de verdad, y no por no haber buscado.
+---------------------------------------------------------------
+  menu                   AUSENTE
+  presupuesto            4 archivo(s) — revisar
+  merma                  2 archivo(s) — revisar
+  caducidad              2 archivo(s) — revisar
+  vencimiento            AUSENTE
+  diabetic               AUSENTE
+  azucar                 AUSENTE
+  carbohidrat            AUSENTE
+  emplatado              AUSENTE
+  contaminacion cruzada  AUSENTE
+  kill switch            AUSENTE
+  killswitch             AUSENTE
+  telemetr               AUSENTE
+  scorecard              AUSENTE
+  nombre comercial       AUSENTE
+
+  Coincidencias revisadas una a una y descartadas como falsos positivos:
+    presupuesto -> solo palabra clave del filtro «económica», con umbral fijo de $1.500
+    merma       -> la palabra «Mermaid» (el diagrama del correo)
+    caducidad   -> la caducidad de la SESIÓN de login, no de insumos
+    plazo       -> «corto plazo» / «largo plazo» (memoria del coordinador)
+    traza       -> «sin exponer trazas» (manejo de errores)
+    secuencia   -> secuencias de ADN, en una tool heredada de tarea_2

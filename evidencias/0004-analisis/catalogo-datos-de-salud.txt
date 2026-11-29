@@ -1,0 +1,18 @@
+EVIDENCIA · Registro 0004 — estado real del catálogo frente a los datos de salud
+Capturada: 2026-11-29 20:21 -03   ·   Máquina: Mac, contra la base local del recetario
+Qué prueba: el fundamento de la conclusión «hoy toda receta sería un hallazgo crítico»,
+            bajo el criterio «prevalece la salud» del punto 6.
+---------------------------------------------------------------
+ingredientes en el catálogo ............ 37
+con alérgenos declarados ............... 7
+con el campo alérgenos VACÍO ........... 30
+   el modelo no distingue «no tiene alérgenos» de «no lo sabemos»
+con dato de caducidad .................. 0 de 37  (la columna no existe)
+con azúcares / carbohidratos ........... 0 de 37  (no existen; solo kcal)
+
+ingredientes COMPUESTOS tratados como átomos: 10 de 37
+   aceite, longaniza, manteca, mayonesa, mote, pan de completo, pancutras, polvos de hornear, vienesa, vino tinto
+
+ejemplo · Completo italiano -> alérgenos detectados: ['gluten', 'huevo']
+   no hay forma de saber que una mayonesa comercial puede traer mostaza,
+   ni que una vienesa puede traer soya o lactosa.
