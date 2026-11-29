@@ -1,8 +1,8 @@
 <!--encabezado-grupo-->
 > **Archivo:** `docs/ARQUITECTURA.md`  
-> **Objetivo:** Diagrama arquitectónico técnico de la app (vivo) + protocolo de mantención  
+> **Objetivo:** Arquitectura técnica — Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261118 1300 · **Última modificación:** 20261118 1325
+> **Creación:** 20261118 1300 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Arquitectura técnica — Recetario para Servicios de Catering
@@ -11,8 +11,9 @@ Documento **vivo**: refleja la complejidad actual del sistema y se actualiza con
 Este proyecto **deriva de `tarea_2_curso_2`** (mismo grupo): conserva toda la arquitectura del sistema
 multiagente y deja **solo 2 agentes** (`cocinachilena` funcional + `administrador` de recepción). Al
 derivar se **podaron 7 agentes** (machinelearning, mlbioinformatica, bioinformatica, reiki, meteorologia,
-viajes, meteo_mcp) y se migró la **memoria persistente** de SQLite a **PostgreSQL primario (durable) +
-InMem (SQLite `:memory:`) de fallback** (tolerancia total). Las capacidades **RAG** (`src/rag/`) y **MCP**
+viajes, meteo_mcp) y se migró **TODA la persistencia** de SQLite a **PostgreSQL (durable) + InMem de
+fallback volátil** (tolerancia total), en un **esquema propio** (`PG_SCHEMA`, def. `recetario`) porque la
+instancia del VPS es compartida y está en producción. Ya no hay archivos `.sqlite`. Las capacidades **RAG** (`src/rag/`) y **MCP**
 (`src/integraciones/mcp_langchain.py`) quedan **conservadas pero sin agente que las use aún**, listas para
 cuando se incorporen nuevos servicios de catering. El coordinador usa **`PostgresSaver`** (si hay
 `PG_DSN`; si falla, cae a `InMemorySaver`) sobre el PostgreSQL **compartido** del VPS, con **rol/base
@@ -79,10 +80,10 @@ flowchart TB
 
     subgraph DATA["Persistencia"]
       PG["PostgreSQL PRIMARIO (durable)<br/>rol/base dedicados 'recetario' (compartido/aislado)<br/>memoria + checkpointer del coordinador (PG_DSN)"]
-      INMEM["InMem (SQLite :memory:) FALLBACK volatil<br/>si Postgres falla, degrada sin romperse"]
-      CFG["Config store SQLite (config.sqlite)<br/>GOOGLE_API_KEY, API_KEY, SMTP_PASS, (REDIS_URL)"]
-      REC["Recetas SQLite (data/recetas_cl.sqlite)<br/>catalogo versionado en git"]
-      USR["Usuarios SQLite (usuarios.sqlite)<br/>login multiusuario (PBKDF2)"]
+      INMEM["InMem (sqlite3 :memory:) FALLBACK volatil<br/>si Postgres falla, degrada sin romperse"]
+      CFG["Config + estado Gemini (tablas config/estado)<br/>GOOGLE_API_KEY, API_KEY, SMTP_PASS, (REDIS_URL)"]
+      REC["Catalogo de recetas (tablas recetas/ingredientes/items)<br/>sembrado desde el codigo"]
+      USR["Usuarios del login (tabla usuarios)<br/>PBKDF2; cache de solo lectura si PG cae"]
     end
 
     subgraph EXT["Servicios externos"]
@@ -123,7 +124,7 @@ flowchart TB
 | Agentes A2A | `recetario-langgraph` | 2026 | `src/agente_cocinachilena/`, `src/agente_administrador/` | 2 grafos LangGraph (A2A nativo; en local por defecto `:2024`) |
 | Vigilante fichas | `recetario-fichas` | — | `tools/configurar_fichas.py` | Re-aplica las agent cards de `src/fichas.py` |
 | Memoria | — | — | `src/memoria/bd.py` | PostgreSQL primario (durable) + InMem fallback: conversaciones, allowlist, despachos, accesos, eventos, perfiles |
-| Config / Usuarios | — | — | `src/config/` | `ajustes.py` (config.sqlite), `bootstrap.py`, `usuarios.py` (usuarios.sqlite), `estado.py` |
+| Config / Usuarios | — | — | `src/config/` | `ajustes.py` (tabla `config`), `bootstrap.py`, `usuarios.py` (tabla `usuarios`), `estado.py` (tabla `estado`) |
 | RAG (infra reusable) | — | — | `src/rag/` | API `cargar/buscar/disponible`; backend local InMemoryVectorStore o Redis. **CONSERVADO, sin agente aún** |
 | Adaptador MCP | — | externo | `src/integraciones/mcp_langchain.py` | Cliente MCP asíncrono → `StructuredTool`. **CONSERVADO, sin agente aún** |
 
@@ -131,7 +132,7 @@ flowchart TB
 
 | Agente | Fuente | Tipo |
 |---|---|---|
-| cocinachilena | recetas/costeo/nutrición (`data/recetas_cl.sqlite` + reglas) | **real** (dato del producto) |
+| cocinachilena | recetas/costeo/nutrición (catálogo en PostgreSQL + reglas) | **real** (dato del producto) |
 | administrador | fichas del resto de agentes | interno |
 
 > *(Origen: en `tarea_2_curso_2` había 9 agentes; al derivar el Recetario se **podaron 7**

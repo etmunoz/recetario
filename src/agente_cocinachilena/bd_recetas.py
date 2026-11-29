@@ -1,12 +1,12 @@
 # --8<-- encabezado-grupo
 # Archivo: src/agente_cocinachilena/bd_recetas.py
-# Objetivo: Base de conocimiento (SQLite) de recetas chilenas clásicas + costeo.
+# Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261111 2049
+# Última modificación: 20261129 1609
 # --8<-- fin-encabezado-grupo
 
-"""Base de conocimiento (SQLite) de recetas chilenas clásicas + costeo.
+"""Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
 
 Idea clave (pedido del usuario): los **precios se guardan en función de la unidad que
 usa la receta**, así NO hay que convertir: el costo por ingrediente es una simple
@@ -18,17 +18,42 @@ Tablas:
   ingredientes(nombre, unidad, precio_clp)        -- precio por 1 <unidad> (sin conversión)
   receta_items(receta, ingrediente, cantidad)      -- cantidad en la unidad del ingrediente
 
-La BD se crea y puebla sola la primera vez. Ruta: `data/recetas_cl.sqlite`
-(configurable con `BD_RECETAS`). Precios en CLP, aproximados/simulados.
+Persistencia: **PostgreSQL** (`PG_DSN`) con **fallback volátil InMem** si la conexión falla — ver
+`src/memoria/almacen.py`. Antes era el archivo `data/recetas_cl.sqlite` (`BD_RECETAS`), ya retirado:
+toda la persistencia del proyecto está en PostgreSQL.
+
+La **fuente de verdad del catálogo son los diccionarios `INGREDIENTES` y `RECETAS` de este módulo**: el
+catálogo se siembra solo la primera vez (`asegurar_bd`) en el backend activo. Por eso una caída de
+Postgres no deja al agente sin datos: siembra el catálogo en memoria y sigue respondiendo. Precios en
+CLP, aproximados/simulados.
 """
 from __future__ import annotations
 
-import os
-import sqlite3
-from pathlib import Path
+from dotenv import load_dotenv
 
-RAIZ = Path(__file__).resolve().parent.parent.parent
-BD_PATH = Path(os.environ.get("BD_RECETAS", RAIZ / "data" / "recetas_cl.sqlite"))
+from src.memoria.almacen import Almacen
+
+load_dotenv()
+
+_TABLAS = ("recetas", "ingredientes", "receta_items")
+
+
+def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan id autoincremental
+    """DDL del catálogo (idéntico en PostgreSQL y en el fallback InMem)."""
+    return [
+        "CREATE TABLE IF NOT EXISTS recetas (nombre TEXT PRIMARY KEY, porciones_base INTEGER, "
+        "descripcion TEXT)",
+        "CREATE TABLE IF NOT EXISTS ingredientes (nombre TEXT PRIMARY KEY, unidad TEXT, precio_clp REAL)",
+        "CREATE TABLE IF NOT EXISTS receta_items (receta TEXT NOT NULL, ingrediente TEXT NOT NULL, "
+        "cantidad REAL NOT NULL)",
+    ]
+
+
+_ALM = Almacen("recetas", _ddl)
+_conn = _ALM.conn
+
+# Catálogo ya verificado/sembrado en este proceso, por backend ('pg' | 'mem'): evita un COUNT por lectura.
+_SEMBRADO: dict[str, bool] = {}
 
 # ingrediente -> (unidad usada en las recetas, precio CLP por 1 unidad)
 INGREDIENTES: dict[str, tuple[str, float]] = {
@@ -92,60 +117,56 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
 }
 
 
-def _conectar() -> sqlite3.Connection:
-    """Objetivo: abrir la conexión SQLite con filas tipo dict.
-    Entradas: ninguna. Salida: sqlite3.Connection."""
-    con = sqlite3.connect(BD_PATH)
-    con.row_factory = sqlite3.Row
-    return con
-
-
-def asegurar_bd(forzar: bool = False) -> Path:
-    """Objetivo: crear y poblar la BD de recetas si no existe (o si `forzar`).
-    Entradas: forzar (bool) para recrearla. Salida: Path — ruta del archivo .sqlite."""
-    BD_PATH.parent.mkdir(parents=True, exist_ok=True)
-    con = _conectar()
-    try:
+def asegurar_bd(forzar: bool = False) -> str:
+    """Objetivo: sembrar el catálogo en el backend activo si está vacío (o si `forzar`).
+    Entradas: forzar (bool) para recrearlo desde los diccionarios del módulo.
+    Salida: str — backend activo ('pg' durable | 'mem' volátil)."""
+    with _conn() as db:
+        if not forzar and _SEMBRADO.get(db.backend):
+            return db.backend
         if forzar:
-            for t in ("recetas", "ingredientes", "receta_items"):
-                con.execute(f"DROP TABLE IF EXISTS {t}")
-        con.execute("CREATE TABLE IF NOT EXISTS recetas (nombre TEXT, porciones_base INTEGER, descripcion TEXT)")
-        con.execute("CREATE TABLE IF NOT EXISTS ingredientes (nombre TEXT, unidad TEXT, precio_clp REAL)")
-        con.execute("CREATE TABLE IF NOT EXISTS receta_items (receta TEXT, ingrediente TEXT, cantidad REAL)")
-        if forzar or con.execute("SELECT COUNT(*) FROM recetas").fetchone()[0] == 0:
-            con.execute("DELETE FROM recetas")
-            con.execute("DELETE FROM ingredientes")
-            con.execute("DELETE FROM receta_items")
-            con.executemany("INSERT INTO ingredientes VALUES (?,?,?)",
-                            [(n, u, p) for n, (u, p) in INGREDIENTES.items()])
+            for t in _TABLAS:
+                db.execute(f"DROP TABLE IF EXISTS {t}")
+            for stmt in _ddl():
+                db.execute(stmt)
+        if forzar or db.execute("SELECT COUNT(*) AS n FROM recetas").fetchone()["n"] == 0:
+            for t in _TABLAS:
+                db.execute(f"DELETE FROM {t}")
+            for nombre, (unidad, precio) in INGREDIENTES.items():
+                db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp) VALUES (%s,%s,%s)",
+                           (nombre, unidad, precio))
             for nombre, (porciones, desc, items) in RECETAS.items():
-                con.execute("INSERT INTO recetas VALUES (?,?,?)", (nombre, porciones, desc))
-                con.executemany("INSERT INTO receta_items VALUES (?,?,?)",
-                                [(nombre, ing, cant) for ing, cant in items])
-            con.commit()
-    finally:
-        con.close()
-    return BD_PATH
+                db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s)",
+                           (nombre, porciones, desc))
+                for ing, cant in items:
+                    db.execute("INSERT INTO receta_items (receta, ingrediente, cantidad) VALUES (%s,%s,%s)",
+                               (nombre, ing, cant))
+        _SEMBRADO[db.backend] = True
+        return db.backend
+
+
+def estado() -> dict:
+    """Objetivo: backend activo del catálogo (para el monitor/diagnóstico).
+    Entradas: ninguna. Salida: dict — {almacen, backend: 'pg'|'mem', durable: bool}."""
+    return _ALM.estado()
 
 
 def listar_recetas() -> list[dict]:
     """Objetivo: listar las recetas disponibles.
     Entradas: ninguna. Salida: list[dict] — {nombre, porciones_base, descripcion}."""
     asegurar_bd()
-    con = _conectar()
-    try:
-        return [dict(r) for r in con.execute("SELECT nombre, porciones_base, descripcion FROM recetas").fetchall()]
-    finally:
-        con.close()
+    with _conn() as db:
+        return [dict(r) for r in db.execute(
+            "SELECT nombre, porciones_base, descripcion FROM recetas").fetchall()]
 
 
-def _buscar_receta(con: sqlite3.Connection, nombre: str) -> sqlite3.Row | None:
+def _buscar_receta(db, nombre: str):  # noqa: ANN001
     """Objetivo: buscar una receta por nombre exacto o parcial.
-    Entradas: con (Connection), nombre (str). Salida: sqlite3.Row | None."""
-    row = con.execute("SELECT * FROM recetas WHERE nombre = ?", (nombre,)).fetchone()
+    Entradas: db (conexión activa), nombre (str). Salida: fila | None."""
+    row = db.execute("SELECT * FROM recetas WHERE nombre = %s", (nombre,)).fetchone()
     if row:
         return row
-    return con.execute("SELECT * FROM recetas WHERE nombre LIKE ?", (f"%{nombre}%",)).fetchone()
+    return db.execute("SELECT * FROM recetas WHERE nombre LIKE %s", (f"%{nombre}%",)).fetchone()
 
 
 def ver_receta(nombre: str) -> dict:
@@ -153,34 +174,30 @@ def ver_receta(nombre: str) -> dict:
     Entradas: nombre (str) exacto o parcial. Salida: dict — {nombre, porciones_base,
     descripcion, ingredientes:[...]} o {nota} si no existe."""
     asegurar_bd()
-    con = _conectar()
-    try:
-        r = _buscar_receta(con, nombre)
+    with _conn() as db:
+        r = _buscar_receta(db, nombre)
         if not r:
             return {"nota": f"No tengo la receta «{nombre}»."}
-        items = con.execute(
+        items = db.execute(
             "SELECT i.ingrediente, i.cantidad, g.unidad FROM receta_items i "
-            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = ?", (r["nombre"],)).fetchall()
+            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
         return {"nombre": r["nombre"], "porciones_base": r["porciones_base"], "descripcion": r["descripcion"],
                 "ingredientes": [{"ingrediente": it["ingrediente"], "cantidad": it["cantidad"], "unidad": it["unidad"]} for it in items]}
-    finally:
-        con.close()
 
 
 def costear_receta(nombre: str, personas: int = 4) -> dict:
     """Costo de producir una receta para `personas` (por defecto 4): costo por ingrediente
     (cantidad escalada × precio por su unidad), costo total y por persona, en CLP."""
     asegurar_bd()
-    con = _conectar()
-    try:
-        r = _buscar_receta(con, nombre)
+    with _conn() as db:
+        r = _buscar_receta(db, nombre)
         if not r:
             return {"nota": f"No tengo la receta «{nombre}». Usa listar_recetas para ver las disponibles."}
         base = r["porciones_base"] or personas
         factor = personas / base
-        filas = con.execute(
+        filas = db.execute(
             "SELECT i.ingrediente, i.cantidad, g.unidad, g.precio_clp FROM receta_items i "
-            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = ?", (r["nombre"],)).fetchall()
+            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
         detalle, total = [], 0.0
         for f in filas:
             cant = f["cantidad"] * factor
@@ -190,8 +207,6 @@ def costear_receta(nombre: str, personas: int = 4) -> dict:
                             "precio_unitario_clp": f["precio_clp"], "costo_clp": round(costo)})
         return {"receta": r["nombre"], "personas": personas, "porciones_base": base,
                 "detalle": detalle, "total_clp": round(total), "por_persona_clp": round(total / personas)}
-    finally:
-        con.close()
 
 
 # ── restricciones y nutrición (derivadas de los ingredientes; estimación, no asesoría) ──────────

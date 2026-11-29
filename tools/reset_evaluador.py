@@ -1,10 +1,11 @@
 # --8<-- encabezado-grupo
 # Archivo: tools/reset_evaluador.py
-# Objetivo: Dejar "en cero" el contexto de un usuario (p. ej. el evaluador) para probar de nuevo.
+# Objetivo: Reseteador de contexto para pruebas de evaluación.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261123 1900
-# Última modificación: 20261123 1900
+# Última modificación: 20261129 1609
 # --8<-- fin-encabezado-grupo
+
 """Reseteador de contexto para pruebas de evaluación.
 
 Borra TODO lo que un usuario (por defecto ``evaluador``) va acumulando al probar el sistema, para
@@ -20,15 +21,15 @@ Uso (desde la raíz del repo, con el venv):
     .venv/bin/python tools/reset_evaluador.py --dry-run       # muestra qué borraría, sin borrar
     .venv/bin/python tools/reset_evaluador.py --logs-globales # además: accesos, despachos y TODA la allowlist
 
-Lee la configuración del ``.env`` (incluido ``PG_DSN`` para Postgres). Si Postgres no está, avisa y
-sigue con SQLite (el gateway cae a InMemorySaver de todos modos).
+Lee la configuración del ``.env`` (incluido ``PG_DSN``). TODA la persistencia está en PostgreSQL;
+si Postgres no está, el store activo es el fallback volátil en memoria del propio proceso y no hay nada
+durable que borrar (el aviso lo dice).
 """
 from __future__ import annotations
 
 import argparse
 import os
 import pathlib
-import sqlite3
 import sys
 
 # Permite ejecutar el script directamente (python tools/reset_evaluador.py): añade la raíz del repo.
@@ -46,27 +47,18 @@ def _cargar_env() -> None:
             os.environ.setdefault(clave.strip(), valor.strip())
 
 
-def _ruta_memoria() -> str:
-    """Descubre la ruta del SQLite de memoria que usa el proyecto."""
+def _reset_store(usuario: str, logs_globales: bool, dry_run: bool) -> tuple[str, dict[str, int]]:
+    """Objetivo: borrar del store de memoria (PostgreSQL) el rastro del usuario.
+    Entradas: usuario (str), logs_globales (bool), dry_run (bool).
+    Salida: (backend_activo, {etiqueta: filas_afectadas})."""
     from src.memoria import bd as memoria  # noqa: PLC0415
 
-    for valor in vars(memoria).values():
-        if isinstance(valor, (str, pathlib.Path)) and str(valor).endswith(".sqlite") and "memoria" in str(valor):
-            return str(valor)
-    # respaldo: ubicación habitual
-    return "logs/memoria.sqlite"
-
-
-def _reset_sqlite(usuario: str, logs_globales: bool, dry_run: bool) -> dict[str, int]:
-    """Borra del SQLite de memoria el rastro del usuario. Devuelve {tabla: filas_afectadas}."""
-    ruta = _ruta_memoria()
-    con = sqlite3.connect(ruta)
     prefijo = f"{usuario}:%"  # los hilos son 'usuario:sesion'
     plan: list[tuple[str, str, tuple]] = [
-        ("conversaciones (hilos del usuario)", "DELETE FROM conversaciones WHERE sesion LIKE ?", (prefijo,)),
-        ("perfiles (perfil recordado)", "DELETE FROM perfiles WHERE usuario = ?", (usuario,)),
-        ("eventos (login/logout/cambios)", "DELETE FROM eventos WHERE usuario = ?", (usuario,)),
-        ("destinatarios (correo registrado por el usuario)", "DELETE FROM destinatarios WHERE nombre = ?", (usuario,)),
+        ("conversaciones (hilos del usuario)", "DELETE FROM conversaciones WHERE sesion LIKE %s", (prefijo,)),
+        ("perfiles (perfil recordado)", "DELETE FROM perfiles WHERE usuario = %s", (usuario,)),
+        ("eventos (login/logout/cambios)", "DELETE FROM eventos WHERE usuario = %s", (usuario,)),
+        ("destinatarios (correo registrado por el usuario)", "DELETE FROM destinatarios WHERE nombre = %s", (usuario,)),
     ]
     if logs_globales:
         plan += [
@@ -75,16 +67,14 @@ def _reset_sqlite(usuario: str, logs_globales: bool, dry_run: bool) -> dict[str,
             ("accesos (log 200/401)", "DELETE FROM accesos", ()),
         ]
     afectadas: dict[str, int] = {}
-    for etiqueta, sql, args in plan:
-        contar = sql.replace("DELETE FROM", "SELECT COUNT(*) FROM", 1)
-        n = con.execute(contar, args).fetchone()[0]
-        if not dry_run and n:
-            con.execute(sql, args)
-        afectadas[etiqueta] = n
-    if not dry_run:
-        con.commit()
-    con.close()
-    return afectadas
+    with memoria._conn() as db:  # noqa: SLF001 - la tool opera sobre el store del proyecto a propósito
+        for etiqueta, sql, args in plan:
+            contar = sql.replace("DELETE FROM", "SELECT COUNT(*) AS n FROM", 1)
+            n = db.execute(contar, args).fetchone()["n"]
+            if not dry_run and n:
+                db.execute(sql, args)
+            afectadas[etiqueta] = n
+        return db.backend, afectadas
 
 
 def _reset_postgres(usuario: str, dry_run: bool) -> str:
@@ -124,9 +114,10 @@ def main() -> None:
     _cargar_env()
     print(f"{'DRY-RUN · ' if args.dry_run else ''}Reseteando el contexto de «{args.usuario}»\n")
 
-    sql = _reset_sqlite(args.usuario, args.logs_globales, args.dry_run)
-    print("SQLite (memoria):")
-    for etiqueta, n in sql.items():
+    backend, filas = _reset_store(args.usuario, args.logs_globales, args.dry_run)
+    print("Store de memoria: " + ("PostgreSQL (durable)" if backend == "pg"
+                                  else "fallback volátil en memoria (sin PG_DSN o Postgres caído)"))
+    for etiqueta, n in filas.items():
         marca = "·" if n == 0 else ("→" if args.dry_run else "✓")
         print(f"  {marca} {etiqueta}: {n} fila(s)")
 

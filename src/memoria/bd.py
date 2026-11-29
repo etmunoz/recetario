@@ -1,10 +1,9 @@
 # --8<-- encabezado-grupo
 # Archivo: src/memoria/bd.py
-# Objetivo: Memoria de largo plazo en PostgreSQL (durable) con fallback volátil InMem para tolerancia a fallos.
+# Objetivo: Memoria conversacional en PostgreSQL (durable) con fallback volátil InMem para tolerancia a fallos.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-# Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2; migrado SQLite -> PostgreSQL).
 # Creación: 20261117 1544
-# Última modificación: 20261127
+# Última modificación: 20261129 1609
 # --8<-- fin-encabezado-grupo
 
 """Memoria de largo plazo. **Primario: PostgreSQL** (durable, compartido en la VPS con rol/base propios);
@@ -20,18 +19,15 @@ la conexión falla, se usa el fallback InMem. Las tablas se crean solas (`CREATE
 """
 from __future__ import annotations
 
-import os
-import sqlite3
-from contextlib import contextmanager
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
+from src.memoria.almacen import Almacen
+
 load_dotenv()
 
-_RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PG_DSN = os.environ.get("PG_DSN", "").strip()
 _TZ = ZoneInfo("America/Santiago")
 
 
@@ -52,117 +48,20 @@ def _ddl(idcol: str) -> list[str]:
     ]
 
 
-DDL_PG = _ddl("BIGSERIAL PRIMARY KEY")
-DDL_SQLITE = _ddl("INTEGER PRIMARY KEY AUTOINCREMENT")
-
-# Estado de módulo (proceso): el fallback InMem persiste mientras viva el proceso.
-_DICT_ROW = None          # psycopg.rows.dict_row, importado perezosamente
-_PG_DDL_DONE = False      # DDL idempotente ya aplicado a Postgres en este proceso
-_MEM_CONN: sqlite3.Connection | None = None
+# Almacén de este módulo: PostgreSQL primario + fallback volátil InMem (ver src/memoria/almacen.py).
+# El store volátil pertenece a esta instancia: un importlib.reload(bd) lo deja vacío (tests herméticos).
+_ALM = Almacen("memoria", _ddl)
+_conn = _ALM.conn
 
 
 def _ahora() -> str:
     return datetime.now(_TZ).isoformat(timespec="seconds")
 
 
-def _mem() -> sqlite3.Connection:
-    """Conexión InMem (SQLite :memory:) singleton del proceso. Volátil: se pierde al reiniciar."""
-    global _MEM_CONN
-    if _MEM_CONN is None:
-        c = sqlite3.connect(":memory:", check_same_thread=False)
-        c.row_factory = sqlite3.Row
-        c.executescript(";\n".join(DDL_SQLITE))
-        _MEM_CONN = c
-    return _MEM_CONN
-
-
-def _pg_connect():
-    """Abre una conexión a PostgreSQL (import perezoso de psycopg). Lanza si no se puede conectar."""
-    global _DICT_ROW
-    import psycopg  # import perezoso: el módulo es importable sin psycopg si solo se usa InMem
-
-    if _DICT_ROW is None:
-        from psycopg.rows import dict_row
-
-        _DICT_ROW = dict_row
-    return psycopg.connect(PG_DSN)
-
-
-def _ensure_pg_ddl(c) -> None:
-    """Crea las tablas en Postgres una vez por proceso (idempotente)."""
-    global _PG_DDL_DONE
-    if _PG_DDL_DONE:
-        return
-    with c.cursor() as cur:
-        for stmt in DDL_PG:
-            cur.execute(stmt)
-    c.commit()
-    _PG_DDL_DONE = True
-
-
-class _Db:
-    """Fachada mínima sobre la conexión activa: unifica placeholders y acceso a filas por nombre.
-
-    SQL siempre con placeholders `%s` (psycopg); para el fallback InMem se traducen a `?`.
-    Accede a las columnas por nombre (`fila["col"]`) y usa `dict(fila)` — válido en ambos backends.
-    """
-
-    def __init__(self, conn, backend: str):
-        self.conn = conn
-        self.backend = backend
-
-    def execute(self, sql: str, params: tuple = ()):  # noqa: ANN001
-        if self.backend == "pg":
-            cur = self.conn.cursor(row_factory=_DICT_ROW)
-            cur.execute(sql, params)
-            return cur
-        return self.conn.execute(sql.replace("%s", "?"), params)
-
-
-@contextmanager
-def _conn():
-    """Entrega la conexión activa. Prefiere PostgreSQL (durable); ante fallo de CONEXIÓN cae a InMem
-    (volátil). Hace commit al cerrar; en Postgres hace rollback y propaga si la operación falla."""
-    c = None
-    if PG_DSN:
-        try:
-            c = _pg_connect()
-            _ensure_pg_ddl(c)
-        except Exception:  # noqa: BLE001 - conexión/DDL caída -> fallback InMem
-            if c is not None:
-                try:
-                    c.close()
-                except Exception:  # noqa: BLE001
-                    pass
-            c = None
-    if c is not None:
-        try:
-            yield _Db(c, "pg")
-            c.commit()
-        except Exception:
-            try:
-                c.rollback()
-            except Exception:  # noqa: BLE001
-                pass
-            raise
-        finally:
-            try:
-                c.close()
-            except Exception:  # noqa: BLE001
-                pass
-    else:
-        mc = _mem()
-        yield _Db(mc, "mem")
-        mc.commit()
-
-
 def estado() -> dict:
-    """Estado de la memoria (para el monitor/diagnóstico): backend activo y si es durable."""
-    try:
-        with _conn() as db:
-            return {"backend": db.backend, "durable": db.backend == "pg"}
-    except Exception:  # noqa: BLE001
-        return {"backend": "mem", "durable": False}
+    """Objetivo: estado de la memoria (para el monitor/diagnóstico).
+    Entradas: ninguna. Salida: dict — {almacen, backend: 'pg'|'mem', durable: bool}."""
+    return _ALM.estado()
 
 
 # --- Historial de conversación ---

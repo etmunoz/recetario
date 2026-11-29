@@ -1,16 +1,18 @@
 <!--encabezado-grupo-->
-> **Archivo:** `PLAN.md`
-> **Objetivo:** Plan detallado de creación del **Recetario para Servicios de Catering** (derivado de `tarea_2_curso_2`)
-> **Autor:** Ezequiel Muñoz
-> **Origen:** copia/poda de `etmunoz/tarea_2_curso_2` (sistema multi-agente A2A)
-> **Creación:** 20261127 · **Última modificación:** 20261127
+> **Archivo:** `PLAN.md`  
+> **Objetivo:** Plan · Recetario para Servicios de Catering  
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261127 1135 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Plan · Recetario para Servicios de Catering
 
-> ⚠️ **ESTE DOCUMENTO ES UN PLAN PARA REVISIÓN. NO SE HA CONSTRUIDO NADA AÚN.**
-> El repositorio contiene **solo este plan**. La construcción del scaffold (copia + poda + rebrand +
-> deploy) se hará **después de que apruebes este documento**. Si algo no calza, se corrige aquí primero.
+> ✅ **PLAN EJECUTADO** (scaffold completo; bitácora en `respuestas/0001-scaffold-recetario.md`).
+> Este documento se mantiene como **bitácora de las decisiones**. Lo que cambió después de escribirlo:
+> la persistencia ya **no** deja nada en SQLite —§3.5 se amplió a *todos* los almacenes, en un **esquema
+> propio** de PostgreSQL (ver [`ADR-0002`](docs/decisiones/ADR-0002-persistencia-unica-postgresql.md))—,
+> y los sitios `recetario.etmk.cl` y `monitorrecetario.etmk.cl` ya están publicados con SSL y HSTS.
+> **Pendiente:** activar los servicios en la VPS (§6) y el backlog de §8.
 
 ---
 
@@ -36,7 +38,7 @@ capacidades de Redis/MCP/Postgres**), dejando **un solo agente funcional hoy —
 | 8 | Datos / RAG | Recetas en SQLite hoy; **se confirma dirección a RAG de recetarios en documentos** (reusando la infra de Redis). |
 | 9 | Despliegue | **Stack aislado** `recetario-*`, puertos nuevos, `/etc/recetario.env`, sitio `recetario.etmk.cl`. Sin tocar `t2c2-*`. |
 | 10 | Ejecución | **Opción A:** se scaffoldea desde la sesión actual; luego se continúa en una **sesión nueva** en la carpeta del repo. |
-| 11 | **Memoria persistente** | **Toda en PostgreSQL** (primaria); **InMemory solo como fallback** si la conexión a Postgres falla → **tolerancia total** (§3.5). |
+| 11 | **Memoria persistente** | **Toda en PostgreSQL** (primaria); **InMemory solo como fallback** si la conexión a Postgres falla → **tolerancia total** (§3.5). **Ampliado (2026-11-29):** *toda* la persistencia —config, estado, usuarios y catálogo incluidos— pasó a PostgreSQL, en un **esquema propio**. Ya no hay SQLite. Ver `ADR-0002`. |
 | 12 | **Servicios compartidos de la VPS** | PostgreSQL (y otros) son **comunes** a varios proyectos. Recetario **reutiliza** la instancia con **rol/base dedicados** (`recetario`), sin instalar ni tocar lo de otros (§6.3). |
 
 ## 2. Arquitectura resultante
@@ -111,10 +113,15 @@ Capacidades listas, sin agente que las use hoy:  Redis/RAG  ·  MCP (adaptador)
     conexión a Postgres falla, **no se cae**: degrada a un almacén **volátil en memoria** (la sesión
     sigue funcionando sin persistir) y **reconecta** cuando Postgres vuelve. Mismo principio que el
     checkpointer: Postgres manda; la memoria volátil es la red de seguridad.
-  - **Fuera de este alcance (se quedan como están):** el **catálogo de recetas** `data/recetas_cl.sqlite`
-    (es **dato del producto/dominio**, no memoria conversacional; hoy SQLite, RAG después — §8),
-    `config.sqlite` (almacén de config de `ajustes.py`) y `usuarios.sqlite` (login). Si quieres también
-    mover config/usuarios a Postgres, se decide aparte (es otro tipo de dato y toca el login).
+  - ~~**Fuera de este alcance (se quedan como están):** el catálogo de recetas, `config.sqlite` y
+    `usuarios.sqlite`.~~ **SUPERADO (2026-11-29, a pedido del usuario):** también se migraron. Hoy
+    **toda** la persistencia es PostgreSQL —memoria, config, estado de la clave Gemini, usuarios del
+    login y catálogo de recetas— dentro de un **esquema propio** (`PG_SCHEMA`, def. `recetario`),
+    porque la instancia del VPS es **compartida y está en producción**. La data histórica se **trasladó**
+    (no se re-sembró) con `tools/migrar_sqlite_a_postgres.py`, preservando salt/hash de cada clave. El
+    login tiene una política propia ante caídas (caché de solo lectura, sin escrituras). Motor común:
+    `src/memoria/almacen.py`. Detalle y alternativas descartadas en
+    [`ADR-0002`](docs/decisiones/ADR-0002-persistencia-unica-postgresql.md).
 
 ## 4. Estructura objetivo del repo
 
@@ -244,8 +251,8 @@ proyectos: solo se agrega el rol/base `recetario`.
 2. **RAG de recetarios en documentos** (usar `src/rag/` + Redis; indexar PDFs/MD de recetas).
 3. Rebrand del texto del `administrador` (presentarse como anfitrión del Recetario).
 4. Nuevos agentes de catering (los que usarán Redis y MCP — por eso se conservó la infra).
-5. *(Opcional, no en v1)* Mover también `config.sqlite` (ajustes) y `usuarios.sqlite` (login) a
-   PostgreSQL, si se quiere **literalmente todo** en Postgres. *(El store de memoria ya va en v1, §3.5.)*
+5. ~~*(Opcional, no en v1)* Mover también `config.sqlite` y `usuarios.sqlite` a PostgreSQL.~~
+   ✅ **HECHO (2026-11-29):** literalmente toda la persistencia está en PostgreSQL (`ADR-0002`).
 
 ## 9. Riesgos y mitigaciones
 | Riesgo | Mitigación |
@@ -266,7 +273,8 @@ proyectos: solo se agrega el rol/base `recetario`.
 - [x] **Sitios CONFIRMADOS:** se publican **`recetario.etmk.cl`** (web) y **`monitorrecetario.etmk.cl`** (monitor).
 - [x] **ISPConfig:** lo configura el usuario (sudo), con **mi guía paso a paso en el momento**; yo preparo el resto.
 - [x] **Memoria (§3.5): CONFIRMADO — TODO a PostgreSQL en v1** (checkpointer **+** store de la app), con
-      fallback volátil para tolerancia total. (`config`/`usuarios` quedan en SQLite salvo que pidas moverlos.)
+      fallback volátil para tolerancia total. **Ampliado el 2026-11-29:** `config`, `estado`, `usuarios` y
+      el catálogo de recetas también migraron, en un esquema propio (`ADR-0002`). Cero SQLite.
 
 ---
 

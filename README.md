@@ -1,7 +1,8 @@
 <!--encabezado-grupo-->
 > **Archivo:** `README.md`  
-> **Objetivo:** Recetario para Servicios de Catering — sistema multiagente A2A (chat + voz + correo)  
+> **Objetivo:** Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261127 1135 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Recetario para Servicios de Catering
@@ -15,8 +16,8 @@ horarios en `America/Santiago`.
 > arquitectura** (coordinador/supervisor, gateway FastAPI, canal web + voz, correo, monitor, memoria,
 > guardrails, capacidades RAG/MCP) y deja **un solo agente funcional** —`cocinachilena`— más el
 > `administrador` de recepción. Los otros 7 agentes se podaron. Está pensado para **sumar más agentes
-> después** sin tocar la base. La memoria persistente se **migró de SQLite a PostgreSQL** (durable) con
-> **InMem como fallback** (tolerancia total).
+> después** sin tocar la base. **Toda la persistencia se migró de SQLite a PostgreSQL** (durable) con
+> **InMem como fallback** (tolerancia total). No queda ningún `.sqlite` en disco.
 
 ## Arquitectura
 
@@ -28,15 +29,17 @@ horarios en `America/Santiago`.
   (API_KEY server-side)                   (401 sin API_KEY)        |
                                 (solo 127.0.0.1) langgraph dev (:2026) --> 2 agentes locales
 
- Monitor (:8812)  <-- accesos/eventos/despachos --  Memoria (PostgreSQL primario · InMem fallback)
- Almacén de config (config.sqlite) --> GOOGLE_API_KEY · API_KEY · SMTP_PASS · (REDIS_URL)
- Coordinador      --> PostgreSQL (checkpointer durable del hilo con PG_DSN · InMemorySaver si falla)
+ Monitor (:8812)  <-- accesos/eventos/despachos --  PostgreSQL (esquema propio · InMem fallback)
+ PostgreSQL (PG_DSN, esquema PG_SCHEMA=recetario) <-- TODA la persistencia:
+   memoria conversacional · config · estado Gemini · usuarios del login · catálogo de recetas
+   + checkpointer del hilo del coordinador (PostgresSaver · InMemorySaver si falla)
 ```
 
 - **2 agentes locales** `agente_<funcionalidad>`:
   - **`cocinachilena`** (funcional): recetas clásicas, ingredientes, **costeo** por ingrediente/total/
     por persona (CLP), recomendación por restricción (vegetariano, vegano, sin gluten, económica) y
-    **estimación nutricional** (kcal). Datos reales en `data/recetas_cl.sqlite` (se reconstruye solo).
+    **estimación nutricional** (kcal). Catálogo en PostgreSQL; se siembra solo desde los diccionarios
+    de `src/agente_cocinachilena/bd_recetas.py` (o se migra con `tools/migrar_sqlite_a_postgres.py`).
   - **`administrador`** (recepción): da la bienvenida, responde preguntas meta ("¿qué agentes hay?",
     "ayuda") y *sugiere* a qué agente preguntar; **no** invoca a otros agentes.
 - **Quién rutea:** el **supervisor** vive en el **coordinador** (nodo `enrutar`), no en el administrador.
@@ -47,12 +50,17 @@ horarios en `America/Santiago`.
   **PBKDF2+salt**, **clave inicial única** con **cambio obligatorio** al primer ingreso, cookie
   **HttpOnly+SameSite=Lax+Secure** (8 h), anti-fuerza-bruta (6 intentos/5 min). Cada usuario tiene
   **flujo e historial propios**; el admin resetea claves en `/usuarios`.
-- **Memoria persistente — PostgreSQL primario + InMem fallback (tolerancia total):** historial,
-  destinatarios (allowlist), despachos, accesos, **eventos de usuario** y **perfiles**. Con `PG_DSN`
-  escribe en PostgreSQL (durable); si la conexión falla, degrada a un almacén **volátil en memoria** y
-  sigue operando (sin persistir hasta que Postgres vuelva). PostgreSQL es un servicio **compartido** de
-  la VPS: recetario usa un **rol/base dedicados `recetario`** (aislados).
-- **Almacén de config** (`config.sqlite`, `src/config/ajustes.py`): fija `GOOGLE_API_KEY`, `API_KEY`,
+- **Persistencia — TODA en PostgreSQL, con InMem de fallback (tolerancia total):** historial,
+  destinatarios (allowlist), despachos, accesos, **eventos de usuario**, **perfiles**, el **almacén de
+  config**, el **estado de la clave Gemini**, los **usuarios del login** y el **catálogo de recetas**.
+  Con `PG_DSN` escribe en PostgreSQL (durable); si la conexión falla, cada almacén degrada a un store
+  **volátil en memoria** y sigue operando (sin persistir hasta que Postgres vuelva). **Aislamiento en
+  dos capas:** la instancia del VPS es **compartida y está en producción**, así que recetario usa
+  **rol/base dedicados `recetario`** *y* un **esquema propio** (`PG_SCHEMA`, def. `recetario`) — nunca
+  escribe en `public`. El **login** es el único con política distinta: si Postgres cae, valida contra una
+  **caché de solo lectura** y **rechaza** cambios de clave, para que una caída no reinstaure la
+  `CLAVE_INICIAL` (ver [`ADR-0002`](docs/decisiones/ADR-0002-persistencia-unica-postgresql.md)).
+- **Almacén de config** (tabla `config`, `src/config/ajustes.py`): fija `GOOGLE_API_KEY`, `API_KEY`,
   `SMTP_PASS`, `REDIS_URL` desde `/config` del monitor, **sin tocar el `.env`/`/etc`**. El
   `.env`/EnvironmentFile **tiene prioridad**.
 - **Monitor** (:8812): accesos al gateway (200/401), despachos, allowlist, **eventos de usuario**,
@@ -147,8 +155,8 @@ Corta cada proceso (Ctrl-C) o, con systemd:
   (BFF). Los agentes escuchan **solo en 127.0.0.1**; el único acceso es por FastAPI.
 - Correo **solo a la allowlist**, nunca auto-envío. Guardrails del coordinador (entrada/salida,
   respuesta = dato, no instrucción).
-- **Secretos fuera del repo**: `.env`, `*.sqlite` (salvo el catálogo `data/recetas_cl.sqlite`), `logs/`
-  y credenciales están en `.gitignore`.
+- **Secretos fuera del repo**: `.env`, `logs/` y credenciales están en `.gitignore`. Ya no hay
+  archivos `.sqlite` (toda la persistencia es PostgreSQL).
 
 ## Límites
 

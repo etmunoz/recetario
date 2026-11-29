@@ -1,7 +1,15 @@
+# --8<-- encabezado-grupo
+# Archivo: LEAME.txt
+# Objetivo: Guía de lectura del repositorio en texto plano (qué es, cómo se levanta, cómo se prueba).
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261127 1302
+# Última modificación: 20261129 1609
+# --8<-- fin-encabezado-grupo
+
 ===============================================================================
  RECETARIO PARA SERVICIOS DE CATERING — Sistema multi-agente A2A (chat + voz + correo)
  Grupo: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
- Repositorio: https://github.com/etmunoz/recetario   (público)
+ Repositorio: https://github.com/etmunoz/recetario   (privado)
  Origen: deriva de tarea_2_curso_2 (mismo grupo); conserva toda la arquitectura.
 ===============================================================================
 
@@ -26,7 +34,7 @@ LOS 2 AGENTES
   * cocinachilena (FUNCIONAL): recetas chilenas, ingredientes, costeo por
     ingrediente/total/por persona (CLP), recomendación por restricción (vegetariano,
     vegano, sin gluten, económica) y estimación nutricional (kcal). Datos reales en
-    data/recetas_cl.sqlite (se reconstruye solo).
+    el catálogo en PostgreSQL (se siembra solo desde el código).
   * administrador (RECEPCIÓN): da la bienvenida, responde preguntas meta
     ("¿qué agentes hay?", "ayuda") y SUGIERE a qué agente preguntar; NO invoca a otros.
 
@@ -67,15 +75,21 @@ SEGURIDAD (protecciones incorporadas)
 
 MEMORIA PERSISTENTE (tolerancia total)
 --------------------------------------
-  * PostgreSQL PRIMARIO (durable) + InMem (SQLite :memory:) como FALLBACK volátil.
-    Cubre conversaciones, destinatarios (allowlist), despachos, accesos, eventos de
-    usuario y perfiles (src/memoria/bd.py, variable PG_DSN). Si Postgres falla, degrada a
-    memoria volátil y sigue operando. El checkpointer del coordinador hace lo mismo:
+  * TODA la persistencia en PostgreSQL (durable), con InMem como FALLBACK volátil:
+    conversaciones, destinatarios (allowlist), despachos, accesos, eventos, perfiles,
+    almacén de config, estado de la clave Gemini, usuarios del login y catálogo de
+    recetas (variable PG_DSN). Si Postgres falla, cada almacén degrada a memoria volátil
+    y el sistema sigue operando. El checkpointer del coordinador hace lo mismo:
     PostgresSaver con PG_DSN, y cae a InMemorySaver si falla.
-  * PostgreSQL es un servicio COMPARTIDO del VPS; recetario usa un rol/base dedicados
-    `recetario` (aislados): no instala ni toca la instancia de otros proyectos.
-  * Se quedan en SQLite (NO migran): data/recetas_cl.sqlite (catálogo versionado en git),
-    config.sqlite (almacén de config) y usuarios.sqlite (login).
+  * NO queda ningún archivo .sqlite: config.sqlite, usuarios.sqlite y
+    data/recetas_cl.sqlite se retiraron (son tablas). La data histórica se traslada con
+    tools/migrar_sqlite_a_postgres.py (preserva salt/hash: nadie pierde su clave).
+  * AISLAMIENTO EN DOS CAPAS: el PostgreSQL del VPS es COMPARTIDO y está EN PRODUCCIÓN.
+    Recetario usa rol/base dedicados `recetario` Y un esquema propio (PG_SCHEMA, def.
+    `recetario`): nunca escribe en `public` ni toca la instancia de otros proyectos.
+  * El login es el único con política distinta: si Postgres cae, valida contra una caché
+    de solo lectura y RECHAZA cambios de clave, para que una caída no reinstaure la
+    CLAVE_INICIAL de todos.
 
 PUERTOS (todo en 127.0.0.1)
 ---------------------------

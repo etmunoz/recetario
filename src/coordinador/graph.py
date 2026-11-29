@@ -3,7 +3,7 @@
 # Objetivo: Coordinador · un SUPERVISOR que enruta la pregunta al agente remoto que corresponde.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 1933
-# Última modificación: 20261111 2049
+# Última modificación: 20261129 1609
 # --8<-- fin-encabezado-grupo
 
 """Coordinador · un SUPERVISOR que enruta la pregunta al agente remoto que corresponde.
@@ -300,7 +300,10 @@ def _checkpointer():
     Con `PG_DSN` definido y Postgres alcanzable usa **PostgresSaver** — memoria DURABLE real que
     sobrevive reinicios del gateway (a diferencia de `InMemorySaver`). Si `PG_DSN` no está o Postgres
     no responde, cae a `InMemorySaver` (comportamiento previo) para NO tumbar el gateway. El
-    'agente_previo' sigue además en el store SQLite como respaldo determinista del seguimiento.
+    'agente_previo' sigue además en el store de memoria como respaldo determinista del seguimiento.
+
+    Las tablas del checkpointer se crean en el **esquema propio** del proyecto (`PG_SCHEMA`, def.
+    `recetario`), nunca en `public`: el PostgreSQL del VPS es compartido y está en producción.
     Salida: (checkpointer, etiqueta)."""
     dsn = os.environ.get("PG_DSN", "").strip()
     if not dsn:
@@ -309,13 +312,23 @@ def _checkpointer():
         from psycopg_pool import ConnectionPool  # noqa: PLC0415
         from langgraph.checkpoint.postgres import PostgresSaver  # noqa: PLC0415
 
+        from src.memoria.almacen import esquema  # noqa: PLC0415
+
+        esq = esquema()
+        # El esquema debe existir ANTES de que el pool fije su search_path, o `cp.setup()` fallaría.
+        import psycopg  # noqa: PLC0415
+        with psycopg.connect(dsn, connect_timeout=5) as c0:
+            c0.execute(f'CREATE SCHEMA IF NOT EXISTS "{esq}"')
+            c0.commit()
         # timeout=5: si el PG_DSN quedara mal, el fallback a InMemorySaver ocurre rápido y el
         # arranque del gateway no se cuelga esperando conexiones (por defecto serían ~30s).
+        # options=-c search_path: TODAS las tablas del checkpointer quedan dentro del esquema propio.
         pool = ConnectionPool(conninfo=dsn, max_size=10, open=True, timeout=5,
-                              kwargs={"autocommit": True, "prepare_threshold": 0})
+                              kwargs={"autocommit": True, "prepare_threshold": 0,
+                                      "options": f"-c search_path={esq}"})
         cp = PostgresSaver(pool)
-        cp.setup()  # crea/migra las tablas del checkpointer (idempotente)
-        return cp, "postgres"
+        cp.setup()  # crea/migra las tablas del checkpointer (idempotente), en el esquema propio
+        return cp, f"postgres (esquema {esq})"
     except Exception as e:  # noqa: BLE001 - si Postgres no está, el gateway sigue con memoria volátil
         print(f"[coordinador] PG_DSN presente pero PostgresSaver no disponible "
               f"({type(e).__name__}): uso InMemorySaver.")

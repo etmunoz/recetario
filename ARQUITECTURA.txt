@@ -1,3 +1,11 @@
+# --8<-- encabezado-grupo
+# Archivo: ARQUITECTURA.txt
+# Objetivo: Diagrama ASCII del sistema multiagente (vista rápida sin renderizador).
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261127 1302
+# Última modificación: 20261129 1609
+# --8<-- fin-encabezado-grupo
+
                          SISTEMA MULTIAGENTE A2A
   ====================================================================
 
@@ -36,7 +44,8 @@
                           v
               +-----------------------+
               |   Catalogo de recetas |
-              |  data/recetas_cl.sqlite|
+              | PostgreSQL (20 recetas|
+              |  sembradas del codigo)|
               +-----------------------+
 
     (Conservado para despues, sin agente que lo use aun:
@@ -52,16 +61,21 @@
     | PostgreSQL+InMem  | |    Backoffice     | |     Allowlist     |
     +-------------------+ +-------------------+ +-------------------+
 
-    (*) Persistencia (memoria):
-        - PostgreSQL ...... PRIMARIO y DURABLE. Store de la app (conversaciones,
-                            allowlist, despachos, accesos, eventos, perfiles) y
-                            checkpointer del hilo del coordinador. Instancia COMPARTIDA
-                            de la VPS; recetario usa rol/base dedicados 'recetario'.
+    (*) Persistencia (TODA en PostgreSQL):
+        - PostgreSQL ...... UNICO almacen durable: memoria conversacional (allowlist,
+                            despachos, accesos, eventos, perfiles), almacen de config,
+                            estado de la clave Gemini, usuarios del login, catalogo de
+                            recetas y checkpointer del hilo del coordinador.
+        - Aislamiento ..... la instancia de la VPS es COMPARTIDA y esta EN PRODUCCION:
+                            rol/base dedicados 'recetario' + ESQUEMA PROPIO (PG_SCHEMA,
+                            def. 'recetario'). Nunca se escribe en 'public'.
         - InMem ........... FALLBACK volatil (tolerancia total): si la conexion a
-                            PostgreSQL falla, el store y el checkpointer degradan a
-                            memoria en RAM y el sistema sigue operando.
-        - SQLite .......... solo catalogo de recetas (data/recetas_cl.sqlite),
-                            config (config.sqlite) y usuarios/login (usuarios.sqlite).
+                            PostgreSQL falla, los almacenes y el checkpointer degradan a
+                            memoria en RAM y el sistema sigue operando sin persistir.
+                            Excepcion: el login valida contra una cache de solo lectura
+                            y rechaza cambios de clave mientras Postgres no este.
+        - SQLite .......... NO se usa para persistir. Solo es el motor en RAM del
+                            fallback (sqlite3 ':memory:'); no hay archivos .sqlite.
 
     +-------------------+ +-------------------+ +-------------------+
     |     Seguridad     | |   Configuracion   | | Registro de eventos|

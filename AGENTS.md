@@ -1,8 +1,8 @@
 <!--encabezado-grupo-->
 > **Archivo:** `AGENTS.md`  
-> **Objetivo:** Guía de arquitectura y reglas de trabajo del Recetario para Servicios de Catering (sistema multi-agente A2A)  
+> **Objetivo:** AGENTS.md · Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261110 1514 · **Última modificación:** 20261127 1245
+> **Creación:** 20261110 1514 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # AGENTS.md · Recetario para Servicios de Catering
@@ -19,8 +19,8 @@ despliegue está en [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) y
 1. **2 agentes locales** (`src/agente_cocinachilena/`, `src/agente_administrador/`), cada uno un grafo
    LangGraph servido por `langgraph dev` (A2A nativo, `:2026`; en local por defecto `:2024`):
    `cocinachilena` (funcional: recetas chilenas, ingredientes, costeo por ingrediente/total/por persona
-   en CLP, recomendación por restricción y estimación nutricional en kcal; datos en
-   `data/recetas_cl.sqlite`) y `administrador` (recepción: da la bienvenida, responde preguntas meta y
+   en CLP, recomendación por restricción y estimación nutricional en kcal; catálogo en PostgreSQL,
+   sembrado desde los diccionarios de `bd_recetas.py`) y `administrador` (recepción: da la bienvenida, responde preguntas meta y
    *sugiere* a qué agente preguntar; **no** rutea ni invoca a otros agentes). Los grafos se registran en
    `langgraph.json`. *(Origen: en `tarea_2_curso_2` había 9 agentes; se podaron 7 —machinelearning,
    mlbioinformatica, bioinformatica, reiki, meteorologia, viajes, meteo_mcp— al derivar el Recetario.)*
@@ -40,12 +40,19 @@ despliegue está en [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) y
 5. **Correo** (`src/canales/correo.py`) · despacho a la **allowlist** con la ruta y el **gráfico del grafo**.
 6. **Monitor** (`src/canales/monitor.py`, `:8812`) · accesos (200/401), despachos, allowlist, **eventos de
    usuario**, cuota de Gemini y `/config`.
-7. **Memoria** (`src/memoria/bd.py`) · **PostgreSQL primario (durable) + InMem (SQLite `:memory:`) de
-   fallback volátil** (tolerancia total): conversaciones, destinatarios, despachos, accesos, eventos de
-   usuario y perfiles. Usa `psycopg` con `PG_DSN`; recetario usa un **rol/base dedicados `recetario`** en
-   el PostgreSQL **compartido** del VPS. Se quedan en **SQLite** (no migran): `data/recetas_cl.sqlite`
-   (catálogo versionado), `config.sqlite` (config) y `usuarios.sqlite` (login).
-8. **Config** (`src/config/`) · `ajustes.py` (almacén clave/valor en `config.sqlite`), `bootstrap.py`
+7. **Persistencia — TODA en PostgreSQL** (`src/memoria/almacen.py` es el motor común) con **InMem de
+   fallback volátil** (tolerancia total). Cinco almacenes: memoria conversacional (`src/memoria/bd.py`:
+   conversaciones, destinatarios, despachos, accesos, eventos, perfiles), **config** y **estado de la
+   clave Gemini** (`src/config/`), **usuarios del login** y **catálogo de recetas**. Usa `psycopg` con
+   `PG_DSN`. **No queda ningún archivo `.sqlite`**: `sqlite3` solo sobrevive como motor en RAM del
+   fallback. La data histórica se traslada con `tools/migrar_sqlite_a_postgres.py`.
+   - **Aislamiento en dos capas** (la instancia del VPS es **compartida y está en producción**):
+     **rol/base dedicados `recetario`** *y* un **esquema propio** (`PG_SCHEMA`, def. `recetario`) fijado
+     por conexión con `SET search_path`. **Nunca** se escribe en `public` — tampoco el checkpointer.
+   - **Login:** única excepción al fallback. Si Postgres cae, valida contra una **caché de solo lectura**
+     (poblada desde Postgres) y **rechaza** altas, cambios y resets de clave, para que una caída no
+     reinstaure la `CLAVE_INICIAL`. Ver `docs/decisiones/ADR-0002-persistencia-unica-postgresql.md`.
+8. **Config** (`src/config/`) · `ajustes.py` (almacén clave/valor, tabla `config`), `bootstrap.py`
    (carga al entorno **sin** pisar el `.env`/EnvironmentFile), `usuarios.py` (login), `estado.py` (cuota).
 
 ## Flujo del coordinador
@@ -101,9 +108,9 @@ recetario/
 ├── src/coordinador/              supervisor (guardias + ruteo; checkpointer Postgres/InMemory)
 ├── src/api/app.py                gateway FastAPI protegido por API_KEY
 ├── src/canales/                  web.py (BFF) · correo.py · monitor.py · grafo_imagen.py
-├── src/memoria/                  bd.py (PostgreSQL primario + InMem fallback)
+├── src/memoria/                  almacen.py (motor PG + fallback) · bd.py (memoria conversacional)
 ├── src/config/                   ajustes.py · bootstrap.py · usuarios.py · estado.py
-├── data/recetas_cl.sqlite        catálogo de recetas (dato del producto, versionado en git)
+├── tools/migrar_sqlite_a_postgres.py   migración única de la data histórica en SQLite
 ├── deploy/                       systemd/recetario-*.service · README-RECETARIO.md · set_redis_url.sh · deploy_local_a_vps.sh
 ├── tests/                        pruebas (sin secretos ni red)
 └── prompts_ejecutados/ respuestas/ evidencias/   ← bitácora del curso

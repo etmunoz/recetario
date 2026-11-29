@@ -4,7 +4,7 @@
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2; 2 agentes: cocina + administrador).
 # Creación: 20261117 1811
-# Última modificación: 20261127
+# Última modificación: 20261129 1609
 # --8<-- fin-encabezado-grupo
 
 """Pruebas rápidas y deterministas (sin GOOGLE_API_KEY ni red) de la base del sistema.
@@ -127,7 +127,6 @@ def test_web_cabeceras_seguridad(tmp_path, monkeypatch):
     import threading
     import urllib.request
     from http.server import ThreadingHTTPServer
-    monkeypatch.setenv("USUARIOS_DB", str(tmp_path / "u.sqlite"))
     monkeypatch.setenv("PG_DSN", "")
     from src.canales import web
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)

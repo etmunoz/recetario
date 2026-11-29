@@ -1,10 +1,9 @@
 # --8<-- encabezado-grupo
 # Archivo: .gitignore
 # Objetivo: Archivos y carpetas ignorados por git.
-# Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 1450
-# Última modificación: 20261112 1508
+# Última modificación: 20261129 1609
 # --8<-- fin-encabezado-grupo
 
 # entorno y claves
@@ -25,10 +24,8 @@ uv.lock.bak
 # empaquetado de entrega
 dist/
 
-# BD SQLite generada (se reconstruye sola)
-data/*.sqlite
-# excepción: el catálogo de recetas es dato del producto y SÍ se versiona
-!data/recetas_cl.sqlite
+# Toda la persistencia vive en PostgreSQL; si algún SQLite apareciera, no se versiona.
+*.sqlite
 logs/
 
 # Credenciales del coordinador: local + en el zip, NUNCA en git

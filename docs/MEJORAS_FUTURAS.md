@@ -1,8 +1,8 @@
 <!--encabezado-grupo-->
 > **Archivo:** `docs/MEJORAS_FUTURAS.md`  
-> **Objetivo:** Backlog de mejoras futuras (ideas acordadas, no implementadas aún)  
+> **Objetivo:** Mejoras futuras (backlog)  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261118 1320 · **Última modificación:** 20261127 1245
+> **Creación:** 20261118 1320 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Mejoras futuras (backlog)
@@ -37,6 +37,8 @@ dejar su registro en `prompts_ejecutados/` + `respuestas/` y actualizar [`ARQUIT
 
 - El texto de auto-presentación del `administrador` todavía dice «tarea2curso2» (se dejó TAL CUAL por
   ahora). Reescribirlo para que se presente como **anfitrión del Recetario para Servicios de Catering**.
+- Junto con eso: el prompt de `cocinachilena` todavía deriva a agentes **podados** (meteorología,
+  viajes, reiki, ML, bioinformática) en su regla de "fuera de tema". Hay que dejar solo `administrador`.
 
 ## 5. ✅ HECHO — Memoria persistente en PostgreSQL (primario) + InMem (fallback)
 
@@ -47,12 +49,15 @@ dejar su registro en `prompts_ejecutados/` + `respuestas/` y actualizar [`ARQUIT
   del VPS; recetario usa **rol/base dedicados `recetario`** (aislados).
 - **Decisión formal:** [`decisiones/ADR-0001-memoria-corto-plazo.md`](decisiones/ADR-0001-memoria-corto-plazo.md).
 
-## 6. (Opcional, no en v1) Mover `config.sqlite` y `usuarios.sqlite` a PostgreSQL
+## 6. ✅ HECHO — Literalmente TODA la persistencia en PostgreSQL
 
-- Se **quedan en SQLite** (no migran en v1): `config.sqlite` (almacén de config de `ajustes.py`) y
-  `usuarios.sqlite` (login), además de `data/recetas_cl.sqlite` (catálogo = dato del producto, versionado
-  en git). Si se quisiera **literalmente todo** en Postgres, mover config/usuarios es trabajo futuro. (El
-  store de memoria ya va en Postgres, §5.)
+- Ya **no queda ningún SQLite**: `config.sqlite` (config + estado de la clave Gemini),
+  `usuarios.sqlite` (login) y `data/recetas_cl.sqlite` (catálogo) pasaron a ser **tablas** de
+  PostgreSQL, en el **esquema propio** `recetario` (`PG_SCHEMA`). Motor común en
+  `src/memoria/almacen.py`; la data histórica se trasladó con `tools/migrar_sqlite_a_postgres.py`
+  (preserva salt/hash, así nadie vuelve a la `CLAVE_INICIAL`). `sqlite3` solo sobrevive como motor en
+  RAM del fallback volátil.
+- **Decisión formal:** [`decisiones/ADR-0002-persistencia-unica-postgresql.md`](decisiones/ADR-0002-persistencia-unica-postgresql.md).
 
 ## 7. Durabilidad de los hilos de los AGENTES (no solo el coordinador)
 

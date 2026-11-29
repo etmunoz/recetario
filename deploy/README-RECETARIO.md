@@ -1,7 +1,8 @@
 <!--encabezado-grupo-->
 > **Archivo:** `deploy/README-RECETARIO.md`  
-> **Objetivo:** Guía de despliegue y publicación del Recetario (servicios systemd recetario-* + proxy ISPConfig)  
+> **Objetivo:** Despliegue — Recetario para Servicios de Catering (web6)  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261127 1302 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Despliegue — Recetario para Servicios de Catering (web6)
@@ -25,15 +26,18 @@ y deja **solo 2 agentes**.
 ## Requisitos previos
 
 - **`/etc/recetario.env`** con los secretos (ver `deploy/recetario.env.example`): `GOOGLE_API_KEY`,
-  `API_KEY`, `WEB_USER`/`WEB_PASS` (login del sitio), `A2A_BASE=http://127.0.0.1:2026`,
+  `API_KEY`, `WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL` (login del sitio), `A2A_BASE=http://127.0.0.1:2026`,
   `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`, `MONITOR_*`, y (para correo) `SMTP_*`.
   Sin `GOOGLE_API_KEY` los agentes no responden. Alternativa sin editar `/etc`: fijar `GOOGLE_API_KEY`,
   `API_KEY`, `SMTP_PASS` (y, a futuro, `REDIS_URL`) por el **almacén de config** (`/config` del monitor,
   o `deploy/set_redis_url.sh` para la `REDIS_URL`).
-- **Memoria persistente — PostgreSQL PRIMARIO (durable) + InMem de fallback (tolerancia total):**
-  `PG_DSN=postgresql://recetario:***@localhost:5432/recetario`. Con él, el store `src/memoria/bd.py`
-  escribe en PostgreSQL y el coordinador usa `PostgresSaver` (el estado del hilo sobrevive reinicios);
-  si la conexión falla, ambos caen a **memoria volátil (InMem)** sin romperse. PostgreSQL es un servicio
+- **Persistencia — TODA en PostgreSQL (durable) + InMem de fallback (tolerancia total):**
+  `PG_DSN=postgresql://recetario:***@localhost:5432/recetario`. Con él van a PostgreSQL la **memoria
+  conversacional** (`src/memoria/bd.py`), el **almacén de config** y el **estado de la clave Gemini**
+  (`src/config/`), los **usuarios del login** y el **catálogo de recetas**, y el coordinador usa
+  `PostgresSaver` (el estado del hilo sobrevive reinicios). Si la conexión falla, cada almacén degrada a
+  **memoria volátil (InMem)** sin romperse. **Sin `PG_DSN` el sitio funciona pero no persiste nada**:
+  los usuarios se siembran en memoria y se pierden al reiniciar. PostgreSQL es un servicio
   **COMPARTIDO** del VPS; recetario usa un **rol/base dedicados `recetario`** (aislados, **no** instala ni
   toca la instancia de otros proyectos). Crear rol/base y rotar la clave en el VPS:
   ```bash
@@ -43,8 +47,9 @@ y deja **solo 2 agentes**.
   ```
   Tras dejar `PG_DSN`, `sudo systemctl restart recetario-api`; el log muestra `[coordinador] checkpointer:
   postgres` en la primera `/consulta`. Ver [`../docs/decisiones/ADR-0001-memoria-corto-plazo.md`](../docs/decisiones/ADR-0001-memoria-corto-plazo.md).
-  > Se quedan en **SQLite** (no migran): `data/recetas_cl.sqlite` (catálogo versionado), `config.sqlite`
-  > (config) y `usuarios.sqlite` (login).
+  > **No queda ningún SQLite en disco.** `config.sqlite`, `usuarios.sqlite` y `data/recetas_cl.sqlite`
+  > se retiraron: son tablas de PostgreSQL. El catálogo de recetas se siembra solo desde los
+  > diccionarios de `src/agente_cocinachilena/bd_recetas.py`.
 - **Opcionales — capacidades conservadas para DESPUÉS (van en `/etc/recetario.env` COMENTADAS, nunca en el
   repo ni en el chat; se activan al incorporar servicios de catering):**
   - **RAG sobre documentos** (`src/rag/`): `RAG_BACKEND` (local o `redis`), `REDIS_URL`, `REDIS_INDEX`

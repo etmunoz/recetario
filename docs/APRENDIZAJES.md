@@ -1,8 +1,8 @@
 <!--encabezado-grupo-->
-> **Archivo:** `docs/APRENDIZAJES.md`
-> **Objetivo:** Guía práctica para una sesión nueva: aprendizajes, gotchas y atajos de las construcciones ya hechas (dev LOCAL en Mac + deploy en la VPS)
-> **Autor:** Ezequiel Muñoz
-> **Creación:** 20261127 · **Última modificación:** 20261127
+> **Archivo:** `docs/APRENDIZAJES.md`  
+> **Objetivo:** Aprendizajes y gotchas — guía para nuevas sesiones  
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261127 1135 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Aprendizajes y gotchas — guía para nuevas sesiones
@@ -68,6 +68,42 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   `tools/configurar_fichas.py`; si no, el supervisor **no distingue** agentes parecidos. Además
   `langgraph dev` **resetea las cards al recargar** → correr el **vigilante** (`--vigilar`) o el servicio
   `*-fichas`.
+
+## 2b. Persistencia en un PostgreSQL COMPARTIDO (lecciones caras)
+
+- **El aislamiento por rol/base NO alcanza: usa un ESQUEMA propio.** La instancia del VPS es compartida
+  y **productiva** (`portalweb`, `t2c2`, `tfc2`, todas con sus tablas en `public`). Un `PG_DSN` mal
+  apuntado escribe en el `public` de la base que toque. **Pasó**: una corrida de tests con un `.env` de
+  desarrollo creó 4 tablas en el `public` de otra base. Desde entonces todas las tablas del proyecto
+  viven en un **esquema propio** (`PG_SCHEMA`, def. `recetario`), creado solo y fijado por conexión con
+  `SET search_path`. En el peor caso, un DSN equivocado crea un esquema inútil y no toca nada de nadie.
+  - El **checkpointer también** crea tablas (`checkpoints`, `checkpoint_blobs`, …): su pool necesita
+    `kwargs={"options": "-c search_path=<esquema>"}`, y el esquema debe **existir antes** o `cp.setup()`
+    falla con *"no schema has been selected to create in"*.
+  - Ojo con el orden al conectar: primero `CREATE SCHEMA IF NOT EXISTS`, después `SET search_path`.
+- **La suite tiene que ser hermética POR CONSTRUCCIÓN, no por disciplina.** Mientras los stores eran
+  SQLite, un test descuidado escribía en un archivo temporal: inocuo. Con PostgreSQL, el mismo test
+  escribe en una **base real**. La defensa es un `tests/conftest.py` con un fixture `autouse` que vacía
+  `PG_DSN` para toda la suite; un test que quiera PostgreSQL de verdad lo re-define explícitamente.
+- **Un solo motor para todos los almacenes.** `src/memoria/almacen.py` concentra la lógica de
+  "PostgreSQL primario + fallback volátil": cada módulo solo declara su DDL. Escribir el SQL con
+  placeholders `%s` y traducirlos a `?` para el fallback permite **una sola** implementación por almacén.
+  El store volátil debe ser atributo de la **instancia** del almacén, no global: así un
+  `importlib.reload` del módulo lo deja vacío, que es como los tests se aíslan entre sí.
+- **Las credenciales NO pueden usar el fallback genérico.** Un store volátil vacío hace que el `seed()`
+  del login repueble a todos con la `CLAVE_INICIAL`: una caída de la base **reinstauraría la clave
+  inicial del grupo**. El patrón correcto es una **caché de solo lectura** poblada desde PostgreSQL, que
+  valida logins y **rechaza** toda escritura de credenciales mientras la base no esté (ver `ADR-0002`).
+- **Migrar ≠ re-sembrar.** Al mover un almacén a PostgreSQL hay que **trasladar las filas existentes**
+  preservando los valores tal cual —en particular **salt y hash**, o todos pierden su clave—. La
+  herramienta de migración debe: hacer **dry-run por defecto**, exigir un `--aplicar`, **negarse a
+  correr** si no hay `PG_DSN` alcanzable (migrar al fallback volátil es un no-op que se pierde al
+  reiniciar), imprimir **base y esquema de destino** antes de escribir, y ser **idempotente**.
+- **Un `.env` heredado es una trampa.** El `.env` local del recetario venía copiado de tarea_2 y su
+  `PG_DSN` apuntaba a la base `t2c2`. Al derivar un proyecto, **revisa variable por variable**: `PG_DSN`,
+  `API_KEY` y los puertos son justamente los que no deben heredarse.
+- **`load_dotenv()` falla si el script corre por `stdin`** (`find_dotenv` camina el stack y se topa con
+  `AssertionError`). En scripts que se ejecuten con `python - <<EOF`, usa `load_dotenv(".env")` explícito.
 
 ## 3. Secretos y accesos
 - **`/etc/<proyecto>.env`** en la VPS (p. ej. `/etc/recetario.env`) es `root:client1 640`: `web6` lo **lee**
