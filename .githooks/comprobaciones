@@ -1,0 +1,29 @@
+# Comprobaciones que corre el hook pre-push, una por linea:  <etiqueta>|<comando>
+# El comando se ejecuta desde la raiz del repositorio.
+# Una etiqueta que empieza con ! es RAPIDA: la unica que sigue con HOOK_RAPIDO=1.
+#
+# Recetario para Servicios de Catering. El proyecto todavia NO tiene linter ni
+# verificador de tipos (lo anoto el diagnostico, paso 0): cuando se agreguen,
+# entran aca. No se declaran comprobaciones de herramientas que no existen,
+# porque devolverian NO SE y eso no protege, solo parece.
+
+# compileall sobre carpetas que no existen tiene exito: sin la guarda, esta
+# comprobacion daba VERDE en un repositorio vacio, protegiendo solo en apariencia.
+!compila|sh -c '[ -d src ] || { echo "no hay src/: no se compilo nada"; exit 2; }; uv run --no-sync python -m compileall -q src tests tools'
+
+# pytest sale con 2 cuando un modulo de pruebas no compila, y el hook lee el 2
+# como NO SE, que no frena: sin envolverlo, una suite rota publica.
+pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit "$c"
+
+# Que los hooks esten registrados como ejecutables. Desde Windows un chmod no
+# llega al indice, y en Linux y macOS git omite en silencio un hook sin el bit.
+!modos de los hooks|sh -c 'f=$(git ls-files -s .githooks/pre-commit .githooks/pre-push); [ -n "$f" ] || { echo "no hay hooks versionados: no se comprobo nada"; exit 2; }; m=$(echo "$f" | grep -v "^100755"); [ -z "$m" ] || { echo "sin bit de ejecucion en el indice:"; echo "$m"; exit 1; }'
+
+# Que la bitacora este completa: cada prompt con su resultado y su evidencia.
+# Es regla estricta del proyecto (CONVENCIONES.md seccion 2).
+!bitacora completa|sh -c 'falta=0; for p in prompts_ejecutados/[0-9]*.md; do n=$(basename "$p" .md); [ -e "resultados/$n.md" ] || { echo "sin resultado: $n"; falta=1; }; ls -d evidencias/${n%%-*}-* >/dev/null 2>&1 || { echo "sin evidencias: $n"; falta=1; }; done; exit $falta'
+
+# Referencias cruzadas: se activa en el paso 7, despues de calibrar la
+# herramienta y declarar sus falsos positivos. Sin calibrar reporta ruido, que
+# es lo que ensena a ignorar el hook entero.
+# !referencias cruzadas|sh .githooks/comprobar_referencias.sh

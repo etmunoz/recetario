@@ -1,0 +1,11 @@
+EVIDENCIA · Registro 0006 — clon limpio: el árbol trackeado está completo
+Capturada: 2026-11-29 20:37 -03   ·   Comando: git clone + uv sync + pytest (con pipefail)
+Qué prueba: que no se excluyó de más. Los 4 skips extra respecto del local son los tests
+            que dependen de un .env, que el clon correctamente no trae.
+---------------------------------------------------------------
+archivos en el clon ....... 133
+presentes ................. pyproject.toml, uv.lock, langgraph.json, AGENTS.md, CLAUDE.md,
+                            tests/conftest.py, src/memoria/almacen.py
+ausentes (correcto) ....... .env, credenciales/, logs/
+suite en el clon .......... 147 passed, 14 skipped
+código de salida de pytest. 0

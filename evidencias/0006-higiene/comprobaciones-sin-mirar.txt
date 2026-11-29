@@ -1,0 +1,14 @@
+EVIDENCIA · Registro 0006 — ninguna comprobación da verde sin mirar nada
+Capturada: 2026-11-29 20:37 -03   ·   Comando: ingenieria chequeos_sin_mirar
+Qué prueba: una comprobación que afirma algo sobre un conjunto vacío protege solo en
+            apariencia. 'compila' daba verde en el vacío y se corrigió.
+---------------------------------------------------------------
+Repositorio vacío: sólo .githooks/ y un git sin commits.
+
+  ok    compila: dice no sé
+  ok    pruebas: no dio verde (código 1)
+  ok    modos de los hooks: dice no sé
+  ok    bitacora completa: no dio verde (código 1)
+
+4 comprobaciones corridas en el vacío: 0 en verde sin nada que mirar.
+Ninguna miente en verde en el vacío. Eso es todo lo que esto prueba.

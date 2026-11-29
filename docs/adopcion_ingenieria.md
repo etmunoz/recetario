@@ -109,11 +109,47 @@ arquitectura del Agente Auditor. No es un documento más: **reordena tres pasos 
 - **`LEAME.txt` y `ARQUITECTURA.txt` en texto plano.** Son para entrega del curso; conviven con sus
   equivalentes en Markdown.
 
+## Paso 2 · Higiene — qué se encontró y qué quedó pendiente
+
+**Secretos: el repositorio está limpio.** Ni en el árbol ni en los 25 commits del historial hay un
+secreto real. Lo único que coincide con los patrones son plantillas (`cambia-esta-clave`,
+`la-clave-rotada`), documentación enmascarada con `***`, y la clave falsa
+una clave falsa con prefijo `AIzaSy…` con la que los tests verifican que el guardrail **redacta**
+claves. El único archivo de entorno que estuvo versionado alguna vez es `.env.example`.
+
+**Hooks instalados y probados.** `core.hooksPath` apunta a `.githooks/` (versionada, se revisa como
+código), con `pre-commit`, `pre-push` y `post-commit` en `100755` en el índice. Se agregó
+`.gitattributes` para fijar los finales de línea en el repositorio. El hook de secretos **se probó
+intentando commitear**, con cuatro señuelos y una clave inventada: nombre sensible, nombre neutro
+(regla por forma), clave suelta en un documento, y un archivo en Latin-1. **Los cuatro frenados.**
+
+**`compila` daba verde en el vacío** y se corrigió: `compileall` sobre carpetas inexistentes tiene
+éxito, así que la comprobación protegía solo en apariencia. Ahora responde «no sé».
+
+**Declarado:** `ingenieria.rutas-prohibidas = "credenciales, logs, data"` y `ingenieria.revisor`
+apuntando al revisor del manual.
+
+### Pendiente de decidir
+
+1. **gitleaks no está instalado.** Intenta correr por Docker, que no está levantado, y el hook lo
+   avisa: *«gitleaks no miró nada: había N bytes agregados y escaneó 0»*. Hoy protege **un solo
+   motor**, el revisor del manual — que frenó los cuatro señuelos, así que la cobertura es real, pero
+   es un motor y no dos. Decisión del PM: instalarlo (`brew install gitleaks`) o aceptar un motor con
+   el motivo escrito.
+2. **El borde declarado del revisor:** una clave **sin prefijo publicado y con nombre neutro** pasa.
+   Y la `API_KEY` de este proyecto tiene exactamente esa forma: 44 caracteres aleatorios sin prefijo.
+   Si alguna vez se adopta un prefijo propio, se declara con `ingenieria.prefijos-secretos`.
+3. **Cinco scripts sin consumidor**, anotados para el paso 7 y **no borrados**: `tools/exportar_pdf.py`,
+   `tools/guardar_evidencias.py`, `tools/probar_gemini.py`, `tools/qa_entrega.py`, `tools/txt_a_png.py`.
+4. **Sin linter ni verificador de tipos**, así que `.githooks/comprobaciones` declara solo lo que el
+   proyecto tiene de verdad: compila, pruebas, modos de los hooks y bitácora completa. No se declaran
+   comprobaciones de herramientas inexistentes: devolverían «no sé» y eso no protege, solo parece.
+
 ## Secuencia de adopción
 
 - [x] 0. Diagnóstico — *2026-11-29*
 - [x] 1. `puntero` — *2026-11-29*
-- [ ] 2. `higiene`
+- [x] 2. `higiene` — *2026-11-29*
 - [ ] 3. `reglas`
 - [ ] 4. `estructura`
 - [ ] 5. `readme-proyecto`

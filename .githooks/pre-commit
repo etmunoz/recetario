@@ -1,0 +1,597 @@
+#!/bin/sh
+#
+# Archivo: herramientas/hooks/pre-commit
+# Objetivo: Impedir que un secreto ENTRE al repositorio, no detectarlo despues.
+# Proyecto: herramienta generica del manual de ingenieria (etmunoz/ingenieria)
+# Entorno: POSIX sh — corre igual en Linux, macOS y Windows (Git Bash).
+#
+# POR QUE EXISTE
+# --------------
+# Un escaner de secretos en CI encuentra el secreto **cuando ya entro al
+# historial**, y entonces hay que rotarlo aunque se borre en el commit
+# siguiente: git no olvida, y el repositorio puede haberse clonado en el medio.
+#
+#   CI    -> "entro un secreto al historial". Encuentra, y ya es tarde.
+#   Hook  -> "este commit trae un secreto". Impide, que es lo que sirve.
+#
+# No reemplaza a CI: hace algo distinto y complementario.
+#
+# INSTALACION
+#     git config core.hooksPath <carpeta-donde-copiaste-los-hooks>
+#
+# Se versiona el hook y se apunta `core.hooksPath` en vez de copiarlo a
+# `.git/hooks/`: asi vive en el repositorio, se revisa como codigo, y no hay que
+# acordarse de re-copiarlo despues de cada clon.
+#
+# DOS MOTORES, EN ORDEN DE PREFERENCIA
+# ------------------------------------
+#   1. gitleaks en Docker, si hay Docker. Reglas mantenidas por terceros.
+#   2. revisar_secretos.py (herramientas/seguridad/), si no. Python puro, sin
+#      dependencias, y por eso corre donde el primero no.
+#
+# Se declara con la variable RUTA_REVISAR_SECRETOS donde quedo el script; si no
+# se declara, se busca junto a este hook y en las rutas habituales.
+#
+# DESDE OTRO PROYECTO, el revisor no se copia: importa `comun/` desde su propio
+# arbol, y suelto no arranca. Se apunta al del repositorio central, una vez por
+# clon, y si Python solo corre por un gestor, se declara el comando:
+#
+#     git config --local ingenieria.revisor <central>/herramientas/seguridad/revisar_secretos.py
+#     git config --local ingenieria.python "uv run --no-sync python"
+#
+# Sin el revisor corre solo gitleaks, y lo que se pierde esta medido: las claves
+# de ejemplo de la documentacion de los proveedores pasan por gitleaks -- estan
+# en su lista de excepciones -- y el revisor las frena.
+#
+# TRES DEFECTOS QUE SOLO APARECIERON AL PROBARLO CON UNA CLAVE DE VERDAD
+# ----------------------------------------------------------------------
+# La primera version se escribio, se instalo, y **commiteo el secreto sin
+# chistar**. Tres causas encadenadas, en orden de descubrimiento:
+#
+#   1. Git Bash en Windows convierte `-w /repo` a una ruta de Windows y docker
+#      falla con "the working directory ... is invalid". Se resuelve con
+#      MSYS_NO_PATHCONV=1 y `//repo`.
+#   2. El codigo de salida se leia con `$?` dentro de un `if`, donde vale el
+#      resultado de evaluar la condicion: siempre 0.
+#   3. **El peor de los tres:** se usaba un subcomando que desaparecio en
+#      gitleaks v8. La version actual lo acepta SIN ERROR, escanea 0 commits e
+#      informa "no leaks found" sobre un secreto que esta ahi. La herramienta
+#      corria bien, el hook decia "sin secretos", y la clave entraba.
+#
+# La leccion, y por eso esta escrita aca: **un hook de seguridad se prueba
+# intentando commitear un secreto, no leyendolo.** Las tres veces que fallo, el
+# archivo se veia correcto.
+#
+# SI NO HAY NINGUN MOTOR, FRENA -- SALVO QUE EL CLON LO DECLARE
+# --------------------------------------------------------------
+# Frena, igual que si un motor se cae (H-04, 2026-09-17; ver el bloque del
+# final). Un secreto que entra al historial no se recupera, y eso es exactamente
+# lo que el cap. 21 manda frenar. La salida para una maquina donde no hay forma
+# de revisar es una declaracion escrita en el clon, no un silencio:
+#     git config ingenieria.sin-revisor true
+#
+# Este encabezado decia "avisa y deja pasar" hasta el 2026-09-24: describia la
+# version anterior, y siguio diciendolo siete dias despues de que el codigo
+# cambiara. Lo encontro la dieta del manual, al contrastar el cap. 21 con lo
+# que el hook hace. `tests/test_hook_sin_motores_frena.py` es lo que manda.
+
+VERDE='\033[0;32m'
+ROJO='\033[0;31m'
+AMARILLO='\033[0;33m'
+FIN='\033[0m'
+
+# Todo Python que corra desde aca, en modo UTF-8: lo que lee y lo que escribe
+# (regla del manual, cap. 02). Sin esto, en Windows escribe en la codificacion
+# de la consola, y quien lee su salida en UTF-8 recibe basura o nada.
+export PYTHONUTF8=1
+
+# Sin nada preparado no hay nada que revisar.
+if git diff --cached --quiet 2>/dev/null; then
+    exit 0
+fi
+
+# ============================================================================
+# QUIEN MAS ESTA ESCRIBIENDO EN ESTE ARBOL (R-19)
+# ============================================================================
+# El area de preparacion es estado compartido, y un `git add` ajeno reemplaza el
+# propio sin error, sin aviso y sin rastro. Paso: dos escritores prepararon las
+# mismas rutas con dos segundos de diferencia y el commit salio con el del
+# segundo.
+#
+# Esto NO lo impide --- git no ofrece exclusion sobre el arbol ni sobre el area
+# de preparacion --- y tampoco frena: un aviso que bloquea a una segunda sesion
+# legitima (alguien leyendo en otra terminal) se desactiva el mismo dia, y
+# entonces no protege nunca.
+#
+# LO QUE VE, Y LO QUE NO: cada invocacion de los hooks y de `ingenieria.py` deja
+# una marca con su identificador de sesion. Ve a quien corre ESO. A quien edita
+# archivos con un editor, o corre python a secas, NO LO VE. Es best-effort y no
+# se puede leer como cobertura.
+avisar_de_otros_escritores() {
+    dir_marcas=$(git rev-parse --git-path escritores 2>/dev/null) || return 0
+    [ -n "$dir_marcas" ] || return 0
+    mkdir -p "$dir_marcas" 2>/dev/null || return 0
+
+    # LA IDENTIDAD ES LA SESION, O LA PERSONA --- NUNCA UN PID (R-25, 2026-10-17).
+    # Esto decia `pid-$PPID`. El padre de un hook es el proceso `git commit`,
+    # que tiene un pid NUEVO en cada commit: la marca del commit anterior
+    # contaba como "otro escritor" durante diez minutos, y una persona sin
+    # sesion de agente se frenaba a si misma en su segundo commit. Las pruebas
+    # no lo veian porque hacian un commit por prueba y heredaban la variable
+    # de la sesion que las corria. Ahora: la sesion si hay, y si no, el usuario.
+    # Dos agentes tienen sesiones distintas; dos humanos en la misma cuenta se
+    # ven como uno, y eso se declara en vez de inventar una identidad por pid.
+    # `herramientas/ingenieria.py` usa EXACTAMENTE la misma formula.
+    # La persona se busca en USER (Linux, macOS), despues en USERNAME (Windows,
+    # tambien en Git Bash) y recien despues en `id -un`. El lanzador usa la
+    # MISMA cadena, en el mismo orden: si difieren, una persona se ve a si misma
+    # como otro escritor segun que la haya marcado el hook o la herramienta.
+    _persona="${USER:-${USERNAME:-$(id -un 2>/dev/null || echo desconocido)}}"
+    yo=$(printf '%s' "${CLAUDE_CODE_SESSION_ID:-usuario-$_persona}" | tr -c 'A-Za-z0-9._-' '_')
+    # La marca propia se deja PRIMERO: si algo de abajo falla, la marca queda y
+    # el otro escritor puede verme a mi.
+    : > "$dir_marcas/$yo" 2>/dev/null || return 0
+
+    ventana=$(git config --get ingenieria.ventana-escritores 2>/dev/null)
+    case "$ventana" in ''|*[!0-9]*) ventana=30 ;; esac
+
+    otras=$(find "$dir_marcas" -type f -mmin "-$ventana" 2>/dev/null | grep -v "/$yo$")
+    [ -z "$otras" ] && return 0
+
+    printf "${AMARILLO}[pre-commit] OTRO ESCRITOR toco este arbol en los ultimos %s minutos.${FIN}\n" "$ventana"
+    printf '%s\n' "$otras" | sed 's|.*/|             * |'
+    printf "             El area de preparacion es compartida: un 'git add' ajeno reemplaza el tuyo\n"
+    printf "             sin ningun error. Despues de commitear, verifica el COMMIT (git show HEAD:<archivo>),\n"
+    printf "             no el arbol. Lo mejor es un arbol por escritor: ingenieria arbol.\n"
+    printf "             Esto NO cubre a quien edita sin correr las herramientas de este repositorio.\n"
+
+    # ============================================================================
+    # EL ARBITRO: SI EL OTRO ESCRITOR ESTA ACTIVO, SE FRENA
+    # ============================================================================
+    # Hasta el 2026-09-17 esto solo avisaba, y el motivo era bueno: frenar sin dar
+    # alternativa es hostil, y un control hostil se desinstala el mismo dia.
+    #
+    # Cambio EL DATO, no el criterio: `ingenieria arbol` da a cada escritor su
+    # propio arbol de trabajo en medio segundo, y se midio que ese arbol hereda
+    # los hooks y el interprete declarado y corre la suite en verde. Con una
+    # alternativa que cuesta un comando, frenar ya no es hostil.
+    #
+    # Las cuatro condiciones, y sin las cuatro esto no deberia existir:
+    #   1. VENTANA CORTA --- diez minutos por omision, no los treinta del aviso.
+    #      Una sesion de ayer no bloquea a nadie.
+    #   2. SALIDA DECLARADA --- `git config ingenieria.sin-arbitro true`, para que
+    #      el riesgo aceptado quede escrito en el clon de quien lo acepta.
+    #   3. EL MENSAJE DICE QUE HACER. Un mecanismo que frena sin salida se saltea
+    #      con --no-verify, y entonces protege menos que nada.
+    #   4. EL LIMITE, DECLARADO: ve a quien corre los hooks o `ingenieria.py`. NO
+    #      es exclusion --- git no la ofrece --- es un arbitro entre los que se
+    #      anotan.
+    SIN_ARBITRO=$(git config --get ingenieria.sin-arbitro 2>/dev/null || true)
+    [ "$SIN_ARBITRO" = "true" ] && {
+        printf "             (el arbitro esta apagado por declaracion: ingenieria.sin-arbitro=true)\n"
+        return 0
+    }
+
+    ventana_arbitro=$(git config --get ingenieria.ventana-arbitro 2>/dev/null)
+    case "$ventana_arbitro" in ''|*[!0-9]*) ventana_arbitro=10 ;; esac
+    activos=$(find "$dir_marcas" -type f -mmin "-$ventana_arbitro" 2>/dev/null | grep -v "/$yo$")
+    [ -z "$activos" ] && return 0
+
+    printf "\n${ROJO}[pre-commit] OTRO ESCRITOR ESTA ACTIVO EN ESTE ARBOL. El commit se detuvo.${FIN}\n"
+    printf '%s\n' "$activos" | sed 's|.*/|             * |'
+    cat <<'ARBITRO'
+
+Dos procesos que commitean el mismo arbol se pisan el area de preparacion sin
+error y sin rastro, y el commit sale con lo que nadie eligio. Paso, medido: dos
+segundos de diferencia entre dos `git add`.
+
+Que hacer, en orden:
+
+  1. Tomar tu propio arbol de trabajo, que es la unica prevencion real:
+
+         ingenieria arbol          # imprime la ruta; al terminar, --soltar
+
+  2. Si el otro escritor ya no esta --- una sesion que se cerro hace un rato ---
+     su marca sigue fresca. Se puede borrar:
+
+         rm .git/escritores/<la-marca-que-aparece-arriba>
+
+  3. Si en este clon se acepta el riesgo a proposito, se DECLARA una vez:
+
+         git config ingenieria.sin-arbitro true
+
+Lo que este arbitro NO es: exclusion. Git no la ofrece. Ve a quien corre los
+hooks o `ingenieria.py`, y a nadie mas.
+
+ARBITRO
+    exit 1
+}
+avisar_de_otros_escritores
+
+# --- Motor 2: localizar el escaner en Python ---------------------------------
+buscar_revisor() {
+    if [ -n "${RUTA_REVISAR_SECRETOS:-}" ] && [ -f "$RUTA_REVISAR_SECRETOS" ]; then
+        printf '%s' "$RUTA_REVISAR_SECRETOS"; return 0
+    fi
+    declarado=$(git config --get ingenieria.revisor 2>/dev/null)
+    if [ -n "$declarado" ] && [ -f "$declarado" ]; then
+        printf '%s' "$declarado"; return 0
+    fi
+    dir_hook=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    for cand in \
+        "$dir_hook/../seguridad/revisar_secretos.py" \
+        "$dir_hook/revisar_secretos.py" \
+        "$(git rev-parse --show-toplevel 2>/dev/null)/herramientas/seguridad/revisar_secretos.py" \
+        "$(git rev-parse --show-toplevel 2>/dev/null)/scripts/revisar_secretos.py"
+    do
+        [ -f "$cand" ] && { printf '%s' "$cand"; return 0; }
+    done
+    return 1
+}
+
+interprete_python() {
+    # El interprete se PRUEBA, no se pregunta si esta.
+    #
+    # Esto decia `command -v "$py"`, y es un falso positivo con nombre propio:
+    # en Windows, `python` y `python3` estan en el PATH como alias de la
+    # Microsoft Store que **fallan al ejecutarse**. `command -v` los encuentra,
+    # el hook los da por buenos, y el escaneo de secretos no corre --- sin que
+    # nada lo avise. Correr `-c ""` cuesta milisegundos y es la diferencia
+    # entre "esta instalado" y "funciona".
+    #
+    # Se acepta tambien lo que declare quien clona: una ruta, para el caso comun
+    # de un interprete que no esta en el PATH, o un COMANDO con argumentos, para
+    # un proyecto que corre Python solo a traves de su gestor:
+    #     git config --local ingenieria.python <ruta>
+    #     git config --local ingenieria.python "uv run --no-sync python"
+    # Se prueba primero como ruta -- que puede tener espacios -- y despues como
+    # comando.
+    for py in "$INGENIERIA_PYTHON" "$(git config --get ingenieria.python 2>/dev/null)" python3 python py; do
+        [ -z "$py" ] && continue
+        # shellcheck disable=SC2086  # el comando declarado se parte en palabras
+        { "$py" -c "" 2>/dev/null || $py -c "" 2>/dev/null; } || continue
+        # Y TIENE QUE SER 3.11 O MAS (2026-10-17). Un `python3` 3.9 del sistema
+        # arranca, pasa este filtro, y el revisor revienta con un TypeError de
+        # sintaxis `str | None` --- el hook frenaba TODO commit de quien no
+        # tuviera el interprete declarado, con un traceback en vez de un
+        # "no se". Un interprete viejo no es un interprete.
+        _prueba='import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'
+        # shellcheck disable=SC2086
+        { "$py" -c "$_prueba" 2>/dev/null || $py -c "$_prueba" 2>/dev/null; } || continue
+        printf '%s' "$py"
+        return 0
+    done
+    return 1
+}
+
+python_ejecutar() {
+    # Mismo criterio que interprete_python: primero como ruta, despues como comando.
+    if command -v "$PY" >/dev/null 2>&1 || [ -f "$PY" ]; then
+        "$PY" "$@"
+    else
+        # shellcheck disable=SC2086
+        $PY "$@"
+    fi
+}
+
+# ============================================================================
+# CODIFICACION: TODO ARCHIVO DE TEXTO EN UTF-8, SIN BOM (manual, cap. 02)
+# ============================================================================
+# Regla del PM del 2026-09-30, despues de tres casos en una semana: una `o`
+# acentuada en otra codificacion hizo que grep se tragara un aviso del
+# pre-push, tres pruebas leian la salida de otro proceso sin declarar la
+# codificacion, y un interprete configurado con `-X utf8` nunca arranco.
+#
+# Mira SOLO lo que se esta commiteando: un repositorio con archivos viejos no
+# queda bloqueado por ellos. Los binarios --los que git reconoce como tales, o
+# los que el .gitattributes marca `binary`-- no se miran. Un archivo que TIENE
+# que estar en otra codificacion se declara en el .gitattributes con
+# `working-tree-encoding=<codificacion>`: git guarda UTF-8 y esto pasa.
+#
+# Sin `iconv` no se puede comprobar: se AVISA y se sigue, porque un archivo mal
+# codificado causa demora, no perdida (manual, cap. 21 §4.1.d).
+# Lo vigila tests/test_codificacion_en_el_precommit.py.
+_ICONV="iconv"
+if ! printf "" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then
+    if [ -x "/usr/bin/iconv" ] && printf "" | /usr/bin/iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then
+        _ICONV="/usr/bin/iconv"
+    elif [ -x "/bin/iconv" ] && printf "" | /bin/iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; then
+        _ICONV="/bin/iconv"
+    else
+        _ICONV=""
+    fi
+fi
+if [ -n "$_ICONV" ]; then
+    MAL_CODIFICADOS=""
+    _TMP_COD=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/ingenieria_cod_$$")
+    TAB=$(printf '\t')
+    while IFS="$TAB" read -r _agregadas _quitadas _ruta; do
+        [ -z "$_ruta" ] && continue
+        [ "$_agregadas" = "-" ] && continue   # binario
+        git show ":$_ruta" >"$_TMP_COD" 2>/dev/null || continue
+        if [ "$(head -c 3 "$_TMP_COD" | od -An -tx1 | tr -d ' \n')" = "efbbbf" ]; then
+            MAL_CODIFICADOS="$MAL_CODIFICADOS
+    $_ruta  (UTF-8 con BOM)"
+        elif ! "$_ICONV" -f UTF-8 -t UTF-8 "$_TMP_COD" >/dev/null 2>&1; then
+            MAL_CODIFICADOS="$MAL_CODIFICADOS
+    $_ruta  (no es UTF-8)"
+        fi
+    done <<EOF_COD
+$(git -c core.quotepath=off diff --cached --numstat --diff-filter=ACMR 2>/dev/null)
+EOF_COD
+    rm -f "$_TMP_COD"
+    if [ -n "$MAL_CODIFICADOS" ]; then
+        printf "${ROJO}[pre-commit] CODIFICACION: estos archivos no estan en UTF-8 sin BOM. El commit se detuvo.${FIN}%s\n" "$MAL_CODIFICADOS"
+        cat <<'AYUDA_COD'
+
+Todo archivo de texto se escribe en UTF-8, sin BOM (regla del manual, cap. 02).
+
+  Convertir uno que esta en la codificacion de Windows:
+      iconv -f WINDOWS-1252 -t UTF-8 archivo > archivo.utf8 && mv archivo.utf8 archivo
+  Quitar el BOM:
+      sed -i '1s/^\xEF\xBB\xBF//' archivo
+
+  Si el archivo TIENE que estar en otra codificacion, se declara en el
+  .gitattributes:  archivo working-tree-encoding=<codificacion>
+  Si es un binario que git no reconocio:           archivo binary
+AYUDA_COD
+        exit 1
+    fi
+else
+    printf "${AMARILLO}[pre-commit] Sin iconv: NO se comprobo la codificacion (UTF-8 sin BOM).${FIN}\n"
+fi
+
+# ============================================================================
+# PROTECCION DE ARCHIVOS ESENCIALES DISTRIBUIDOS
+# ============================================================================
+# En el commit fba8ae2 se borró `herramientas/hooks/pre-commit` (550 líneas)
+# sin que ningún control lo frenara.
+# Si el commit elimina un archivo protegido, frena salvo anulación explícita.
+if [ "${INGENIERIA_PERMITIR_BORRADO_PROTEGIDO:-0}" != "1" ]; then
+    _BORRADOS_PROTEGIDOS=""
+    for _prot in \
+        "herramientas/hooks/pre-commit" \
+        "herramientas/hooks/pre-push" \
+        "herramientas/hooks/post-commit" \
+        ".githooks/comprobaciones" \
+        "herramientas/ingenieria.py" \
+        "VERSION" \
+        ".claude-plugin/plugin.json" \
+        ".codex-plugin/plugin.json"
+    do
+        if git diff --cached --name-status 2>/dev/null | grep -E "^D[[:space:]]+$_prot\$" >/dev/null 2>&1; then
+            _BORRADOS_PROTEGIDOS="$_BORRADOS_PROTEGIDOS
+    $_prot"
+        fi
+    done
+    if [ -n "$_BORRADOS_PROTEGIDOS" ]; then
+        printf "${ROJO}[pre-commit] ARCHIVO PROTEGIDO BORRADO. El commit se detuvo.${FIN}%s\n" "$_BORRADOS_PROTEGIDOS"
+        cat <<'AYUDA_PROT'
+
+Un commit no puede eliminar archivos esenciales distribuidos o de control.
+Precedente: commit fba8ae2 eliminó herramientas/hooks/pre-commit por accidente.
+
+Si el borrado es totalmente intencional y justificado, declaralo con:
+    INGENIERIA_PERMITIR_BORRADO_PROTEGIDO=1 git commit ...
+AYUDA_PROT
+        exit 1
+    fi
+fi
+
+# LAS RUTAS QUE ESTE PROYECTO NUNCA VERSIONA LAS DECLARA EL PROYECTO (R-10,
+# 2026-10-18), y hasta que lo haga este hook lo dice EN CADA COMMIT. El pedido
+# del PM fue que no dependiera de que alguien se acordara: "que salte de
+# inmediato y se corrija asi en cada proyecto". Declarar algo --incluso
+# `ninguna`-- apaga el aviso; no declarar, no. No frena: un aviso que bloquea se
+# desinstala el mismo dia; uno que no se calla hasta que alguien decide, se
+# atiende.
+if [ -z "$(git config --get ingenieria.rutas-prohibidas 2>/dev/null)" ]; then
+    printf "${AMARILLO}[pre-commit] Este proyecto NO declaro que rutas nunca se versionan.${FIN}\n"
+    printf "             Declaralo una vez, en este clon, y este aviso desaparece:\n"
+    printf "               git config ingenieria.rutas-prohibidas \"data/, secretos\"\n"
+    printf "             o, si no hay ninguna que proteger:\n"
+    printf "               git config ingenieria.rutas-prohibidas ninguna\n"
+fi
+
+printf "[pre-commit] Buscando secretos en lo que se va a commitear...\n"
+
+# ============================================================================
+# LOS MOTORES CORREN TODOS, NO EL PRIMERO QUE ESTE (R-11)
+# ============================================================================
+# Antes esto era una cadena: si gitleaks estaba, decidia solo; el revisor local
+# era el suplente. Y **los dos no ignoran lo mismo**.
+#
+# El caso que lo destapo: la clave de ejemplo de un proveedor de nube --la que
+# figura en su documentacion-- PASA por gitleaks, que la tiene en su lista de
+# excepciones, y la MARCA el revisor local. Con la cadena, dos maquinas del
+# mismo equipo tenian proteccion distinta segun tuvieran Docker o no, y nada
+# lo decia.
+#
+# Ahora corren los que esten, y frena si CUALQUIERA encuentra algo. Cuesta
+# segundos. Un hook de secretos es exactamente donde conviene pagarlos.
+#
+# Y el informe dice QUE MOTORES CORRIERON: un verde que no dice sobre que es
+# una afirmacion sobre el repositorio que la corrida no respalda.
+# ============================================================================
+
+CORRIERON=""
+AUSENTES=""
+HALLAZGO=0
+CAIDO=0
+
+# --- Motor 1: gitleaks en contenedor -----------------------------------------
+if command -v docker >/dev/null 2>&1; then
+    # El reporte va a un archivo NUEVO en cada corrida. Reutilizar uno fijo hacia
+    # que, si docker fallaba, el hook leyera el resultado de la corrida anterior
+    # y decidiera con datos viejos -- paso mientras se depuraba esto.
+    REPORTE=$(mktemp 2>/dev/null || echo "/tmp/gitleaks_precommit.$$.log")
+    AGREGADO=$(mktemp 2>/dev/null || echo "/tmp/gitleaks_agregado.$$.txt")
+
+    # gitleaks lee LO PREPARADO por la entrada estandar, no el repositorio.
+    #
+    # Antes se montaba la carpeta de trabajo y se le pedia `git --staged`. En un
+    # arbol vinculado (`git worktree`, el flujo de `ingenieria arbol`) el
+    # directorio de git vive FUERA de esa carpeta: gitleaks no lo encontraba, no
+    # escaneaba nada, e imprimia igual "no leaks found". El hook lo contaba como
+    # un motor que corrio limpio. Una revision externa commiteo asi un token real
+    # el 2026-09-24, y entro (ver docs/riesgos.md).
+    #
+    # Pasarle las lineas agregadas no depende de donde viva git, y ademas el
+    # contenedor deja de ver el repositorio entero.
+    git diff --cached --no-color --unified=0 --diff-filter=ACMR 2>/dev/null \
+        | grep '^+' | grep -v '^+++' | sed 's/^+//' >"$AGREGADO"
+    BYTES_AGREGADOS=$(wc -c <"$AGREGADO" | tr -d ' ')
+
+    # La imagen va FIJADA a una version: no puede traer, sin que nadie lo
+    # decida, lo que se publique manana como `latest`. Para actualizarla se
+    # cambia aca y se prueba commiteando un senuelo inventado (cap. 21 §4.6).
+    MSYS_NO_PATHCONV=1 docker run --rm -i zricethezav/gitleaks:v8.30.1 \
+        stdin --redact --no-banner <"$AGREGADO" >"$REPORTE" 2>&1
+
+    # Cuantos bytes dice que miro. "no leaks found" sobre cero bytes, habiendo
+    # algo agregado, es el verde sobre el vacio (cap. 21): no corrio.
+    BYTES_MIRADOS=$(sed 's/\x1b\[[0-9;]*m//g' "$REPORTE" 2>/dev/null \
+        | sed -n 's/.*scanned ~\([0-9][0-9]*\) bytes.*/\1/p' | head -1)
+    [ -n "$BYTES_MIRADOS" ] || BYTES_MIRADOS=0
+
+    # Se decide leyendo la SALIDA y no el codigo de retorno: docker devuelve 0
+    # aunque gitleaks encuentre algo.
+    if [ "$BYTES_AGREGADOS" -gt 0 ] && [ "$BYTES_MIRADOS" -eq 0 ]; then
+        printf "${AMARILLO}[pre-commit] gitleaks no miro nada: habia %s bytes agregados y escaneo 0.${FIN}\n" "$BYTES_AGREGADOS"
+        tail -3 "$REPORTE" 2>/dev/null
+        AUSENTES="$AUSENTES gitleaks(0-bytes)"
+    elif grep -qi "leaks found" "$REPORTE" 2>/dev/null && ! grep -qi "no leaks found" "$REPORTE" 2>/dev/null; then
+        printf "\n${ROJO}[pre-commit] gitleaks encontro un secreto.${FIN}\n"
+        tail -30 "$REPORTE" 2>/dev/null
+        HALLAZGO=1
+        CORRIERON="$CORRIERON gitleaks"
+    elif grep -qi "no leaks found" "$REPORTE" 2>/dev/null; then
+        CORRIERON="$CORRIERON gitleaks"
+    else
+        printf "${AMARILLO}[pre-commit] gitleaks no pudo ejecutarse.${FIN}\n"
+        tail -3 "$REPORTE" 2>/dev/null
+        AUSENTES="$AUSENTES gitleaks(fallo)"
+    fi
+    rm -f "$REPORTE" "$AGREGADO"
+else
+    AUSENTES="$AUSENTES gitleaks(sin-docker)"
+fi
+
+# --- Motor 2: el revisor propio ----------------------------------------------
+REVISOR=$(buscar_revisor) || REVISOR=""
+PY=$(interprete_python) || PY=""
+
+if [ -n "$REVISOR" ] && [ -n "$PY" ]; then
+    # El codigo de salida solo no alcanza para saber que paso (P-02 de una
+    # adopcion). Un ModuleNotFoundError, un interprete roto o un archivo
+    # ilegible salen con 1, igual que un hallazgo, y el hook frenaba un commit
+    # limpio diciendo "encontro un secreto". Quien no lo encuentra aprende a
+    # desconfiar del hook, o a saltearlo.
+    #
+    # Un hallazgo es codigo 1 CON la marca que imprime el revisor. Cualquier
+    # otra salida es un motor caido: frena igual -- fallar cerrado es lo
+    # correcto -- pero dice que no miro, no que encontro.
+    SALIDA_REVISOR=$(python_ejecutar "$REVISOR" 2>&1)
+    CODIGO_REVISOR=$?
+    if [ "$CODIGO_REVISOR" -eq 0 ]; then
+        CORRIERON="$CORRIERON revisor-local"
+    elif [ "$CODIGO_REVISOR" -eq 1 ] && printf '%s' "$SALIDA_REVISOR" | grep -q "COMMIT FRENADO"; then
+        printf '%s\n' "$SALIDA_REVISOR"
+        printf "\n${ROJO}[pre-commit] El revisor local encontro un secreto.${FIN}\n"
+        HALLAZGO=1
+        CORRIERON="$CORRIERON revisor-local"
+    else
+        printf '%s\n' "$SALIDA_REVISOR" | tail -8
+        printf "\n${ROJO}[pre-commit] El revisor local NO PUDO EJECUTARSE (codigo %s): no miro nada.${FIN}\n" "$CODIGO_REVISOR"
+        CAIDO=1
+        AUSENTES="$AUSENTES revisor-local(caido)"
+    fi
+elif [ -z "$REVISOR" ]; then
+    AUSENTES="$AUSENTES revisor-local(no-encontrado)"
+else
+    AUSENTES="$AUSENTES revisor-local(sin-python)"
+    # Nombrar la causa cuando se la ve (P-01 de una adopcion). En Windows, un
+    # Python instalado y funcionando NO gana contra los alias de la Store, que
+    # estan antes en el PATH: "sin-python" a secas hace pensar que falta
+    # instalarlo, y ya estaba instalado.
+    for _alias in python3 python; do
+        _donde=$(command -v "$_alias" 2>/dev/null)
+        case "$_donde" in
+            *WindowsApps*)
+                printf "${AMARILLO}[pre-commit] '%s' es el alias de la Microsoft Store (%s): no ejecuta.${FIN}\n" "$_alias" "$_donde"
+                printf "            En Windows declara el interprete siempre, aunque Python este instalado:\n"
+                printf "            git config --local ingenieria.python <ruta-o-comando>\n"
+                break ;;
+        esac
+    done
+fi
+
+# --- El veredicto, con la cifra ----------------------------------------------
+if [ "$HALLAZGO" = "1" ]; then
+    printf "\n${ROJO}[pre-commit] SECRETO DETECTADO. El commit se detuvo.${FIN}\n"
+    printf "            Motores que corrieron:%s\n" "${CORRIERON:- ninguno}"
+    cat <<'AYUDA'
+
+Que hacer:
+
+  1. Sacar el secreto del codigo. Si es configuracion, va al archivo de entorno
+     que esta ignorado por git.
+  2. Si el valor YA se uso alguna vez, ROTARLO igual. Que no haya entrado al
+     historial no significa que no se haya filtrado por otra via.
+  3. Si es un SENUELO -- un valor falso que existe para probar un detector --
+     declararlo en la lista de excepciones de la herramienta, nunca silenciar
+     el hook entero.
+
+Para saltarlo en un caso justificado (y sabiendo lo que se hace):
+
+    git commit --no-verify
+
+AYUDA
+    exit 1
+fi
+
+if [ "$CAIDO" = "1" ]; then
+    printf "\n${ROJO}[pre-commit] NO SE PUDO REVISAR: un motor de secretos se cayo. El commit se detuvo igual.${FIN}\n"
+    printf "            Motores que corrieron:%s\n" "${CORRIERON:- ninguno}"
+    printf "            No corrieron:%s\n" "$AUSENTES"
+    printf "            Frenar es a proposito: un revisor caido no protege.\n"
+    printf "            Esto NO es un hallazgo: lo que hay que arreglar es el motor.\n"
+    exit 1
+fi
+
+if [ -n "$CORRIERON" ]; then
+    printf "${VERDE}[pre-commit] Sin secretos.${FIN} Motores:%s\n" "$CORRIERON"
+    [ -n "$AUSENTES" ] && printf "${AMARILLO}            NO corrieron:%s -- el verde es sobre los que si.${FIN}\n" "$AUSENTES"
+    exit 0
+fi
+
+# NINGUN MOTOR: SE FRENA, IGUAL QUE SI UNO SE CAE (hallazgo H-04, 2026-09-17)
+# --------------------------------------------------------------------------
+# Antes esto salia con 0 y un aviso amarillo. Un motor que SE CAE frenaba el
+# commit --arriba, y esta bien-- pero "ningun motor disponible" lo dejaba pasar:
+# el mismo estado epistemico --no se reviso nada-- con consecuencias opuestas.
+#
+# Ahora frena. La excepcion existe, porque frenar cada commit de un clon recien
+# hecho sin Docker seria hostil, pero hay que DECLARARLA:
+#
+#     git config ingenieria.sin-revisor true
+#
+# Asi el riesgo aceptado queda escrito en el repositorio de quien lo acepto
+# (cap. 20 §6.3), en vez de depender de que alguien lea un amarillo.
+SIN_REVISOR=$(git config --get ingenieria.sin-revisor 2>/dev/null || true)
+if [ "$SIN_REVISOR" = "true" ]; then
+    printf "${AMARILLO}[pre-commit] Ningun motor disponible: NO se revisaron secretos.${FIN}\n"
+    printf "            Pasa porque este repositorio lo declara: ingenieria.sin-revisor=true.\n"
+    printf "            Es un \"no se\" aceptado por escrito, no un verde.\n"
+    exit 0
+fi
+
+printf "\n${ROJO}[pre-commit] NO SE PUDO REVISAR: ningun motor de secretos disponible.${FIN}\n"
+printf "            El commit se detuvo. Esto es un \"no se\", no un hallazgo.\n"
+printf "            Para revisar de verdad, cualquiera de estas dos:\n"
+printf "              * Docker corriendo (motor gitleaks), o\n"
+printf "              * revisar_secretos.py accesible: declara RUTA_REVISAR_SECRETOS\n"
+printf "                o git config ingenieria.revisor <ruta>\n"
+printf "            Para aceptar el riesgo por escrito, en este repositorio:\n"
+printf "              git config ingenieria.sin-revisor true\n"
+exit 1

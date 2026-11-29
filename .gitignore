@@ -1,40 +1,44 @@
 # --8<-- encabezado-grupo
 # Archivo: .gitignore
 # Objetivo: Archivos y carpetas ignorados por git.
+# Proyecto: Recetario para Servicios de Catering (derivado de tarea_2_curso_2).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 1450
-# Última modificación: 20261129 1609
+# Última modificación: 20261129 2110
 # --8<-- fin-encabezado-grupo
 
-# entorno y claves
+# Cada patrón elige en qué dirección puede fallar, y lo dice. Un patrón sin anclar coincide con
+# cualquier carpeta del árbol que tenga ese nombre: eso es peligroso para código (puede ocultar un
+# módulo real) y es exactamente lo que se quiere para secretos y datos (excluir de más es seguro).
+
+# ── SIN ANCLAR A PROPÓSITO: protegen secretos o datos ──────────────────────────────────────────
+# Si fallan, que fallen excluyendo de más. Un secreto versionado hay que rotarlo aunque se borre
+# después; un archivo de datos de más que no se versiona no le cuesta nada a nadie.
 .env
-.venv/
+.env.*
+!.env.example
+*.sqlite
+logs/
+credenciales/
+CLAVE-COORDINADOR.txt
+CREDENCIALES.txt
+
+# ── ANCLADOS A LA RAÍZ: excluir de más podría ocultar código real ──────────────────────────────
+# Un módulo del proyecto podría llamarse igual que cualquiera de estos; anclándolos, solo se ignora
+# el de la raíz, que es el que de verdad sobra.
+/.venv/
+/dist/
+/uv.lock.bak
+/langgraph.local.json
+
+# ── RUIDO DE HERRAMIENTAS: sin anclar, no hay módulo que pueda llamarse así ─────────────────────
 __pycache__/
 *.pyc
-# langgraph / notebooks
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .langgraph_api/
 .ipynb_checkpoints/
-# uv
-uv.lock.bak
-# SO / editores
 .DS_Store
 .idea/
 .vscode/
-
-# empaquetado de entrega
-dist/
-
-# Toda la persistencia vive en PostgreSQL; si algún SQLite apareciera, no se versiona.
-*.sqlite
-logs/
-
-# Credenciales del coordinador: local + en el zip, NUNCA en git
-CLAVE-COORDINADOR.txt
-
-# Apaño de arranque LOCAL (excluye meteo_mcp por cryptography en Mac); no es parte de la entrega
-langgraph.local.json
-
-# Credenciales de acceso al sitio en vivo (entrega por vía privada; NUNCA al repo)
-CREDENCIALES.txt
-# Documentos de acceso y credenciales del equipo: se generan en el clon local y NO se versionan.
-credenciales/

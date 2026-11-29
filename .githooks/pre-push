@@ -1,0 +1,267 @@
+#!/bin/sh
+# ============================================================================
+# Archivo: herramientas/hooks/pre-push
+# Objetivo: Correr las comprobaciones del proyecto ANTES de que el codigo salga
+#           del equipo. Es la red de seguridad local; NO reemplaza a CI (esto
+#           corre en TU maquina, no en una limpia, y en una sola version del
+#           runtime).
+# Proyecto: herramienta generica del manual de ingenieria (etmunoz/ingenieria)
+# Entorno: POSIX sh — corre igual en Linux, macOS y Windows (Git Bash).
+#
+# INSTALACION, UNA VEZ POR CLON
+# -----------------------------
+# Git no activa hooks versionados solo, a proposito: ejecutarian codigo de
+# cualquiera que te mande un repositorio.
+#
+#     git config core.hooksPath <carpeta-donde-copiaste-los-hooks>
+#
+# QUE CORRE, Y COMO SE DECLARA
+# ----------------------------
+# Este hook no sabe nada del proyecto. Lee las comprobaciones de un archivo
+# `comprobaciones` ubicado junto al hook (o el que indique COMPROBACIONES_PRE_PUSH).
+# Una comprobacion por linea, con el formato:
+#
+#     <etiqueta>|<comando>
+#
+# Lineas vacias y las que empiezan con # se ignoran. Ejemplo:
+#
+#     # comprobaciones
+#     tipos|npx tsc --noEmit
+#     linter|uv run ruff check .
+#     pruebas|uv run pytest -q
+#
+# Si el archivo no existe, el hook intenta una deteccion minima por convencion
+# (suite de Python y/o de Node) y avisa de que lo hizo. **Detectar por
+# convencion es un ultimo recurso, no el modo normal**: lo que corre antes de
+# publicar tiene que estar declarado, no adivinado.
+#
+# CORRER TODAS Y REPORTAR AL FINAL
+# --------------------------------
+# El hook NO se detiene en la primera falla: corre todo y reporta el conjunto.
+# Frenar en la primera obliga a N ciclos de push para descubrir N problemas, y
+# eso es exactamente lo que hace que alguien empiece a usar --no-verify.
+#
+# LA SALIDA 2 ES "NO SE", Y NO TODA HERRAMIENTA LO SABE
+# -----------------------------------------------------
+# Una comprobacion que sale con 2 se reporta como NO SE y NO frena el push.
+# Pero hay herramientas que usan el 2 para un error propio: pytest sale con 2
+# cuando un modulo de pruebas no compila. Declarada tal cual, una suite rota
+# publica con un aviso amarillo -- medido contra este mismo hook. Se envuelve
+# el comando para que su 2 sea un 1: ver `pruebas` en comprobaciones.ejemplo.
+#
+# SALTEAR
+# -------
+#   HOOK_RAPIDO=1 git push     # sólo las comprobaciones marcadas como rapidas
+#   git push --no-verify       # todo, en una emergencia
+#
+# Una comprobacion es "rapida" si su etiqueta empieza con `!`.
+# ============================================================================
+
+VERDE='\033[0;32m'
+ROJO='\033[0;31m'
+AMARILLO='\033[0;33m'
+FIN='\033[0m'
+
+FALLOS=0
+OMITIDAS=0
+NO_SE=0
+
+paso()   { printf "  ${VERDE}ok${FIN}    %s\n" "$1"; }
+falla()  { printf "  ${ROJO}FALLA${FIN} %s\n" "$1"; FALLOS=$((FALLOS + 1)); }
+salta()  { printf "  ${AMARILLO}--${FIN}    %s (omitida: HOOK_RAPIDO=1)\n" "$1"; OMITIDAS=$((OMITIDAS + 1)); }
+nose()   { printf "  ${AMARILLO}NO SÉ${FIN} %s\n" "$1"; NO_SE=$((NO_SE + 1)); }
+
+normalizar_ruta() {
+    # En Git Bash (Windows), `git rev-parse --show-toplevel` devuelve `C:/...`
+    # mientras que `pwd` devuelve `/c/...` (R-27). Pasar por `cd && pwd -P`
+    # unifica en MSYS, y convertir el prefijo `<L>:/` cubre también cuando la
+    # cadena aún conserva la letra de unidad.
+    _r="$1"
+    if [ -d "$_r" ]; then
+        _r=$(CDPATH= cd -- "$_r" 2>/dev/null && pwd -P) || _r="$1"
+    fi
+    case "$_r" in
+        [A-Za-z]:/*)
+            _u=$(printf '%s' "$_r" | cut -c1 | tr 'A-Z' 'a-z')
+            _p=$(printf '%s' "$_r" | cut -c3-)
+            if [ -d "/$_u$_p" ]; then
+                printf '/%s%s\n' "$_u" "$_p"
+            elif [ -d "$_p" ]; then
+                printf '%s\n' "$_p"
+            else
+                printf '/%s%s\n' "$_u" "$_p"
+            fi
+            ;;
+        *)
+            printf '%s\n' "$_r"
+            ;;
+    esac
+}
+
+RAIZ_GIT=$(git rev-parse --show-toplevel 2>/dev/null) || RAIZ_GIT=""
+RAIZ=$(normalizar_ruta "${RAIZ_GIT:-$(pwd -P)}")
+DIR_HOOK=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+
+# EL ENTORNO DE GIT QUE RECIBE EL HOOK NO SE LE PASA A LAS COMPROBACIONES.
+# Empujando desde un arbol vinculado, Git le pone GIT_DIR al hook (desde el
+# arbol principal, no). Con esa variable heredada, cada prueba que hacia
+# `git init`, `git config` o `git commit` en su carpeta temporal opero sobre el
+# repositorio real: el 2026-09-29 quedo con core.bare = true, con el usuario de
+# las pruebas, y con dieciseis commits de prueba en main que el push publico.
+# Las comprobaciones corren desde la raiz, y ahi Git encuentra el repositorio
+# solo. Lo vigila tests/test_prepush_desde_arbol_vinculado.py.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+      GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
+
+# Todo Python que corra desde aca, en modo UTF-8: lo que lee y lo que escribe
+# (regla del manual, cap. 02). Sin esto, en Windows escribe en la codificacion
+# de la consola, y quien lee su salida en UTF-8 recibe basura o nada.
+export PYTHONUTF8=1
+
+# DE DONDE SALE LO QUE SE VA A EVALUAR (hallazgo H-05, 2026-09-17)
+# ----------------------------------------------------------------
+# Cada comprobacion se corre con `eval`, y eso esta bien: el formato admite
+# tuberias y redirecciones a proposito. Lo que importa es de DONDE sale la
+# cadena que se evalua.
+#
+# La confianza de este hook esta declarada: git no activa hooks versionados
+# solo, asi que instalarlos es confiar en el repositorio -- y lo versionado se
+# revisa en un diff. COMPROBACIONES_PRE_PUSH rompia esa cadena: apuntando a un
+# archivo de AFUERA del arbol, lo que se evalua deja de ser revisable.
+#
+# Ahora la variable se acepta solo si apunta adentro del repositorio, y el hook
+# DICE que archivo uso -- antes no habia forma de saber cual corrio.
+ARCHIVO="$DIR_HOOK/comprobaciones"
+if [ -n "${COMPROBACIONES_PRE_PUSH:-}" ]; then
+    DIR_PEDIDO=$(CDPATH= cd -- "$(dirname "$COMPROBACIONES_PRE_PUSH")" 2>/dev/null && pwd -P) || DIR_PEDIDO=""
+    BASE_PEDIDO=$(basename "$COMPROBACIONES_PRE_PUSH")
+    if [ -n "$DIR_PEDIDO" ] && [ "$BASE_PEDIDO" != "." ] && [ "$BASE_PEDIDO" != ".." ]; then
+        PEDIDO="$(normalizar_ruta "$DIR_PEDIDO")/$BASE_PEDIDO"
+    else
+        PEDIDO=""
+    fi
+    case "$PEDIDO" in
+        "$RAIZ"/*) ARCHIVO="$DIR_PEDIDO/$BASE_PEDIDO" ;;
+        *)
+            printf "${ROJO}[pre-push] COMPROBACIONES_PRE_PUSH apunta fuera del repositorio:${FIN}\n"
+            printf "           %s\n" "$COMPROBACIONES_PRE_PUSH"
+            printf "           Lo que se evalua tiene que ser versionado y revisable en un diff.\n"
+            exit 1
+            ;;
+    esac
+fi
+
+printf "\n[pre-push] Comprobaciones antes de publicar\n"
+
+ejecutar() { # $1=etiqueta  $2=comando  $3=rapida(1/0)
+    etiqueta="$1"; comando="$2"; rapida="$3"
+    if [ "${HOOK_RAPIDO:-}" = "1" ] && [ "$rapida" != "1" ]; then
+        salta "$etiqueta"; return
+    fi
+    salida=$( (cd "$RAIZ" && eval "$comando") 2>&1 )
+    codigo=$?
+    case "$codigo" in
+        0) paso "$etiqueta"
+           # UN `ok` QUE ESCONDE SALTEOS ES UN VERDE SOBRE LO QUE NO SE PROBO.
+           # Apareció el 2026-09-17: la suite pasó a tener cinco pruebas
+           # salteadas --el gemelo de PowerShell, que esta maquina no puede
+           # ejecutar-- y el hook las tapaba: imprimia `ok pruebas` y descartaba
+           # la salida. La comprobacion hacia bien su trabajo --- decia cuantas
+           # se saltearon y por que --- y el hook se comia justo esa parte.
+           #
+           # Se muestran SOLO las lineas que hablan de salteos, no toda la
+           # salida: un hook que imprime todo en verde se vuelve ilegible y se
+           # deja de leer.
+           #
+           # `-a` lee la salida como texto aunque traiga un byte que no es
+           # UTF-8. Sin eso, en Windows la `ó` de "no corrió" escrita con la
+           # codificación de la consola hacía que grep imprimiera "Binary file
+           # (standard input) matches" EN LUGAR del aviso (2026-09-24).
+           salteos=$(printf '%s\n' "$salida" \
+               | grep -a -i -E 'saltead|skipped' \
+               | grep -a -v -i -E 'skipped=0|[^0-9]0 saltead' \
+               | head -4)
+           [ -n "$salteos" ] && printf "${AMARILLO}%s${FIN}\n" "$salteos" | sed 's/^/        /'
+           ;;
+        # 2 = "no sé": la comprobación no pudo correr. NO es verde y NO frena.
+        # Existe porque un chequeo que no puede correr y sale con 0 se lee como
+        # que pasó — y eso es un falso verde construido a mano. Pasó acá mismo:
+        # una comprobación que no encontraba intérprete avisaba por pantalla,
+        # salía con 0, y el hook la listaba como `ok`.
+        2) # UN 2 VALE COMO "NO SE" SOLO SI LA COMPROBACION LO DICE (R-24,
+           # 2026-10-17). Tambien salen con 2 un error de argumentos (argparse)
+           # y un script que no existe (python): con un `comprobaciones` donde
+           # una linea apuntaba a un script borrado, el hook decia NO SE y
+           # dejaba publicar --- la barrera, apagada por un error de tipeo.
+           # Todos los "no se" legitimos de este repositorio imprimen la marca.
+           if printf '%s\n' "$salida" | grep -a -q -i -E 'no s[eé]'; then
+               nose "$etiqueta"
+               printf '%s\n' "$salida" | tail -6 | sed 's/^/        /'
+           else
+               falla "$etiqueta"
+               printf '        salio con 2 SIN DECIR "no se": un error de argumentos o un script\n'
+               printf '        ausente tambien salen con 2, y eso no es "no pude comprobar".\n'
+               printf '%s\n' "$salida" | tail -8 | sed 's/^/        /'
+           fi ;;
+        *) falla "$etiqueta"
+           printf '%s\n' "$salida" | tail -15 | sed 's/^/        /' ;;
+    esac
+}
+
+printf "           comprobaciones: %s\n" "${ARCHIVO#"$RAIZ"/}"
+if [ -f "$ARCHIVO" ]; then
+    # Se lee por descriptor 3 para no consumir el stdin que git le pasa al hook
+    # (las referencias que se estan por publicar). Leerlo con `read` a secas se
+    # come esa entrada y deja al hook ciego si mas adelante hace falta.
+    exec 3< "$ARCHIVO"
+    while IFS= read -r linea <&3 || [ -n "$linea" ]; do
+        case "$linea" in ''|'#'*) continue ;; esac
+        etiqueta=${linea%%|*}
+        comando=${linea#*|}
+        [ "$etiqueta" = "$comando" ] && continue   # linea sin separador: se ignora
+        rapida=0
+        case "$etiqueta" in '!'*) rapida=1; etiqueta=${etiqueta#!} ;; esac
+        ejecutar "$etiqueta" "$comando" "$rapida"
+    done
+    exec 3<&-
+else
+    printf "${AMARILLO}  aviso: no hay archivo de comprobaciones (%s).${FIN}\n" "$ARCHIVO"
+    printf "         Se detecta por convencion, que es un ultimo recurso:\n"
+    printf "         lo que corre antes de publicar deberia estar declarado.\n"
+    detectada=0
+    if [ -f "$RAIZ/pyproject.toml" ] || [ -f "$RAIZ/pytest.ini" ]; then
+        if command -v uv >/dev/null 2>&1; then
+            ejecutar "pruebas (python)" "uv run pytest -q" 0; detectada=1
+        elif command -v pytest >/dev/null 2>&1; then
+            ejecutar "pruebas (python)" "pytest -q" 0; detectada=1
+        fi
+    fi
+    if [ -f "$RAIZ/package.json" ] && command -v npm >/dev/null 2>&1; then
+        if grep -q '"test"' "$RAIZ/package.json" 2>/dev/null; then
+            ejecutar "pruebas (node)" "npm test --silent" 0; detectada=1
+        fi
+    fi
+    if [ "$detectada" -eq 0 ]; then
+        printf "${AMARILLO}  No se detecto ninguna suite: NO se comprobo nada.${FIN}\n"
+        printf "         Esto es un \"no se\", no un verde.\n\n"
+        exit 0
+    fi
+fi
+
+printf "\n"
+if [ "$FALLOS" -gt 0 ]; then
+    printf "${ROJO}[pre-push] %s comprobacion(es) fallaron. El push se detuvo.${FIN}\n" "$FALLOS"
+    printf "           Para publicar igual en una emergencia: git push --no-verify\n"
+    printf "           (y entonces el arreglo va en el commit siguiente, no \"despues\").\n\n"
+    exit 1
+fi
+
+if [ "$NO_SE" -gt 0 ]; then
+    printf "${AMARILLO}[pre-push] Sin fallos, pero %s comprobacion(es) NO pudieron correr.${FIN}\n" "$NO_SE"
+    printf "           Eso no es verde: es lo que no se comprobo.\n\n"
+elif [ "$OMITIDAS" -gt 0 ]; then
+    printf "${AMARILLO}[pre-push] Todo en verde, con %s comprobacion(es) omitidas por HOOK_RAPIDO.${FIN}\n\n" "$OMITIDAS"
+else
+    printf "${VERDE}[pre-push] Todo en verde.${FIN}\n\n"
+fi
+exit 0

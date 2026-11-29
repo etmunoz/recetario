@@ -1,0 +1,5 @@
+# Finales de línea fijados en el repositorio, no en cada máquina: un #!/bin/sh
+# seguido de un retorno de carro no corre.
+* text=auto
+*.sh text eol=lf
+.githooks/* text eol=lf

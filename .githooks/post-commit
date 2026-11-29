@@ -1,0 +1,207 @@
+#!/bin/sh
+#
+# Archivo: herramientas/hooks/post-commit
+# Objetivo: Comprobar lo que afirma el COMMIT, no lo que afirma el arbol de
+#           trabajo, en el segundo siguiente a crearlo.
+# Proyecto: herramienta generica del manual de ingenieria (etmunoz/ingenieria)
+# Entorno: POSIX sh — corre igual en Linux, macOS y Windows (Git Bash).
+#
+# POR QUE EXISTE
+# --------------
+# Revisar que quedo preparado antes de commitear es un control DE UN INSTANTE.
+# El area de preparacion es estado compartido: entre revisarla y commitear,
+# cualquier otro escritor sobre el mismo arbol puede volver a preparar las
+# mismas rutas --- un editor que formatea al guardar, un hook que reescribe, un
+# observador de archivos, otra terminal, otro agente en el mismo clon --- y el
+# comando que commitea NO puede distinguir una preparacion propia de una ajena.
+# No hay error, no hay aviso, no queda rastro.
+#
+# El caso que lo enseño, medido: dos escritores prepararon las mismas rutas con
+# DOS SEGUNDOS de diferencia; el commit, veinte segundos despues, salio con la
+# preparacion del segundo. Declaraba una version en la documentacion y publicaba
+# otra en los archivos que la fijan, con un mensaje que nombraba la que no
+# llevaba. La disciplina se habia cumplido entera: rutas explicitas, area
+# revisada, contenido correcto.
+#
+# POR QUE MIRA EL COMMIT Y NO EL ARBOL --- Y POR QUE ESO NO TIENE CARRERA
+# -----------------------------------------------------------------------
+# El objeto del commit es INMUTABLE. Lo que este hook comprueba es exactamente
+# lo que se publicaria, y ningun escritor puede cambiarlo debajo. Las defensas
+# que miran el arbol o el area de preparacion no habrian visto el caso:
+#
+#   * "frenar si una ruta preparada esta ademas modificada en el arbol": el otro
+#     escritor tambien preparo, asi que arbol e indice coincidian.
+#   * "guardar el arbol del indice al preparar y compararlo al commitear": su
+#     preparacion ocurrio ANTES de que corriera el pre-commit.
+#
+# Se monta un arbol temporal del commit (git worktree --detach), se corre alli
+# la verificacion de cifras declaradas, y se borra.
+#
+# LO QUE ESTE HOOK NO HACE, DICHO PARA QUE NO SE LEA COMO UN CONTROL
+# ------------------------------------------------------------------
+#   1. NO FRENA. Git ignora el codigo de salida de post-commit. La barrera sigue
+#      siendo el pre-push, que corre la misma verificacion antes de publicar.
+#      Lo que este hook agrega es CUANDO se sabe: ahora, en vez del proximo
+#      push --- que puede ser horas despues, con mas commits encima y la
+#      enmienda ya imposible sin reescribir historia.
+#   2. SOLO VE LO QUE LA VERIFICACION DE CIFRAS VE: afirmaciones numericas que
+#      el documento declara con su comando. Un texto pisado en silencio no lo
+#      detecta nada, ni aca ni en el pre-push.
+#   3. SE SALTEA si hay una operacion en curso --- cherry-pick, merge, rebase ---
+#      y lo dice cuando lo hace. Medido: git NO dispara post-commit durante un
+#      `git rebase`, asi que esa parte de la guarda no se ejecuta en la practica
+#      y esta por las otras dos y por los frontales que si lo disparan. En un
+#      `git commit --amend` SI corre, y se comprobo que verifica el commit nuevo.
+#
+# Para apagarlo en una maquina donde el arbol temporal sea caro, se DECLARA ---
+# no se borra el hook:
+#
+#     git config ingenieria.sin-post-commit true
+#
+# INSTALACION
+#     git config core.hooksPath <carpeta-donde-copiaste-los-hooks>
+
+VERDE='\033[0;32m'
+ROJO='\033[0;31m'
+AMARILLO='\033[0;33m'
+FIN='\033[0m'
+
+COMMIT=$(git rev-parse HEAD 2>/dev/null) || exit 0
+
+APAGADO=$(git config --get ingenieria.sin-post-commit 2>/dev/null || true)
+if [ "$APAGADO" = "true" ]; then
+    exit 0
+fi
+
+# Durante un rebase/cherry-pick en curso no se monta nada.
+for _est in rebase-merge rebase-apply CHERRY_PICK_HEAD MERGE_HEAD; do
+    _ruta=$(git rev-parse --git-path "$_est" 2>/dev/null) || continue
+    if [ -e "$_ruta" ]; then
+        printf "${AMARILLO}[post-commit] Operacion en curso (%s): el commit NO se verifico.${FIN}\n" "$_est"
+        printf "              No es un verde. El pre-push corre la misma comprobacion antes de publicar.\n"
+        exit 0
+    fi
+done
+
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+
+# LAS VARIABLES QUE GIT LE PASA A UN HOOK ROMPEN EL ARBOL TEMPORAL
+# ----------------------------------------------------------------
+# Un hook hereda GIT_DIR y GIT_INDEX_FILE, y los hereda RELATIVOS --- `.git` y
+# `.git/index`. `git worktree add` los resuelve contra la carpeta NUEVA, donde
+# no existen, y falla con "index file open failed: Not a directory". Apareció
+# corriendolo: el hook se veia correcto y su propio aviso decia "no se pudo
+# montar el arbol", que es honesto y habria sido un "no se" PERMANENTE ---
+# la clase de aviso que se aprende a ignorar en dos dias.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
+
+# El verificador: declarado, o el de este repositorio.
+VERIFICADOR=$(git config --get ingenieria.verificar-cifras 2>/dev/null || true)
+if [ -z "$VERIFICADOR" ] || [ ! -f "$VERIFICADOR" ]; then
+    VERIFICADOR="$RAIZ/herramientas/documentacion/verificar_cifras.py"
+fi
+if [ ! -f "$VERIFICADOR" ]; then
+    printf "${AMARILLO}[post-commit] No se encontro el verificador de cifras: el commit NO se verifico.${FIN}\n"
+    printf "              Declaralo con: git config ingenieria.verificar-cifras <ruta>\n"
+    exit 0
+fi
+
+# El interprete se PRUEBA, no se pregunta si esta (cap. 21 §4.3).
+PY=""
+DECLARADO=$(git config --get ingenieria.python 2>/dev/null || true)
+for _p in "$INGENIERIA_PYTHON" "$DECLARADO" python3 python py; do
+    [ -z "$_p" ] && continue
+    # Un interprete declarado como ruta RELATIVA --- `.venv/bin/python` --- no
+    # existe dentro del arbol temporal, que es otra carpeta. Se vuelve absoluto
+    # contra la raiz antes de usarlo. Sin esto el hook decia "no se" siempre, y
+    # un "no se" permanente se aprende a ignorar.
+    case "$_p" in
+        /*|*" "*) _cand="$_p" ;;
+        *) [ -f "$RAIZ/$_p" ] && _cand="$RAIZ/$_p" || _cand="$_p" ;;
+    esac
+    # UNA RUTA, NO UN COMANDO (etmunoz/ingenieria#3, 2026-09-29). Se prueba
+    # entre comillas, igual que se usa mas abajo. Antes se probaba tambien sin
+    # comillas: `uv run --no-project python` pasaba la prueba partido en
+    # palabras, y al usarlo entre comillas el shell buscaba un programa llamado
+    # asi entero. El hook fallaba y lo informaba como "EL COMMIT NO COINCIDE",
+    # que es otra cosa. Una ruta con espacios sigue sirviendo: va entre comillas.
+    if ! "$_cand" -c "" 2>/dev/null; then
+        if [ "$_p" = "$DECLARADO" ]; then
+            printf "${AMARILLO}[post-commit] ingenieria.python no se pudo ejecutar como RUTA: %s${FIN}\n" "$DECLARADO"
+            printf "              Declara la ruta al interprete, no un comando. Con uv:\n"
+            printf "              git config --local ingenieria.python \"\$(uv python find)\"\n"
+        fi
+        continue
+    fi
+    PY="$_cand"
+    break
+done
+if [ -z "$PY" ]; then
+    printf "${AMARILLO}[post-commit] No hay interprete de Python utilizable: el commit NO se verifico.${FIN}\n"
+    printf "              Es un \"no se\", no un verde. Declara la RUTA al interprete (no un comando):\n"
+    printf "              git config --local ingenieria.python <ruta-al-python>\n"
+    exit 0
+fi
+
+TEMPORAL=$(mktemp -d 2>/dev/null) || exit 0
+ARBOL="$TEMPORAL/commit"
+limpiar() {
+    git -C "$RAIZ" worktree remove --force "$ARBOL" >/dev/null 2>&1
+    rm -rf "$TEMPORAL"
+}
+trap limpiar EXIT INT TERM
+
+if ! git -C "$RAIZ" worktree add --detach --quiet "$ARBOL" "$COMMIT" >/dev/null 2>&1; then
+    printf "${AMARILLO}[post-commit] No se pudo montar el arbol del commit: NO se verifico.${FIN}\n"
+    exit 0
+fi
+
+SALIDA=$( cd "$ARBOL" && "$PY" "$VERIFICADOR" 2>&1 )
+CODIGO=$?
+
+if [ "$CODIGO" -eq 0 ]; then
+    printf "${VERDE}[post-commit] El commit coincide con lo que afirma.${FIN} %s\n" \
+        "$(printf '%s' "$SALIDA" | grep -i 'cifras en' | head -1)"
+    exit 0
+fi
+
+# EL "NO SE" DEL VERIFICADOR NO ES UNA DISCREPANCIA (etmunoz/ingenieria#4,
+# 2026-09-29). El verificador sale con 2 cuando no tuvo que mirar --- no hay
+# tablas Cifra | Comando --- o cuando alguna cifra no se pudo verificar. Antes
+# todo lo distinto de 0 caia en la alarma de abajo: el primer commit de una
+# adopcion, sin cifras todavia, recibio "EL COMMIT NO COINCIDE" con la ayuda
+# para arreglarlo, sin que hubiera nada mal. Una alarma falsa ensena a ignorar
+# la verdadera (cap. 21). Tres estados, como el pre-push: verde, rojo y no se.
+if [ "$CODIGO" -eq 2 ]; then
+    printf "${AMARILLO}[post-commit] El verificador no pudo afirmar nada: NO SE, no un verde.${FIN}\n"
+    printf '%s\n' "$SALIDA" | grep -iE 'no s[eé]|no se pudo|no verificab' | tail -3 | sed 's/^/              /'
+    exit 0
+fi
+
+printf "\n${ROJO}[post-commit] EL COMMIT NO COINCIDE CON LO QUE AFIRMA.${FIN}\n"
+printf '%s\n' "$SALIDA" | tail -12
+cat <<'AYUDA'
+
+Dos causas posibles, y conviene descartarlas en este orden:
+
+  A. UNA CIFRA CUYO COMANDO LEE LO VERSIONADO. `git ls-files` y sus parientes
+     cuentan lo que git ya conoce, asi que un archivo NUEVO no entra hasta que
+     se commitea: la verificacion sobre el arbol de trabajo pasa y la del commit
+     falla. Es la causa mas comun y la mas facil de arreglar: actualizar la
+     cifra y enmendar. (Este hook la encontro asi en su primer commit real.)
+
+  B. OTRO ESCRITOR sobre el mismo arbol --- un editor que formatea al guardar,
+     un hook que reescribe, otra terminal, otro agente en el mismo clon ---
+     volvio a preparar las mismas rutas antes de que el commit se creara. El
+     area de preparacion es estado compartido y no deja rastro.
+
+Que hacer:
+
+  1. NO pushear. El pre-push frena esto igual, pero enmendar ahora es barato.
+  2. Corregir en el arbol y `git commit --amend` --- el commit no se publico.
+  3. Si hay otro escritor trabajando en este clon, pararlo o darle su propio
+     arbol (git worktree). Git no ofrece exclusion: es una decision, no un
+     mecanismo.
+
+AYUDA
+exit 0
