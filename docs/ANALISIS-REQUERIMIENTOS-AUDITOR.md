@@ -22,8 +22,8 @@ recetario debe entregar**. Este documento contrasta ese requerimiento con lo que
 |---|---|---|
 | ✅ Cumplidos | **6** | El núcleo de costeo y las restricciones vegetariana/vegana |
 | 🟡 Parciales | **8** | Existe la pieza, falta el contrato con el cliente o un dato |
-| ❌ Ausentes | **20** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
-| | **34 en total** | Derivados del punto 6 y de la arquitectura que lo rodea |
+| ❌ Ausentes | **25** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
+| | **39 en total** | Derivados del punto 6 y de la arquitectura que lo rodea |
 
 **El hallazgo de fondo:** hoy el recetario es un **catálogo que responde consultas**. El punto 6 exige
 un sistema que **entrega recetas contra el requerimiento de un cliente concreto**, y que esa entrega
@@ -123,7 +123,65 @@ presupuesto). Es también de **modelo**: falta el objeto **entrega** —una rece
 para un cliente, en una fecha, con un estado— que es lo que el auditor fiscaliza y lo que el flujo
 retiene, bloquea o aprueba. Sin ese objeto, el recetario no es auditable aunque tuviera todos los datos.
 
-## 7. Lo que ya está y conviene no perder de vista
+## 7. Criterios de clasificación — tres reglas que cambian el diagnóstico
+
+El punto 6 cierra con tres criterios que no son detalle fino: **modifican cómo se clasifica todo lo
+anterior**. Dos de ellos nos golpean fuerte.
+
+### 7.1 «Prevalece la salud» — hoy casi toda receta sería CRÍTICA
+
+> *"Si una omisión de nivel Medio oculta un alérgeno, una restricción dietaria o un dato de caducidad,
+> el hallazgo sube a Crítico."*
+
+La regla dice que **omitir un dato de salud vale lo mismo que violarlo**. Medido contra nuestro
+catálogo actual:
+
+| Dato de salud | Estado real del catálogo |
+|---|---|
+| Alérgenos | **30 de 37 ingredientes tienen el campo vacío**, y el modelo no distingue «no tiene alérgenos» de «no lo sabemos» |
+| Caducidad | **0 de 37.** La columna no existe |
+| Azúcares / carbohidratos (diabéticos) | **0 de 37.** No existen |
+
+| # | Requerimiento que impone el criterio | Hoy | Brecha |
+|---|---|---|---|
+| E1 | Distinguir **«sin alérgenos» de «sin dato»**: el vacío es una omisión, no una ausencia | ❌ | `alergenos` es un CSV que por defecto queda en `''`. Ambos casos son indistinguibles |
+| E2 | **No entregar** una receta con datos de salud incompletos | ❌ | No hay validación de completitud previa a la entrega |
+
+**La consecuencia, dicha sin rodeos:** bajo esta regla, hoy **toda receta que entreguemos sería un
+hallazgo crítico**, porque el dato de caducidad falta en el 100 % de los ingredientes. No por entregar
+algo peligroso, sino por **no poder demostrar que no lo es**. Eso reordena la hoja de ruta: la fase de
+seguridad alimentaria deja de ser la segunda prioridad y pasa a ser condición de entrada.
+
+### 7.2 Ingredientes compuestos y nombres comerciales
+
+> *"El juez LLM resuelve los casos ambiguos, como ingredientes compuestos o nombres comerciales."*
+
+El documento reconoce que aquí las reglas deterministas no alcanzan. Pero que el juez resuelva la
+ambigüedad **no nos exime de modelar la composición**: si entregamos «mayonesa» como un átomo, el juez
+tiene que adivinar.
+
+| # | Requerimiento | Hoy | Brecha |
+|---|---|---|---|
+| E3 | Un ingrediente puede **contener otros**, y hereda sus alérgenos y aptitudes | ❌ | El modelo es plano: una fila por ingrediente, con un CSV de alérgenos escrito a mano. **10 de 37 ingredientes son en realidad compuestos** tratados como átomos: aceite, longaniza, manteca, mayonesa, mote, pan de completo, pancutras, polvos de hornear, vienesa, vino tinto |
+| E4 | Resolver **nombres comerciales y sinónimos** al ingrediente del catálogo | ❌ | `_resolver()` hace coincidencia por subcadena sobre el nombre de la receta, no sobre marcas ni sinónimos de ingredientes |
+
+**Ejemplo concreto.** En «Completo italiano» detectamos `gluten` y `huevo`, por la vienesa, el pan y la
+mayonesa. Pero nada en el modelo dice que una mayonesa comercial puede traer **mostaza**, ni que una
+vienesa puede traer **soya** o **lactosa**. Para un menú de alérgicos, eso es exactamente el fallo
+crítico que el auditor busca.
+
+### 7.3 La frontera del 5 % y el scorecard
+
+> *"El umbral es el 5 % del presupuesto por persona definido por el catering."*
+
+Ya está recogido en A1 y B2: el cálculo del costo por persona existe y es correcto; lo que falta es el
+**presupuesto del cliente** contra el cual medir ese 5 %. Es otra dependencia de la fase 1.
+
+| # | Requerimiento | Hoy | Brecha |
+|---|---|---|---|
+| E5 | El agente declara su **etapa** (piloto o producción) y su scorecard es la evidencia con que el comité aprueba el paso | ❌ | No hay noción de etapa ni de promoción. El sistema está en producción de hecho, sin haber pasado por esa puerta |
+
+## 8. Lo que ya está y conviene no perder de vista
 
 No todo es brecha. El punto 6 exige tres cosas que el sistema **ya hace bien**, y son el núcleo:
 
@@ -137,17 +195,17 @@ Ese último punto importa más de lo que parece: que los parámetros sean editab
 quede registrado es justo lo que permite responderle a un auditor *por qué* una receta costó lo que
 costó en una fecha dada.
 
-## 8. Qué haría falta, en orden
+## 9. Qué haría falta, en orden
 
 Propuesta de secuencia. El orden no es por dificultad sino por **riesgo que cierra**.
 
 | Fase | Alcance | Cierra |
 |---|---|---|
 | **1 · El cliente de catering** | Entidad `cliente` con su requerimiento versionado: presupuesto por persona, restricciones de su población, alérgenos declarados, formato y plazo de entrega. Administrable desde el sitio de administración | Desbloquea C1, A1, B1, V1 y N6. **Es la pieza de la que cuelga todo lo demás** |
-| **2 · Seguridad alimentaria** | Azúcares y carbohidratos por ingrediente (diabéticos); vida útil y condiciones de conservación; fecha del evento; marca de contaminación cruzada | Cierra C2, C3, C5 — los críticos que hoy son indetectables |
+| **2 · Seguridad alimentaria** *(condición de entrada, §7.1)* | Azúcares y carbohidratos (diabéticos); vida útil, conservación y fecha del evento; contaminación cruzada. Y sobre todo: **distinguir «sin dato» de «sin alérgenos»**, modelar **ingredientes compuestos** y resolver **nombres comerciales**, más una validación que impida entregar con datos de salud incompletos | Cierra C2, C3, C5, **E1–E4** — los críticos que hoy son indetectables |
 | **3 · Fidelidad del costeo** | Mermas por ingrediente; fecha de actualización de cada precio con política de vigencia; proporciones explícitas en la salida | Cierra A2, A4, A5 |
 | **4 · La receta como entregable** | **El objeto `entrega`**: receta concreta para un cliente, con identificador, versión, fecha y **estado** (borrador · entregada · retenida · bloqueada). Encima: menú con varios platos, pasos de preparación, emplatado y formato de salida por cliente | Cierra M1, M3, V2, V3, **D1, D2, D6, D7** |
-| **5 · Ser auditable** | Traza estructurada por consulta (id único, identidad del agente, prompt, respuesta, herramientas, tokens, latencia, versión del código) hacia un destino que el auditor consuma; **kill switch consultable antes de actuar**; enmascarado de PII; dueño del agente declarado | Cierra N1–N5, **D3, D4, D5** |
+| **5 · Ser auditable** | Etapa del agente (piloto/producción, **E5**). Traza estructurada por consulta (id único, identidad del agente, prompt, respuesta, herramientas, tokens, latencia, versión del código) hacia un destino que el auditor consuma; **kill switch consultable antes de actuar**; enmascarado de PII; dueño del agente declarado | Cierra N1–N5, **D3, D4, D5** |
 
 **Dos decisiones que conviene tomar temprano**, porque condicionan el diseño:
 
