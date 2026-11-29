@@ -1,5 +1,5 @@
 <!--encabezado-grupo-->
-> **Archivo:** `docs/ANALISIS-REQUERIMIENTOS-AUDITOR.md`
+> **Archivo:** `analisis.md`
 > **Objetivo:** Brecha entre el recetario actual y el punto 6 de la arquitectura del Agente Auditor (qué hay, qué falta)
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 > **Creación:** 20261129 1900 · **Última modificación:** 20261129 1900
