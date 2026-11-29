@@ -97,8 +97,8 @@ flowchart TD
 7. Multiusuario: claves con PBKDF2+salt, clave inicial única + cambio obligatorio, cookie
    HttpOnly+SameSite=Lax+Secure (8 h), anti-fuerza-bruta. Flujo e historial por usuario.
 8. **Flujo de trabajo:** editar en el **repo local** → desplegar con `deploy/deploy_local_a_vps.sh` →
-   reiniciar los servicios `recetario-*` (sudo) → commit/push. Dejar traza en `prompts_ejecutados/` +
-   `respuestas/` + `evidencias/`.
+   reiniciar los servicios `recetario-*` (sudo) → commit/push. Dejar traza **siempre** en `prompts_ejecutados/` + `resultados/` + `evidencias/`, con el
+   mismo número correlativo (regla estricta, ver `CONVENCIONES.md` §2).
 9. **Arquitectura viva:** todo cambio que agregue/quite/modifique un agente, una herramienta con efecto
    externo, un servicio, una fuente de datos o un flujo **actualiza [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**
    en el mismo cambio (diagrama + tablas + "Última revisión"), siguiendo su "Prompt de mantención".
@@ -119,7 +119,7 @@ recetario/
 ├── tools/migrar_sqlite_a_postgres.py   migración única de la data histórica en SQLite
 ├── deploy/                       systemd/recetario-*.service · README-RECETARIO.md · set_redis_url.sh · deploy_local_a_vps.sh
 ├── tests/                        pruebas (sin secretos ni red)
-└── prompts_ejecutados/ respuestas/ evidencias/   ← bitácora del curso
+└── prompts_ejecutados/ resultados/ evidencias/   ← bitácora: instrucción · reporte · prueba
 ```
 
 ## Entorno

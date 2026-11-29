@@ -1,0 +1,10 @@
+EVIDENCIA · Registro 0003 — buzón propio recetario@etmk.cl
+Capturada: 2026-11-29 19:33 -03   ·   Máquina: VPS
+Qué prueba: el servicio autentica con su propio buzón y la dirección recibe correo.
+            Antes de crearlo, el RCPT devolvía 550 'User unknown in virtual mailbox table'.
+---------------------------------------------------------------
+   remitente configurado: recetario@etmk.cl
+   cuenta que autentica : recetario@etmk.cl
+   autenticación SMTP  : OK
+   RCPT TO <recetario@etmk.cl> -> 250  (250 = el buzón existe y recibe)
+   (no se envió ningún correo: se cortó con RSET antes de DATA)

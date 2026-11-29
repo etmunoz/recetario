@@ -1,0 +1,26 @@
+EVIDENCIA · Registro 0002 — toda la persistencia en PostgreSQL, en esquema propio
+Capturada: 2026-11-29 19:31 -03
+Comando:   consulta a information_schema contra la base de producción (VPS)
+Qué prueba: no queda ningún SQLite, y ninguna tabla cayó en el esquema public
+---------------------------------------------------------------
+base: recetario
+
+tablas por esquema:
+  recetario.accesos                      17 filas
+  recetario.checkpoint_blobs             28 filas
+  recetario.checkpoint_migrations        10 filas
+  recetario.checkpoint_writes            71 filas
+  recetario.checkpoints                  24 filas
+  recetario.config                        0 filas
+  recetario.conversaciones                8 filas
+  recetario.despachos                     2 filas
+  recetario.destinatarios                 2 filas
+  recetario.estado                        1 filas
+  recetario.eventos                       5 filas
+  recetario.ingredientes                 37 filas
+  recetario.perfiles                      0 filas
+  recetario.receta_items                106 filas
+  recetario.recetas                      20 filas
+  recetario.usuarios                      6 filas
+
+tablas en public: 0   <- debe ser 0 (aislamiento)

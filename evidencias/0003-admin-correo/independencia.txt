@@ -1,0 +1,25 @@
+EVIDENCIA · Registro 0003 — independencia de los proyectos en producción
+Capturada: 2026-11-29 19:33 -03   ·   Máquina: VPS
+Qué prueba: base propia y cerrada, y qué secretos quedan compartidos con tarea_2.
+---------------------------------------------------------------
+-- ACL de la base recetario (PUBLIC no debe tener CONNECT):
+   =T/recetario  |  recetario=CTc/recetario
+   (=T/recetario significa que PUBLIC solo tiene TEMP, no CONNECT)
+
+-- valores que el recetario aún comparte con /etc/t2c2.env:
+   GOOGLE_API_KEY   COMPARTIDO
+   API_KEY          propio
+   CLAVE_INICIAL    COMPARTIDO
+   MONITOR_PASS     COMPARTIDO
+   SMTP_USER        propio
+   SMTP_PASS        propio
+   MAIL_FROM        propio
+   PG_DSN           propio
+
+-- quién lee /etc/recetario.env:
+   recetario-monitor.service
+   recetario-api.service
+   recetario-admin.service
+   recetario-fichas.service
+   recetario-langgraph.service
+   recetario-web.service

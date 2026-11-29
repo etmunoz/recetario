@@ -1,0 +1,9 @@
+EVIDENCIA · Registro 0001 — suite de pruebas
+Capturada: 2026-11-29 19:31 -03
+Comando:   .venv/bin/python -m pytest -q
+Máquina:   Mac de desarrollo (suite hermética: sin red, sin secretos, sin PostgreSQL real)
+---------------------------------------------------------------
+........................................................................ [ 44%]
+.............ssss....................................................... [ 89%]
+.ssssss..........                                                        [100%]
+151 passed, 10 skipped in 5.07s

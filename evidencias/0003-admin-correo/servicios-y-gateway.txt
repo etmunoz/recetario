@@ -1,0 +1,22 @@
+EVIDENCIA · Registro 0003 — servicios y acceso al gateway
+Capturada: 2026-11-29 19:32 -03   ·   Máquina: VPS server28.etmk.cl
+Qué prueba: los 6 servicios activos, escuchando solo en loopback, y que el gateway
+            rechaza sin API_KEY y acepta con ella.
+---------------------------------------------------------------
+-- servicios systemd:
+   recetario-langgraph  active
+   recetario-fichas     active
+   recetario-api        active
+   recetario-web        active
+   recetario-monitor    active
+   recetario-admin      active
+-- puertos en escucha (solo 127.0.0.1):
+   127.0.0.1:8812
+   127.0.0.1:8813
+   127.0.0.1:8810
+   127.0.0.1:8811
+   127.0.0.1:2026
+-- gateway:
+   /salud ............. {"estado":"ok"}
+   /agentes sin clave . 401 (debe ser 401)
+   /agentes con clave . 200 (debe ser 200)

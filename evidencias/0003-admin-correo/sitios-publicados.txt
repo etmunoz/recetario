@@ -1,0 +1,19 @@
+EVIDENCIA · Registro 0003 — los tres sitios publicados
+Capturada: 2026-11-29 19:32 -03   ·   Desde: Mac de desarrollo, por internet
+Qué prueba: SSL válido, redirección a HTTPS, HSTS y que cada sitio responde lo que debe.
+---------------------------------------------------------------
+-- https://recetario.etmk.cl/
+   HTTP: 302   tras seguir redirección: 200
+   título: Ingreso - Recetario
+   HSTS:   strict-transport-security: max-age=31536000; includeSubDomains
+   cert:   issuer=C = US, O = Let's Encrypt, CN = YE2 notAfter=Feb 27 17:50:42 2027 GMT 
+-- https://monitorrecetario.etmk.cl/
+   HTTP: 200   tras seguir redirección: 200
+   título: Ingreso &middot; Monitor
+   HSTS:   strict-transport-security: max-age=31536000; includeSubDomains
+   cert:   issuer=C = US, O = Let's Encrypt, CN = YE1 notAfter=Feb 27 17:52:40 2027 GMT 
+-- https://administradorrecetario.etmk.cl/
+   HTTP: 200   tras seguir redirección: 200
+   título: Administrador - Recetario
+   HSTS:   strict-transport-security: max-age=31536000; includeSubDomains
+   cert:   issuer=C = US, O = Let's Encrypt, CN = YE2 notAfter=Feb 27 18:54:41 2027 GMT 

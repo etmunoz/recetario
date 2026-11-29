@@ -2,7 +2,7 @@
 > **Archivo:** `CONVENCIONES.md`  
 > **Objetivo:** Convenciones de desarrollo del Recetario (encabezado de archivos + registro de prompts + commits)  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261117 1430 · **Última modificación:** 20261127 1245
+> **Creación:** 20261117 1430 · **Última modificación:** 20261129 1945
 <!--/encabezado-grupo-->
 
 # Convenciones de desarrollo — Recetario
@@ -66,21 +66,26 @@ uv run python tools/aplicar_encabezados.py           # aplica/actualiza en todo 
 uv run python tools/aplicar_encabezados.py --check    # falla si algún archivo no tiene encabezado
 ```
 
-## 2. Registro de prompts y salidas (obligatorio)
+## 2. Bitácora: prompts, resultados y evidencias (ESTRICTO)
 
-Cada prompt que ejecutamos se archiva, junto con su salida completa, con **numeración correlativa**:
+Cada cambio deja **tres cosas**, con el mismo número correlativo de cuatro dígitos y el mismo slug:
 
-- Prompt → `prompts_ejecutados/prompt_NNN.md`
-- Salida → `respuestas/salida_NNN.md`
+| Carpeta | Archivo | Qué guarda |
+|---|---|---|
+| `prompts_ejecutados/` | `NNNN-slug.md` | La instrucción ejecutada, tal como se dio |
+| `resultados/` | `NNNN-slug.md` | Qué se hizo: archivos tocados, decisiones, verificación, estado y pendientes |
+| `evidencias/` | `NNNN-slug/` | **La prueba**: salidas literales de comandos reales |
 
 Reglas:
 
-- **Mismo número** `NNN` para el prompt y su salida. La numeración **empieza en `000`** en este repo;
-  `000` corresponde al **prompt inicial de arranque** (`prompt_000.md`) y su salida (`salida_000.md`).
-- Ambos llevan el **encabezado de grupo** (bloque `<!--encabezado-grupo-->`).
-- La **salida** guarda: enlace al prompt, **archivos tocados**, salida/resultado real, **estado** y
-  **pendientes**. Debe ser **completa y fiel** (lo probado, lo pendiente y lo simulado, por separado).
-- Si un prompt genera un PDF para compartir, se guarda junto al `.md` como `prompt_NNN.pdf`.
+- **Las tres, siempre.** Un cambio sin su evidencia no está terminado. No es una recomendación.
+- **Mismo `NNNN` y mismo slug** en las tres carpetas, para que se encuentren entre sí.
+- Los dos `.md` llevan el **encabezado de grupo**.
+- El **resultado** debe ser **completo y fiel**: lo probado, lo pendiente y lo que quedó sin verificar,
+  por separado. Si algo falló, se dice.
+- La **evidencia** es la salida literal de un comando reproducible, con su encabezado de contexto
+  (ver [`evidencias/README.md`](evidencias/README.md)). **Nunca contiene secretos.**
+- Si un prompt genera un PDF para compartir, se guarda junto al `.md` como `NNNN-slug.pdf`.
 
 ## 3. Commits y ramas
 
