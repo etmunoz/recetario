@@ -151,7 +151,7 @@ code{font-family:'"'"'JetBrains Mono'"'"',monospace;font-size:12px;color:#c9d2ff
       <div id="chat"><div class="empty">Escribe una pregunta — el supervisor la enviará al agente<br>que corresponda (recetas de cocina chilena, ingredientes, costeo y nutrición).</div></div>
       <form class="composer" id="form" autocomplete="off">
         <button type="button" id="mic" class="micbtn" title="Hablar">🎤</button>
-        <input id="inp" placeholder="¿Qué clima hará hoy en Valdivia?" />
+        <input id="inp" placeholder="¿Cuánto cuesta un pastel de choclo para 12 personas?" />
         <button id="btn" type="submit">Enviar</button>
       </form>
     </div>

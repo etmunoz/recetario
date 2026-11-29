@@ -401,3 +401,179 @@ def recetas_por_restriccion(restriccion: str, personas: int = 4, umbral_clp: int
     if not salida:
         return {"restriccion": r, "recetas": [], "nota": "No encontré recetas que cumplan esa restricción."}
     return {"restriccion": r, "personas": personas, "recetas": salida}
+
+
+# ── administración del catálogo (CRUD del sitio de administración) ───────────────────────────────
+# El catálogo es DATO PARAMÉTRICO: precios, kcal, grupos, alérgenos y las recetas mismas se editan
+# desde `administradorrecetario.etmk.cl` (src/canales/admin.py), sin tocar código ni desplegar.
+# Estas funciones validan y escriben; la capa HTTP solo presenta.
+
+_MAX_NOMBRE = 80
+
+
+def _texto(valor, maximo: int = _MAX_NOMBRE) -> str:
+    """Normaliza un texto de formulario: recorta espacios y limita el largo."""
+    return (valor or "").strip()[:maximo]
+
+
+def _numero(valor, minimo: float = 0.0):
+    """Convierte a float validando el mínimo. Salida: float o None si no es número válido."""
+    try:
+        n = float(str(valor).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    return n if n >= minimo else None
+
+
+def listar_ingredientes() -> list[dict]:
+    """Objetivo: todos los ingredientes con sus parámetros, para administrarlos.
+    Entradas: ninguna. Salida: list[dict] ordenada por nombre."""
+    asegurar_bd()
+    with _conn() as db:
+        return [dict(r) for r in db.execute(
+            "SELECT nombre, unidad, precio_clp, kcal, grupo, apto_vegetariano, apto_vegano, alergenos "
+            "FROM ingredientes ORDER BY nombre").fetchall()]
+
+
+def usos_de_ingrediente(nombre: str) -> list[str]:
+    """Objetivo: recetas que usan un ingrediente (para no borrarlo y dejarlas inconsistentes).
+    Entradas: nombre (str). Salida: list[str] — nombres de receta."""
+    asegurar_bd()
+    with _conn() as db:
+        return [r["receta"] for r in db.execute(
+            "SELECT receta FROM receta_items WHERE ingrediente = %s ORDER BY receta", (nombre,)).fetchall()]
+
+
+def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str = "otro",
+                        apto_vegetariano=1, apto_vegano=1, alergenos: str = "") -> dict:
+    """Objetivo: crear o actualizar un ingrediente con todos sus parámetros.
+    Entradas: nombre y unidad (texto), precio_clp y kcal (número ≥ 0), grupo (de GRUPOS),
+    apto_vegetariano/apto_vegano (0|1), alergenos (CSV libre, p. ej. 'gluten,lactosa').
+    Salida: dict — {ok: True, nombre} o {ok: False, error}."""
+    nombre, unidad = _texto(nombre), _texto(unidad, 20)
+    precio, kc = _numero(precio_clp), _numero(kcal)
+    grupo = _texto(grupo, 20) or "otro"
+    if not nombre:
+        return {"ok": False, "error": "El nombre es obligatorio."}
+    if not unidad:
+        return {"ok": False, "error": "La unidad es obligatoria (g, ml, unidad, diente…)."}
+    if precio is None:
+        return {"ok": False, "error": "El precio debe ser un número mayor o igual a 0."}
+    if kc is None:
+        return {"ok": False, "error": "Las kcal deben ser un número mayor o igual a 0."}
+    if grupo not in GRUPOS:
+        return {"ok": False, "error": f"Grupo inválido. Opciones: {', '.join(GRUPOS)}."}
+    # vegano implica vegetariano: si no es apto vegetariano, tampoco puede ser vegano
+    veg = 1 if str(apto_vegetariano) in ("1", "True", "true", "on") else 0
+    vegano = 1 if str(apto_vegano) in ("1", "True", "true", "on") else 0
+    if vegano and not veg:
+        return {"ok": False, "error": "Si no es apto vegetariano, no puede ser apto vegano."}
+    alerg = ",".join(sorted({a.strip().lower() for a in (alergenos or "").split(",") if a.strip()}))
+    asegurar_bd()
+    with _conn() as db:
+        db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                   "apto_vegetariano, apto_vegano, alergenos) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "
+                   "ON CONFLICT (nombre) DO UPDATE SET unidad=EXCLUDED.unidad, "
+                   "precio_clp=EXCLUDED.precio_clp, kcal=EXCLUDED.kcal, grupo=EXCLUDED.grupo, "
+                   "apto_vegetariano=EXCLUDED.apto_vegetariano, apto_vegano=EXCLUDED.apto_vegano, "
+                   "alergenos=EXCLUDED.alergenos",
+                   (nombre, unidad, precio, kc, grupo, veg, vegano, alerg))
+    return {"ok": True, "nombre": nombre}
+
+
+def borrar_ingrediente(nombre: str) -> dict:
+    """Objetivo: borrar un ingrediente, siempre que ninguna receta lo use.
+    Entradas: nombre (str). Salida: dict — {ok} o {ok: False, error, usos}."""
+    nombre = _texto(nombre)
+    usos = usos_de_ingrediente(nombre)
+    if usos:
+        return {"ok": False, "usos": usos,
+                "error": f"No se puede borrar: lo usan {len(usos)} receta(s) ({', '.join(usos[:3])}"
+                         f"{'…' if len(usos) > 3 else ''}). Quita primero el ingrediente de esas recetas."}
+    with _conn() as db:
+        cur = db.execute("DELETE FROM ingredientes WHERE nombre = %s", (nombre,))
+        if cur.rowcount == 0:
+            return {"ok": False, "error": f"No existe el ingrediente «{nombre}»."}
+    return {"ok": True}
+
+
+def guardar_receta(nombre: str, porciones_base, descripcion: str = "") -> dict:
+    """Objetivo: crear o actualizar la cabecera de una receta.
+    Entradas: nombre (str), porciones_base (entero ≥ 1), descripcion (str).
+    Salida: dict — {ok: True, nombre} o {ok: False, error}."""
+    nombre = _texto(nombre)
+    desc = _texto(descripcion, 300)
+    porciones = _numero(porciones_base, 1)
+    if not nombre:
+        return {"ok": False, "error": "El nombre de la receta es obligatorio."}
+    if porciones is None:
+        return {"ok": False, "error": "Las porciones base deben ser un número mayor o igual a 1."}
+    asegurar_bd()
+    with _conn() as db:
+        db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s) "
+                   "ON CONFLICT (nombre) DO UPDATE SET porciones_base=EXCLUDED.porciones_base, "
+                   "descripcion=EXCLUDED.descripcion", (nombre, int(porciones), desc))
+    return {"ok": True, "nombre": nombre}
+
+
+def borrar_receta(nombre: str) -> dict:
+    """Objetivo: borrar una receta junto con sus ingredientes asociados.
+    Entradas: nombre (str). Salida: dict — {ok} o {ok: False, error}."""
+    nombre = _texto(nombre)
+    asegurar_bd()
+    with _conn() as db:
+        db.execute("DELETE FROM receta_items WHERE receta = %s", (nombre,))
+        cur = db.execute("DELETE FROM recetas WHERE nombre = %s", (nombre,))
+        if cur.rowcount == 0:
+            return {"ok": False, "error": f"No existe la receta «{nombre}»."}
+    return {"ok": True}
+
+
+def guardar_item(receta: str, ingrediente: str, cantidad) -> dict:
+    """Objetivo: fijar la cantidad de un ingrediente dentro de una receta (lo crea o lo actualiza).
+    Entradas: receta e ingrediente (deben existir), cantidad (número > 0, en la unidad del ingrediente).
+    Salida: dict — {ok} o {ok: False, error}."""
+    receta, ingrediente = _texto(receta), _texto(ingrediente)
+    cant = _numero(cantidad)
+    if cant is None or cant <= 0:
+        return {"ok": False, "error": "La cantidad debe ser un número mayor que 0."}
+    asegurar_bd()
+    with _conn() as db:
+        if not db.execute("SELECT 1 AS x FROM recetas WHERE nombre = %s", (receta,)).fetchone():
+            return {"ok": False, "error": f"No existe la receta «{receta}»."}
+        if not db.execute("SELECT 1 AS x FROM ingredientes WHERE nombre = %s", (ingrediente,)).fetchone():
+            return {"ok": False, "error": f"No existe el ingrediente «{ingrediente}»."}
+        # sin clave primaria en receta_items: se reemplaza la fila (sirve igual en PostgreSQL e InMem)
+        db.execute("DELETE FROM receta_items WHERE receta = %s AND ingrediente = %s", (receta, ingrediente))
+        db.execute("INSERT INTO receta_items (receta, ingrediente, cantidad) VALUES (%s,%s,%s)",
+                   (receta, ingrediente, cant))
+    return {"ok": True}
+
+
+def borrar_item(receta: str, ingrediente: str) -> dict:
+    """Objetivo: quitar un ingrediente de una receta.
+    Entradas: receta, ingrediente. Salida: dict — {ok} o {ok: False, error}."""
+    asegurar_bd()
+    with _conn() as db:
+        cur = db.execute("DELETE FROM receta_items WHERE receta = %s AND ingrediente = %s",
+                         (_texto(receta), _texto(ingrediente)))
+        if cur.rowcount == 0:
+            return {"ok": False, "error": "Ese ingrediente no estaba en la receta."}
+    return {"ok": True}
+
+
+def resumen_catalogo() -> dict:
+    """Objetivo: cifras del catálogo para el panel de administración.
+    Entradas: ninguna. Salida: dict — {ingredientes, recetas, items, backend, esquema, sin_parametros}."""
+    asegurar_bd()
+    with _conn() as db:
+        n_i = db.execute("SELECT COUNT(*) AS n FROM ingredientes").fetchone()["n"]
+        n_r = db.execute("SELECT COUNT(*) AS n FROM recetas").fetchone()["n"]
+        n_it = db.execute("SELECT COUNT(*) AS n FROM receta_items").fetchone()["n"]
+        sin_p = db.execute("SELECT COUNT(*) AS n FROM ingredientes WHERE kcal = 0").fetchone()["n"]
+        huerf = db.execute("SELECT COUNT(*) AS n FROM recetas r WHERE NOT EXISTS "
+                           "(SELECT 1 FROM receta_items i WHERE i.receta = r.nombre)").fetchone()["n"]
+    e = _ALM.estado()
+    return {"ingredientes": n_i, "recetas": n_r, "items": n_it, "sin_kcal": sin_p,
+            "recetas_sin_ingredientes": huerf, "backend": e["backend"],
+            "durable": e["durable"], "esquema": e.get("esquema", "-")}
