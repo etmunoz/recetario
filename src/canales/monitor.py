@@ -54,7 +54,17 @@ def _banner_gemini() -> str:
         return f'<div class="aviso">Clave Gemini: OK <span style="color:#888">({ts})</span></div>'
     if g["ok"] is False:
         det = _html.escape(g.get("detalle") or "error")
-        return f'<div class="nota" style="background:#fdecea;color:#c0392b">&#9888; Clave Gemini: {det} desde {ts}. Renueva o cambia la clave en Configuracion.</div>'
+        # "sin saldo" (402) y "cuota" (429) se arreglan distinto: el aviso dice cuál es cuál.
+        if "saldo" in det.lower():
+            accion = ('Compra creditos en <b>AI Studio &rarr; Facturacion &rarr; Comprar creditos</b>. '
+                      'Esperar NO lo arregla, y el saldo es comun a todas las claves de la cuenta.')
+        elif "cuota" in det.lower() or "429" in det:
+            accion = ('Es el limite de frecuencia del nivel: suele pasarse en unos minutos. '
+                      'Si persiste, sube de nivel o usa otra clave.')
+        else:
+            accion = 'Revisa la clave en el <a href="https://administradorrecetario.etmk.cl/config">Administrador</a>.'
+        return (f'<div class="nota" style="background:#fdecea;color:#c0392b">&#9888; Clave Gemini: '
+                f'{det} &mdash; desde {ts}. {accion}</div>')
     return '<div class="nota">Clave Gemini: sin uso aun.</div>'
 
 

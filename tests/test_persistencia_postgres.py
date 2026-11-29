@@ -135,3 +135,35 @@ def test_escrituras_de_usuarios_rechazadas_sin_postgres(monkeypatch):
     assert usuarios.crear("otra", "clave-inicial-1") is False
     assert usuarios.cambiar_rol("ana", "admin") is False
     assert usuarios.borrar("ana") is False
+
+
+def test_clasificacion_de_errores_de_gemini(monkeypatch):
+    """Distinguir 'sin saldo' (402, hay que comprar créditos) de 'cuota' (429, se pasa solo).
+
+    El saldo prepago no se puede consultar por API: el 402 es la única señal programática de que la
+    cuenta llegó a cero, así que clasificarlo bien es lo que evita un diagnóstico equivocado."""
+    from src.config import estado
+
+    # sin saldo -> hay que comprar créditos
+    for texto in ("402 Payment Required",
+                  "google.api_core.exceptions.PaymentRequired: 402 Payment Required",
+                  "Your prepay balance is insufficient",
+                  "billing account has no credit",
+                  "Error: billing is not enabled for this project"):
+        assert estado.motivo(texto) == "saldo", texto
+
+    # cuota -> se pasa solo
+    for texto in ("429 RESOURCE_EXHAUSTED",
+                  "Quota exceeded for quota metric 'Generate requests'",
+                  "rate limit reached"):
+        assert estado.motivo(texto) == "cuota", texto
+
+    # un 402 suelto sin contexto de pago no se toma como falta de saldo
+    assert estado.motivo("el modelo devolvió 402 tokens de entrada") == ""
+    assert estado.motivo("TimeoutError: connection reset") == ""
+    assert estado.motivo("") == ""
+
+    # es_cuota() sigue sirviendo de atajo para "la clave tiene un problema"
+    assert estado.es_cuota("402 Payment Required") is True
+    assert estado.es_cuota("429 RESOURCE_EXHAUSTED") is True
+    assert estado.es_cuota("TimeoutError") is False

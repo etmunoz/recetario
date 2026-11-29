@@ -156,12 +156,21 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
             {"messages": [HumanMessage(content=c.pregunta)], "agente_previo": agente_previo,
              "usuario": (x_usuario or "")}, cfg)
     except Exception as e:  # noqa: BLE001
-        if estado.es_cuota(str(e)):
-            estado.set_gemini(False, "cuota/tokens agotados")
+        _motivo = estado.motivo(str(e))
+        if _motivo == "saldo":
+            estado.set_gemini(False, "sin saldo (402): la cuenta de facturación se quedó sin créditos")
+            return {"sesion": sesion, "error": "gemini_saldo", "elegido": None, "motivo": None,
+                    "origen": "error", "ruta": [],
+                    "respuesta": "⚠️ La cuenta de Gemini se quedó **sin créditos** (402). No se arregla "
+                                 "esperando: el administrador debe comprar créditos en AI Studio → "
+                                 "Facturación → Comprar créditos."}
+        if _motivo == "cuota":
+            estado.set_gemini(False, "cuota/límite de frecuencia agotado (429)")
             return {"sesion": sesion, "error": "gemini_cuota", "elegido": None, "motivo": None,
                     "origen": "error", "ruta": [],
-                    "respuesta": "⚠️ La clave de Gemini se quedó sin tokens o cuota. El administrador debe "
-                                 "renovarla o cambiarla en la configuración del monitor (/config)."}
+                    "respuesta": "⚠️ Se alcanzó el **límite de frecuencia** de la clave de Gemini (429). "
+                                 "Suele pasarse en unos minutos; si persiste, el administrador puede "
+                                 "revisar el nivel de la cuenta o cambiar la clave en el administrador."}
         return {"sesion": sesion, "error": "interno", "elegido": None, "motivo": None, "origen": "error",
                 "ruta": [], "respuesta": "Ocurrió un error procesando la consulta. Intenta nuevamente."}
     estado.set_gemini(True, "ok")

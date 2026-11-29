@@ -1,6 +1,6 @@
 # --8<-- encabezado-grupo
 # Archivo: src/config/estado.py
-# Objetivo: Estado runtime de la clave Gemini (p. ej. cuota/tokens agotados) en PostgreSQL, para avisar por la web.
+# Objetivo: Estado runtime de la clave Gemini (sin saldo 402 / cuota 429) en PostgreSQL, para avisar por la web.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1850
 # Última modificación: 20261129 1609
@@ -27,14 +27,42 @@ load_dotenv()
 
 _TZ = ZoneInfo("America/Santiago")
 
-_PATRONES = ("quota", "resource_exhausted", "resourceexhausted", "429", "rate limit",
-             "exceeded", "insufficient", "sin cuota")
+# Dos fallas distintas de la clave, que se arreglan de maneras distintas y no hay que confundir:
+#
+#   SALDO  -> la cuenta de facturación se quedó sin créditos prepagados. Gemini responde
+#             **402 Payment Required** y NO se arregla esperando: hay que comprar créditos.
+#             El saldo no se puede consultar por API (solo se ve en AI Studio -> Facturación);
+#             este 402 es la única señal programática de que llegó a cero.
+#   CUOTA  -> se excedió el límite de frecuencia del nivel (429 / RESOURCE_EXHAUSTED). Se pasa solo
+#             al rato, o se sube de nivel.
+_PATRONES_SALDO = ("payment required", "402 payment", "prepay", "prepaid", "billing account",
+                   "insufficient credit", "out of credit", "sin saldo", "billing_not_active",
+                   "billing is not enabled")
+_PATRONES_CUOTA = ("quota", "resource_exhausted", "resourceexhausted", "429", "rate limit",
+                   "exceeded", "insufficient", "sin cuota")
+_PISTAS_402 = ("payment", "billing", "credit", "saldo")
+
+
+def motivo(texto: str) -> str:
+    """Objetivo: clasificar el error del proveedor.
+    Entradas: texto (str) — la excepción en texto.
+    Salida: 'saldo' si la cuenta se quedó sin créditos (402), 'cuota' si es límite de frecuencia,
+    '' si no parece ninguno de los dos."""
+    t = (texto or "").lower()
+    if any(p in t for p in _PATRONES_SALDO):
+        return "saldo"
+    # "402" suelto es ambiguo (podría ser un número cualquiera): se exige contexto de pago.
+    if "402" in t and any(p in t for p in _PISTAS_402):
+        return "saldo"
+    if any(p in t for p in _PATRONES_CUOTA):
+        return "cuota"
+    return ""
 
 
 def es_cuota(texto: str) -> bool:
-    """Objetivo: True si el texto de error parece de cuota/tokens agotados."""
-    t = (texto or "").lower()
-    return any(p in t for p in _PATRONES)
+    """Objetivo: True si el error es de la clave (sin saldo o sin cuota), no del código.
+    Para distinguir cuál de los dos, usar `motivo()`."""
+    return motivo(texto) != ""
 
 
 def _ddl(idcol: str) -> list[str]:  # noqa: ARG001 - esta tabla no lleva id autoincremental
