@@ -22,14 +22,19 @@ recetario debe entregar**. Este documento contrasta ese requerimiento con lo que
 |---|---|---|
 | ✅ Cumplidos | **6** | El núcleo de costeo y las restricciones vegetariana/vegana |
 | 🟡 Parciales | **8** | Existe la pieza, falta el contrato con el cliente o un dato |
-| ❌ Ausentes | **13** | Sobre todo: el cliente de catering, la caducidad y la trazabilidad |
-| | **27 en total** | Derivados del punto 6 y de la arquitectura que lo rodea |
+| ❌ Ausentes | **20** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
+| | **34 en total** | Derivados del punto 6 y de la arquitectura que lo rodea |
 
 **El hallazgo de fondo:** hoy el recetario es un **catálogo que responde consultas**. El punto 6 exige
-un sistema que **entrega recetas contra el requerimiento de un cliente concreto**. Falta la pieza
-central —**el cliente de catering y su requerimiento versionado**— y de ella cuelga más de la mitad de
-lo que falta. Sin esa pieza, tres de los cinco riesgos **críticos** del auditor son *indetectables por
-construcción*: no hay contra qué contrastar.
+un sistema que **entrega recetas contra el requerimiento de un cliente concreto**, y que esa entrega
+pueda ser retenida, bloqueada o aprobada. Faltan **dos piezas centrales**, y de ellas cuelga casi todo
+lo demás:
+
+1. **El cliente de catering y su requerimiento versionado** — sin él, tres de los cinco riesgos
+   **críticos** son *indetectables por construcción*: no hay contra qué contrastar.
+2. **El objeto «entrega»** — una receta concreta, versionada, para un cliente, con estado. Sin él, el
+   flujo de la Figura 4 no tiene dónde aplicarse: no se puede retener ni bloquear lo que nunca se
+   entregó formalmente (§6).
 
 ---
 
@@ -96,7 +101,29 @@ puede pausarlos. Eso impone requisitos al recetario, no solo al auditor.
 
 ---
 
-## 6. Lo que ya está y conviene no perder de vista
+## 6. El ciclo de vida del hallazgo (Figura 4) — lo que nos exige a nosotros
+
+La figura no es solo una tabla de severidades: describe **qué le pasa a una receta** después de ser
+auditada. Y cada caja de ese flujo supone algo del lado del agente auditado. Hoy **no suponemos nada de
+eso**, porque el recetario no tiene el concepto de *entrega*: responde una consulta y la conversación
+termina.
+
+| # | Lo que el flujo supone | Hoy | Brecha |
+|---|---|---|---|
+| D1 | *"Hallazgo en una receta, con traza, regla aplicada y evidencia"* → la receta entregada es un **artefacto identificable** al que un hallazgo puede apuntar | ❌ | La respuesta es texto en un chat o en un correo. No hay un objeto «receta entregada» con identificador |
+| D2 | *"Kill switch: receta **bloqueada**"* y *"**receta retenida**"* → la entrega tiene **estado**, y un estado puede impedir que llegue al catering | ❌ | No hay estados de entrega. Nada puede retenerse porque nada se «entrega» formalmente |
+| D3 | *"agente pausado en segundos"* → el agente **consulta la bandera** antes de actuar | ❌ | Mismo vacío que N2. Sin esto, el kill switch del auditor no tiene efecto sobre nosotros |
+| D4 | *"Redis cuenta las repeticiones **por agente**"* y *"**scorecard por agente**"* → cada traza lleva **identidad del agente** e **id único** para deduplicar | ❌ | No emitimos trazas; cuando las emitamos, deben traer id de agente e id único de evento |
+| D5 | *"Ticket al **dueño** del agente, con **plazo de cierre**"* → hay un dueño identificable y un canal de ida y vuelta | ❌ | No existe la figura del dueño por agente ni un canal para recibir tickets |
+| D6 | *"La versión corregida **vuelve a pasar** por el auditor antes de entregarse"* → la receta se **versiona** y hay reproceso | ❌ | No hay versiones de una receta entregada, ni flujo de corrección y reenvío |
+| D7 | *"Aviso al cliente de catering: la receta afectada **no se usa** hasta su corrección"* | ❌ | Depende del cliente (fase 1) y del estado de entrega (D2). Además exige un **contacto** por cliente: hoy solo hay una allowlist de correos sin dueño |
+
+**Lo que esto cambia en el diagnóstico.** La brecha no es solo de *datos* (diabéticos, caducidad,
+presupuesto). Es también de **modelo**: falta el objeto **entrega** —una receta concreta, versionada,
+para un cliente, en una fecha, con un estado— que es lo que el auditor fiscaliza y lo que el flujo
+retiene, bloquea o aprueba. Sin ese objeto, el recetario no es auditable aunque tuviera todos los datos.
+
+## 7. Lo que ya está y conviene no perder de vista
 
 No todo es brecha. El punto 6 exige tres cosas que el sistema **ya hace bien**, y son el núcleo:
 
@@ -110,7 +137,7 @@ Ese último punto importa más de lo que parece: que los parámetros sean editab
 quede registrado es justo lo que permite responderle a un auditor *por qué* una receta costó lo que
 costó en una fecha dada.
 
-## 7. Qué haría falta, en orden
+## 8. Qué haría falta, en orden
 
 Propuesta de secuencia. El orden no es por dificultad sino por **riesgo que cierra**.
 
@@ -119,8 +146,8 @@ Propuesta de secuencia. El orden no es por dificultad sino por **riesgo que cier
 | **1 · El cliente de catering** | Entidad `cliente` con su requerimiento versionado: presupuesto por persona, restricciones de su población, alérgenos declarados, formato y plazo de entrega. Administrable desde el sitio de administración | Desbloquea C1, A1, B1, V1 y N6. **Es la pieza de la que cuelga todo lo demás** |
 | **2 · Seguridad alimentaria** | Azúcares y carbohidratos por ingrediente (diabéticos); vida útil y condiciones de conservación; fecha del evento; marca de contaminación cruzada | Cierra C2, C3, C5 — los críticos que hoy son indetectables |
 | **3 · Fidelidad del costeo** | Mermas por ingrediente; fecha de actualización de cada precio con política de vigencia; proporciones explícitas en la salida | Cierra A2, A4, A5 |
-| **4 · La receta como entregable** | Menú (pedido con varios platos); pasos de preparación; emplatado; formato de salida por cliente | Cierra M1, M3, V2, V3 |
-| **5 · Ser auditable** | Traza estructurada por consulta (prompt, respuesta, herramientas, tokens, latencia, versión del agente) hacia un destino que el auditor consuma; kill switch consultable; enmascarado de PII; receta entregada como artefacto | Cierra N1, N2, N3, N4, N5 |
+| **4 · La receta como entregable** | **El objeto `entrega`**: receta concreta para un cliente, con identificador, versión, fecha y **estado** (borrador · entregada · retenida · bloqueada). Encima: menú con varios platos, pasos de preparación, emplatado y formato de salida por cliente | Cierra M1, M3, V2, V3, **D1, D2, D6, D7** |
+| **5 · Ser auditable** | Traza estructurada por consulta (id único, identidad del agente, prompt, respuesta, herramientas, tokens, latencia, versión del código) hacia un destino que el auditor consuma; **kill switch consultable antes de actuar**; enmascarado de PII; dueño del agente declarado | Cierra N1–N5, **D3, D4, D5** |
 
 **Dos decisiones que conviene tomar temprano**, porque condicionan el diseño:
 
