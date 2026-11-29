@@ -334,7 +334,7 @@ def _usuario_sesion(headers):
     for part in headers.get("Cookie", "").split(";"):
         if "=" in part:
             k, v = part.strip().split("=", 1)
-            if k == "t2sid":
+            if k == "recsid":
                 ses = SESIONES.get(v)
                 if ses and (time.time() - ses["ts"]) < SESION_TTL:
                     return ses["usuario"]
@@ -397,7 +397,7 @@ def _pagina_admin(usuario):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "t2c2"  # no revelar BaseHTTP/Python en la cabecera Server
+    server_version = "recetario"  # no revelar BaseHTTP/Python en la cabecera Server
     sys_version = ""
 
     def end_headers(self):
@@ -450,14 +450,14 @@ class Handler(BaseHTTPRequestHandler):
             for part in self.headers.get("Cookie", "").split(";"):
                 if "=" in part:
                     k, v = part.strip().split("=", 1)
-                    if k == "t2sid":
+                    if k == "recsid":
                         _ses = SESIONES.pop(v, None)
                         if _ses:
                             try:
                                 memoria.registrar_evento(_ses["usuario"], "logout")
                             except Exception:  # noqa: BLE001
                                 pass
-            return self._redirect("/login", cookie="t2sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure")
+            return self._redirect("/login", cookie="recsid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure")
         usuario = _usuario_sesion(self.headers)
         if not usuario:
             if ruta.startswith("/api/"):
@@ -506,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
                     pass
                 tok = _nueva_sesion(u)
                 destino = "/cambiar-clave" if usuarios.debe_cambiar(u) else "/"
-                return self._redirect(destino, cookie="t2sid=" + tok + "; Path=/; HttpOnly; SameSite=Lax; Secure")
+                return self._redirect(destino, cookie="recsid=" + tok + "; Path=/; HttpOnly; SameSite=Lax; Secure")
             _fallo(u)
             time.sleep(0.5)
             return self._html(401, _pagina_login("Usuario o clave incorrectos."))
