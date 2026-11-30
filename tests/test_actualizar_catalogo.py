@@ -146,3 +146,40 @@ def test_unir_alergenos_suma_y_nunca_quita():
         assert "gluten" in ing[nombre] or nombre == "mayonesa", ing[nombre]
     # Y nunca se quita: todo lo que estaba sigue estando.
     assert "huevo" in ing["mayonesa"] and "gluten" in ing["vienesa"]
+
+
+def test_corrige_la_aptitud_porque_es_un_hecho_no_una_preferencia():
+    """Defecto real, vivo en producción el 2026-11-30: `manteca` tenía apto_vegetariano=1 —el código
+    viejo sólo marcaba como no vegetariano su conjunto CARNICOS, y la manteca no estaba ahí, sólo en
+    ANIMALES— y el sistema ofrecía 5 recetas con manteca de cerdo **como vegetarianas**.
+
+    La herramienta no pisa precios ni kcal, que son dato de quien administra. Una aptitud NO es eso:
+    la manteca es de cerdo y no es vegetariana, se mire como se mire."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        _como_estaba_la_vps(db)
+        # Como quedó en la VPS: la manteca, apta para vegetarianos.
+        db.execute("UPDATE ingredientes SET apto_vegetariano=1, apto_vegano=0 WHERE nombre='manteca'")
+        p = _plan(db)
+        assert ("manteca", (1, 0), (0, 0)) in p["aptitudes_a_corregir"], p["aptitudes_a_corregir"]
+        _aplicar(db, p)
+        f = db.execute("SELECT apto_vegetariano, apto_vegano FROM ingredientes "
+                       "WHERE nombre='manteca'").fetchone()
+        assert (f["apto_vegetariano"], f["apto_vegano"]) == (0, 0), dict(f)
+
+    # Y el efecto que importa: las recetas con manteca dejan de ofrecerse como vegetarianas.
+    ofrecidas = {x["receta"] for x in bd.recetas_por_restriccion("vegetariano", 4).get("recetas", [])}
+    con_manteca = {r for r, (_, _, items) in bd.RECETAS.items() if any(i == "manteca" for i, _ in items)}
+    assert con_manteca, "la prueba no mide nada si ninguna receta usa manteca"
+    assert not (ofrecidas & con_manteca), \
+        f"se ofrecen como vegetarianas recetas con manteca de cerdo: {ofrecidas & con_manteca}"
+
+
+def test_no_tocar_aptitudes_las_deja_como_estan():
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        _como_estaba_la_vps(db)
+        db.execute("UPDATE ingredientes SET apto_vegetariano=1, apto_vegano=0 WHERE nombre='manteca'")
+        _aplicar(db, _plan(db), sin_aptitudes=True)
+        f = db.execute("SELECT apto_vegetariano FROM ingredientes WHERE nombre='manteca'").fetchone()
+        assert f["apto_vegetariano"] == 1, "con --no-tocar-aptitudes no debe cambiarla"
