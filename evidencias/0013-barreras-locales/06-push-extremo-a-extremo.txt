@@ -1,0 +1,7 @@
+# Prueba de extremo a extremo: push REAL contra un remoto de prueba.
+# Se afirma QUE RAMAS existen en el remoto, no se busca una cadena en la salida:
+# un grep que no encuentra nada es indistinguible de un exito.
+  remoto: []  partida (esperado vacio)
+  remoto: []  1) push a main -> esperado vacio (FRENADO)
+  remoto: [mia ]  2) push de rama de trabajo -> esperado 'mia' (ENTRA)
+  remoto: [main mia ]  3) push a main con excepcion -> esperado 'main mia' (ENTRA)

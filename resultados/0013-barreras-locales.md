@@ -63,6 +63,16 @@ notarlo.
 | varias refs, una es `main` | frena | **1** |
 | stdin vacio (nada que empujar) | pasa | **0** |
 
+**Y la prueba que de verdad cuenta: push real contra un remoto de prueba.** El intento de probarlo
+en la repo real no midio nada —git dijo *«Everything up-to-date»* y nunca llamo al hook, porque no
+habia nada que empujar—. Con un remoto propio y afirmando **que ramas existen en el remoto**:
+
+| Caso | Esperado en el remoto | Resultado |
+|---|---|---|
+| `git push origin main` | vacio (frenado) | **vacio** |
+| `git push -u origin mia` | `mia` | **`mia`** |
+| `RECETARIO_PERMITIR_MAIN=1 git push origin main` | `main mia` | **`main mia`** |
+
 **Control 0 del deploy:** con `core.hooksPath` sin definir, **frena** y nombra el comando que lo
 arregla. **Instalador:** corrido sobre este clon, idempotente, dejo la config igual a como estaba y
 comprobo los cinco hooks.
