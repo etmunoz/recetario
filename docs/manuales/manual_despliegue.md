@@ -125,7 +125,10 @@ y deja **solo 2 agentes**.
 # 1) EnvironmentFile con los secretos (NO versionado)
 sudo cp deploy/recetario.env.example /etc/recetario.env
 sudo nano /etc/recetario.env           # completar valores reales
-sudo chown root:client1 /etc/recetario.env && sudo chmod 640 /etc/recetario.env   # grupo client1: web6 lo lee
+sudo chown root:root /etc/recetario.env && sudo chmod 600 /etc/recetario.env
+# 600 y NO 640 con grupo client1: ese grupo incluye www-data, que sirve los otros 15 sitios del
+# host, y cualquiera de ellos podria leer las claves. systemd lee el EnvironmentFile como root
+# antes de bajar a User=web6, asi que los servicios funcionan igual. Ver manual_riesgos R-01.
 
 # 2) Instalar los units
 sudo cp deploy/systemd/recetario-*.service /etc/systemd/system/

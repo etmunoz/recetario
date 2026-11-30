@@ -1,0 +1,22 @@
+# R-01: permisos, y que los servicios siguen funcionando
+  ls -l /etc/recetario.env
+-rw------- 1 root root 1754 Nov 30 13:21 /etc/recetario.env
+
+  ¿web6 puede leerlo? no — correcto
+
+  servicios:
+    recetario-langgraph      active
+    recetario-fichas         active
+    recetario-api            active
+    recetario-web            active
+    recetario-monitor        active
+    recetario-admin          active
+
+  claves criticas en el entorno del proceso: 4 de 4
+  /salud: {"estado":"ok"}
+  /agentes sin API_KEY: 401
+
+  sitios publicos:
+    https://recetario.etmk.cl                  302
+    https://monitorrecetario.etmk.cl           200
+    https://administradorrecetario.etmk.cl     200

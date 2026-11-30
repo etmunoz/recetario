@@ -1,0 +1,12 @@
+# Recuento de riesgos, contado mecanicamente
+  secciones: abiertos=8 mitigados=8 aceptados=2 total=18
+| **Abiertos** | 8 | R-02, R-03, R-04, R-05, R-06, R-07, R-11, R-18 |
+| **Mitigados** | 8 | **R-01**, R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
+| **Aceptados** | 2 | R-13, R-14 |
+
+# Ningun documento vivo sigue afirmando root:client1 640
+docs/APRENDIZAJES.md:117:  `root:client1 640` para que el usuario de shell lo leyera, hasta que se midió que el grupo `client1`
+docs/manuales/manual_riesgos.md:172:`/etc/recetario.env` era `root:client1` modo **640**, y `client1` incluye **`www-data`** — el usuario
+
+# Y el documento CONGELADO no se toco
+  ok: docs/adopcion_ingenieria.md intacto

@@ -126,7 +126,9 @@ los dos lados, manda la del entorno.
   entrar la primera vez.
 - Las claves se guardan con **PBKDF2 + salt**; nunca en claro, ni en la base ni en los logs.
 - Hay anti-fuerza-bruta: 6 intentos fallidos en 5 minutos bloquean temporalmente.
-- Desde la línea de comandos: `tools/resetear_clave.py`.
+- Desde la línea de comandos: `tools/resetear_clave.py`, **que hoy necesita `sudo`** — hacía
+  `. /etc/recetario.env` y ese archivo pasó a `root:root 600` al cerrar R-01. **El camino del sitio
+  administrador es preferible de todos modos**, porque queda registrado en el monitor.
 
 > **El login es la única excepción al fallback.** Si PostgreSQL se cae, el login sigue validando
 > contra una **caché de solo lectura**, pero **rechaza** altas, cambios de rol y resets de clave. Es a
@@ -151,7 +153,7 @@ los dos lados, manda la del entorno.
 
 | Secreto | Dónde vive |
 |---|---|
-| Todos los del servicio | `/etc/recetario.env`, `root:client1`, modo **640** |
+| Todos los del servicio | `/etc/recetario.env`, **`root:root`, modo `600`** — lo lee `systemd` como root, **nadie más** |
 | Alternativa sin `sudo` | el almacén de config, por `/config` del sitio administrador |
 | **Nunca** | el repositorio, el chat, ni un mensaje. `credenciales/` está gitignorada y excluida del despliegue |
 

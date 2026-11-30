@@ -185,7 +185,7 @@ después.
   sección y está declarada como tal. Mientras no exista, **todo valor por defecto nuevo se agrega
   donde ya viven los de su área** y se documenta en `.env.example`; no se inventa un cuarto lugar.
 - **Los secretos van en el entorno**, nunca en el código ni en el historial. En el servidor viven en
-  `/etc/recetario.env` (`root:client1`, `640`); en desarrollo en `.env`, gitignorado. Hay una segunda
+  `/etc/recetario.env` (**`root:root`, `600`**: lo lee `systemd` como root y nadie más — ver R-01); en desarrollo en `.env`, gitignorado. Hay una segunda
   vía sin `sudo`: el almacén de config, administrable en `/config` del administrador — y **el entorno
   siempre gana** sobre él.
 - **Los secretos se generan en el servidor** (`openssl rand`) y se leen enmascarados. **Nunca se
