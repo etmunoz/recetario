@@ -1,0 +1,52 @@
+=== EL FALSO POSITIVO, EN LA SALIDA REAL DE PRODUCCION ===
+
+  ⚠ 4 ingrediente(s) los declaró una persona y NO coinciden con la semilla.
+    NO se tocan — una declaración humana no se sobreescribe. Que alguien las mire:
+      · pan de completo   en la base: gluten,lactosa,soya    semilla: gluten,soya,lactosa
+      · longaniza         en la base: gluten,lactosa,soya    semilla: gluten,soya,lactosa
+      · vienesa           en la base: gluten,lactosa,soya    semilla: gluten,soya,lactosa
+      · queso parmesano   en la base: huevo,lactosa          semilla: lactosa,huevo
+
+  Los cuatro son EL MISMO CONJUNTO EN DISTINTO ORDEN. Nada estaba mal.
+
+=== LA CAUSA ===
+
+  tools/actualizar_catalogo.py comparaba CADENAS:
+
+      elif (fila["alergenos"] or "") != semilla:
+
+  La base los guarda ordenados —guardar_ingrediente() y --unir-alergenos ordenan al
+  escribir— y el CATALOGO los tiene en el orden en que alguien los escribio. El mismo
+  conjunto tenia DOS formas.
+
+=== POR QUE IMPORTA MAS DE LO QUE PARECE ===
+
+  No es un error de calculo: es una alarma que iba a sonar en CADA corrida, para siempre,
+  sobre cuatro ingredientes donde no habia nada que mirar. Una alarma que siempre suena es
+  una alarma que se aprende a ignorar — y esa seccion del reporte es justamente la que
+  dice «que alguien mire esto», en un dato de seguridad alimentaria.
+
+=== EL ARREGLO, POR LOS DOS LADOS ===
+
+  1. En el ORIGEN: _alergenos_semilla() devuelve el CSV canonico (ordenado, sin espacios),
+     igual que lo escribe guardar_ingrediente(). Asi el dato tiene UNA forma.
+  2. En la COMPARACION: se comparan conjuntos, no cadenas. Aunque el origen ya canonice,
+     una fila escrita a mano desde el administrador puede venir en cualquier orden.
+
+  Cada lado tiene su motivo propio; ninguno hace redundante al otro.
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  test_el_mismo_conjunto_en_otro_orden_no_es_una_diferencia -> FALLA con el codigo viejo
+  test_los_alergenos_de_la_semilla_salen_en_forma_canonica  -> FALLA con el codigo viejo
+
+=== EL PLAN, SIMULANDO EL ESTADO REAL DE LA VPS ===
+
+  ingredientes_nuevos        0
+  recetas_nuevas             0
+  sinonimos_nuevos           0
+  sinonimos_obsoletos        0
+  fichas_a_marcar            0
+  aptitudes_a_corregir       0
+  declarados_que_difieren    0      <- eran 4 falsos positivos
+  sinonimos_redirigidos      1      <- el unico pendiente real

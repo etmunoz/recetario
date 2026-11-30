@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1608
+# Última modificación: 20261130 1624
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -501,9 +501,13 @@ def _grupo_semilla(nombre: str) -> str:
 
 
 def _alergenos_semilla(nombre: str) -> str:
-    """Alérgenos declarados del ingrediente (CSV), leídos del CATALOGO."""
+    """Alérgenos declarados del ingrediente (CSV **canónico**: ordenado y sin espacios).
+
+    Se ordena acá, en el origen, porque `guardar_ingrediente()` también ordena al escribir: sin esto
+    el mismo conjunto tenía DOS formas —la del CATALOGO, en el orden en que alguien lo escribió, y la
+    de la base, ordenada— y cualquier comparación por cadena las veía distintas."""
     v = CATALOGO.get(nombre)
-    return v[6] if v else ""
+    return ",".join(sorted({a.strip() for a in v[6].split(",") if a.strip()})) if v else ""
 
 
 def _estado_semilla(nombre: str) -> str:

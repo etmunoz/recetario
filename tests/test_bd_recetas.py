@@ -3,7 +3,7 @@
 # Objetivo: Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1608
+# Última modificación: 20261130 1624
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor."""
@@ -521,3 +521,18 @@ def test_la_longaniza_y_la_vienesa_declaran_lo_de_un_embutido_elaborado():
         declarados = set(v[6].split(","))
         assert {"gluten", "soya", "lactosa"} <= declarados, f"«{nombre}» declara {declarados}"
         assert v[7], f"«{nombre}» es un elaborado y debe pedir la ficha del proveedor"
+
+
+def test_los_alergenos_de_la_semilla_salen_en_forma_canonica():
+    """Ordenados y sin espacios, igual que los escribe `guardar_ingrediente()`.
+
+    Sin esto el mismo conjunto tenía DOS formas —la del CATALOGO, en el orden en que alguien lo
+    escribió, y la de la base, ordenada— y cualquier comparación por cadena las veía distintas.
+    El 2026-11-30 eso hizo que la herramienta de migración reportara cuatro ingredientes como
+    «declarados por una persona y distintos de la semilla» **en cada corrida**, sin que nada
+    estuviera mal: `gluten,lactosa,soya` contra `gluten,soya,lactosa`."""
+    for nombre in bd_recetas.CATALOGO:
+        csv = bd_recetas._alergenos_semilla(nombre)  # noqa: SLF001
+        partes = [a for a in csv.split(",") if a]
+        assert partes == sorted(partes), f"«{nombre}» devuelve {csv!r}, sin ordenar"
+        assert all(a == a.strip() for a in partes), f"«{nombre}» devuelve {csv!r}, con espacios"

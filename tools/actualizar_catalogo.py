@@ -3,7 +3,7 @@
 # Objetivo: Llevar un catálogo YA POBLADO a la semilla actual sin pisar lo que editó quien administra.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1616
+# Última modificación: 20261130 1624
 # --8<-- fin-encabezado-grupo
 
 """Lleva un catálogo **ya poblado** a la semilla actual de ``bd_recetas.py``.
@@ -37,6 +37,11 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+
+def _conjunto(csv: str | None) -> set:
+    """Objetivo: el conjunto de alérgenos de un CSV, sin importar orden ni espacios."""
+    return {a.strip() for a in (csv or "").split(",") if a.strip()}
 
 
 def _plan(db) -> dict:  # noqa: ANN001, C901
@@ -86,7 +91,11 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
             p["fichas_a_marcar"].append(nombre)
         if fila["alergenos_estado"] == bd.ESTADO_SIN_DATO:
             pass  # ya está en alergenos_a_completar
-        elif (fila["alergenos"] or "") != semilla:
+        # Se comparan CONJUNTOS, no cadenas. `gluten,lactosa,soya` y `gluten,soya,lactosa` son lo
+        # mismo, y compararlos como texto producía un falso positivo PERMANENTE: cuatro ingredientes
+        # aparecían en cada corrida como «los declaró una persona y no coinciden», sin que nada
+        # estuviera mal. Una alarma que siempre suena es una alarma que se aprende a ignorar.
+        elif _conjunto(fila["alergenos"]) != _conjunto(semilla):
             # Alguien lo declaró a mano y no coincide con la semilla. NO se toca: se reporta.
             p["declarados_que_difieren"].append((nombre, fila["alergenos"] or "(ninguno)",
                                                  semilla or "(ninguno)"))
