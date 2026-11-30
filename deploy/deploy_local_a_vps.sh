@@ -107,9 +107,23 @@ fi
 
 # ---------- Despliegue ----------
 echo "Desplegando $RAMA @ $SHA ($(git log -1 --format=%s | cut -c1-60))"
-ARGS=()
-for pat in "${EXCLUIR[@]}"; do ARGS+=(--exclude "$pat"); done
-rsync -az "${ARGS[@]}" -e "ssh -o BatchMode=yes" "$RAIZ/" "$DEST"
+
+# Se sube SOLO lo VERSIONADO, filtrado por la misma lista de exclusiones.
+#
+# Motivo (2026-11-30): antes se subia el arbol de trabajo entero excluyendo una lista, y un
+# archivo gitignorado que no estuviera en esa lista se subia igual. Paso: las seis salidas
+# generadas de docs/referencias/ llegaron a la VPS y el aviso de huerfanos las encontro.
+# Agregar "docs/referencias" a la lista NO lo arreglaba — se_excluye compara SEGMENTOS de la
+# ruta y ese patron tiene una barra, asi que nunca coincide. Se probo antes de proponerlo.
+#
+# Con `git ls-files` la pregunta se invierte: ya no es "que ignorados podrian colarse" sino
+# "cual de los versionados NO va", que es la bitacora y ya esta en EXCLUIR. Y el Control 1 de
+# arriba garantiza que lo versionado esta commiteado.
+LISTA=$(mktemp)
+git ls-files | while IFS= read -r f; do se_excluye "$f" || printf '%s\n' "$f"; done > "$LISTA"
+echo "  archivos a subir: $(wc -l < "$LISTA" | tr -d ' ') (de $(git ls-files | wc -l | tr -d ' ') versionados)"
+rsync -az --files-from="$LISTA" -e "ssh -o BatchMode=yes" "$RAIZ/" "$DEST"
+rm -f "$LISTA"
 
 # Deja en la VPS QUE commit corre, para poder auditarlo despues sin adivinar.
 SELLO="$SHA $(date '+%Y-%m-%d %H:%M') $RAMA"
@@ -117,7 +131,7 @@ SELLO="$SHA $(date '+%Y-%m-%d %H:%M') $RAMA"
 ssh -o BatchMode=yes "${DEST%%:*}" "echo '$SELLO' > recetario/.desplegado" 2>/dev/null \
   || echo "Aviso: no pude escribir recetario/.desplegado en la VPS." >&2
 
-# ---------- Aviso: archivos que quedaron en la VPS y ya no estan en el repo ----------
+# ---------- Aviso: diferencias entre la VPS y el repo, en LAS DOS direcciones ----------
 # rsync NO borra: un archivo que se renombro o se elimino sigue alla para siempre. Paso dos
 # veces en dos dias (PLAN.md, CONVENCIONES.md, MEJORAS_FUTURAS.md en el paso 4; ARQUITECTURA.txt
 # en el paso 5) y las dos veces se encontro por acordarse de mirar, que es justo lo que este
@@ -135,8 +149,12 @@ ssh -o BatchMode=yes "${DEST%%:*}" "cd ${DEST#*:} 2>/dev/null && find . -type f 
     -not -name '.env*' -not -path './credenciales/*' -not -path './.langgraph_api/*' \
     -not -path './.pytest_cache/*' -not -name '.desplegado' -print" 2>/dev/null \
   | sed 's|^\./||' | LC_ALL=C sort > "$TMP_VPS"
-git ls-files | LC_ALL=C sort > "$TMP_REPO"
-HUERFANOS=$(comm -23 "$TMP_VPS" "$TMP_REPO")
+# Lo que DEBERIA estar alla: lo versionado menos lo excluido. Antes se comparaba contra
+# `git ls-files` entero, asi que la bitacora aparecia como "faltante" y el aviso era ruido.
+git ls-files | while IFS= read -r f; do se_excluye "$f" || printf '%s\n' "$f"; done \
+  | LC_ALL=C sort > "$TMP_REPO"
+HUERFANOS=$(comm -23 "$TMP_VPS" "$TMP_REPO")   # estan alla y no aca
+FALTANTES=$(comm -13 "$TMP_VPS" "$TMP_REPO")   # deberian estar alla y no estan
 rm -f "$TMP_VPS" "$TMP_REPO"
 if [ -n "$HUERFANOS" ]; then
   echo
@@ -144,6 +162,17 @@ if [ -n "$HUERFANOS" ]; then
   printf '  %s\n' $HUERFANOS >&2
   echo "  Si sobran, borralos a mano:  ssh ${DEST%%:*} 'cd ${DEST#*:} && rm <archivo>'" >&2
   echo "  (este aviso no borra nada a proposito: ver reglas §8.1)" >&2
+fi
+
+# La OTRA direccion, que es la que se olvida: impedir que la VPS tenga de mas no impide que le
+# falte. Motivo (2026-11-30): al revisar las dos direcciones aparecio que .env.example estaba
+# versionado, no excluido, y NO estaba en la VPS. El aviso de huerfanos no podia verlo porque
+# solo miraba "esta alla y no aca".
+if [ -n "$FALTANTES" ]; then
+  echo
+  echo "AVISO · estos archivos del repo NO llegaron a la VPS:" >&2
+  printf '  %s\n' $FALTANTES >&2
+  echo "  Si deberian estar, vuelve a desplegar; si no, agregalos a EXCLUIR con su motivo." >&2
 fi
 
 echo "OK · codigo desplegado a la VPS ($SHA)."

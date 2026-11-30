@@ -1,0 +1,24 @@
+# 1. La propuesta de 'dos lineas' NO funcionaba
+  con 'docs/referencias' agregado a la lista:
+  SE SUBE   docs/referencias/hallazgos.md
+  SE SUBE   docs/referencias/mapa.yaml
+  -> el filtro compara SEGMENTOS; un patron con barra nunca coincide.
+
+# 2. El arreglo real, probado contra un destino local (no la VPS)
+  en la lista: 136 de 255 versionados
+  transferidos: 136
+  lo que NO debia llegar:
+    ok no llego: .env
+    ok no llego: credenciales
+    ok no llego: .venv
+    ok no llego: prompts_ejecutados
+    ok no llego: resultados
+    ok no llego: evidencias
+    ok no llego: docs/referencias/hallazgos.md
+  lo que SI:
+    ok llego: src/canales/web.py
+    ok llego: .env.example
+    ok llego: docs/referencias/mapa.yaml
+
+# 3. El quinto error de medicion: zsh no divide por IFS, bash si
+  la misma prueba en zsh dio 255 transferidos (mal); con bash, 136 (correcto).
