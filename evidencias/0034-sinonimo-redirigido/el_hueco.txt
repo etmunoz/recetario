@@ -1,0 +1,36 @@
+=== EL TERCER HUECO, REPRODUCIDO ===
+
+Con la herramienta ANTERIOR, sobre una base donde «dulce de leche» apunta al destino viejo:
+
+  el plan ve que cambio de destino?
+    en sinonimos_nuevos    : False
+    en sinonimos_obsoletos : False
+  tras aplicar, «dulce de leche» -> 'leche condensada'
+  la semilla dice               -> 'manjar'
+
+=== LOS TRES HUECOS SON EL MISMO ERROR ===
+
+  La herramienta comparaba la semilla con la base en UNA direccion por vez:
+    · lo que falta en la base   -> sinonimos_nuevos, ingredientes_nuevos ... (si lo veia)
+    · lo que sobra en la base   -> sinonimos_obsoletos (agregado hoy)
+    · lo que CAMBIO            -> no lo veia nadie
+
+  «Falta» y «sobra» no cubren «es distinto», y un elemento que cambio sigue existiendo
+  en los dos lados: por eso no aparece en ninguna de las dos listas. Los tres huecos
+  de hoy son casos de esa tercera direccion:
+    1. ficha_proveedor que cambia sin que cambien los alergenos
+    2. un sinonimo que la semilla dejo de declarar
+    3. un sinonimo que apunta a otro ingrediente
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  test_redirige_un_sinonimo_que_cambio_de_destino, contra la herramienta vieja:
+    FALLA (correcto)
+
+=== Y UN DEFECTO COSMETICO, VISTO EN LA SALIDA REAL ===
+
+  Con --unir-alergenos la linea salia asi:
+      ya declarados con diferencias.
+  sin el conteo ni el aviso. El ternario envolvia toda la concatenacion, asi que la rama
+  del `else` se quedaba solo con el ultimo trozo. Lo mostro la salida de produccion,
+  no la lectura del codigo.
