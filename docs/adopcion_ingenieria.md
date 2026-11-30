@@ -145,12 +145,44 @@ apuntando al revisor del manual.
    proyecto tiene de verdad: compila, pruebas, modos de los hooks y bitácora completa. No se declaran
    comprobaciones de herramientas inexistentes: devolverían «no sé» y eso no protege, solo parece.
 
+## Paso 3 · Reglas — decisiones donde la plantilla y el proyecto se contradecían
+
+Se creó [`docs/reglas/reglas_desarrollo.md`](reglas/reglas_desarrollo.md) (488 líneas, sin huecos),
+más el borrador de la especificación y la constitución **con preguntas, sin principios inventados**.
+
+**Tres divergencias deliberadas respecto de la plantilla**, conservando lo del proyecto con su motivo:
+
+1. **Encabezado de archivos.** La plantilla pide siete campos (con `Autor`, `Proyecto`, `Entorno`); el
+   proyecto usa el **encabezado de grupo del curso** (cinco campos), que es requisito de la entrega y
+   además se **ve al renderizar** en Markdown. Gana el del proyecto.
+2. **Planes y walkthroughs.** La plantilla pide `docs/planes/` y `docs/revisiones/`; el proyecto usa la
+   **bitácora de tres patas** —prompt, resultado y evidencia— que cumple lo mismo y agrega la prueba,
+   que el manual no exige. Es **más** estricta. Gana la del proyecto, y `docs/planes/` queda declarada
+   como «no se construye», con su motivo en la tabla de módulos.
+3. **Flujo de trabajo.** La plantilla ofrece *trunk-based*; el PM decidió **todo por pull request**.
+   Queda escrito en §8 con su consecuencia: **hoy no hay CI**, así que el PR es una puerta de revisión
+   humana y no automática.
+
+**Cuatro brechas marcadas 🚧 en vez de afirmarse**, porque el documento no puede mentir:
+
+- **No existe módulo de configuración central**: 59 lecturas de `os.environ` en 18 módulos.
+- **No hay linter, tipos ni análisis de seguridad** (§2.2).
+- **`tools/aplicar_encabezados.py` daña archivos**, así que la convención de encabezados **no tiene
+  mecanismo que la verifique** (§4.1).
+- **Los precios del catálogo no llevan fecha de actualización**, que el punto 6 exige (Anexo F).
+
+**Bloques condicionales conservados:** A (web), B (base relacional), D (máquina compartida), E (LLM),
+F (fuentes externas). **Borrados:** contenedores, escritorio y librería/CLI por no aplicar, y
+**«portado con original de referencia»** porque el proyecto *deriva* de `tarea_2_curso_2` pero el
+original no es un diseño cerrado que haya que reproducir: se podó y se evolucionó. Aplicar ese bloque
+habría impuesto reglas falsas.
+
 ## Secuencia de adopción
 
 - [x] 0. Diagnóstico — *2026-11-29*
 - [x] 1. `puntero` — *2026-11-29*
 - [x] 2. `higiene` — *2026-11-29*
-- [ ] 3. `reglas`
+- [x] 3. `reglas` — *2026-11-29*
 - [ ] 4. `estructura`
 - [ ] 5. `readme-proyecto`
 - [ ] 6. `manuales`

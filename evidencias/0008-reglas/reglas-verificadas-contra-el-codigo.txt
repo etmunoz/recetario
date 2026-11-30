@@ -1,0 +1,45 @@
+EVIDENCIA · Registro 0008 — las reglas describen lo que el repositorio REALMENTE hace
+Capturada: 2026-11-29 21:01 -03   ·   Máquina: Mac de desarrollo
+Qué prueba: cada afirmación estructural de las reglas se verificó contra el código,
+            no contra la memoria. Un documento que afirma una arquitectura inexistente
+            es el defecto que el paso 3 existe para evitar.
+---------------------------------------------------------------
+MÓDULOS DECLARADOS EN LA TABLA §3, COMPROBADOS UNO A UNO:
+  src/agente_cocinachilena     EXISTE · 5 archivos .py
+  src/agente_administrador     EXISTE · 4 archivos .py
+  src/coordinador              EXISTE · 7 archivos .py
+  src/api                      EXISTE · 4 archivos .py
+  src/canales                  EXISTE · 7 archivos .py
+  src/memoria                  EXISTE · 3 archivos .py
+  src/config                   EXISTE · 5 archivos .py
+  src/rag                      EXISTE · 2 archivos .py
+  src/integraciones            EXISTE · 3 archivos .py
+  tests                        EXISTE · 18 archivos .py
+  tools                        EXISTE · 16 archivos .py
+  deploy                       EXISTE · 0 archivos .py
+  src/fichas.py                EXISTE
+  docs/planes/ (declarado ❌) no existe, como declara la tabla
+
+ARCHIVOS SOBRE EL UMBRAL DE 500 LÍNEAS (§4.4 los nombra):
+  src/canales/admin.py                         594 líneas
+  src/agente_cocinachilena/bd_recetas.py       579 líneas
+  src/canales/web.py                           528 líneas
+
+LA BRECHA DE CONFIGURACIÓN CENTRAL (§5, marcada 🚧 en vez de afirmada):
+  módulos que leen os.environ directamente: 18
+  llamadas totales:                          59
+
+VERIFICACIÓN ESTÁTICA (§2.2, declarada ausente en vez de omitida):
+  ruff         NO está — por eso la seccion dice 🚧
+  mypy         NO está — por eso la seccion dice 🚧
+  bandit       NO está — por eso la seccion dice 🚧
+  pip-audit    NO está — por eso la seccion dice 🚧
+
+ENLACES DE LOS DOCUMENTOS NUEVOS:
+  AGENTS.md ................ 27 relativos, 0 rotos, 0 marcas 🚧 pendientes
+  reglas_desarrollo.md ..... 16 relativos, 0 rotos, 0 huecos <ASÍ>
+  especificacion.md ........  4 relativos, 0 rotos
+  constitucion.md ..........  0 enlaces · 7 preguntas, 0 principios escritos por el agente
+
+SUITE:
+  151 passed, 10 skipped in 5.12s

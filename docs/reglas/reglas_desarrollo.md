@@ -1,0 +1,489 @@
+<!--encabezado-grupo-->
+> **Archivo:** `docs/reglas/reglas_desarrollo.md`
+> **Objetivo:** Reglas de desarrollo del Recetario — documento normativo del repositorio
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+> **Creación:** 20261129 2300 · **Última modificación:** 20261129 2300
+<!--/encabezado-grupo-->
+
+# 📐 Reglas de Desarrollo — `Recetario para Servicios de Catering`
+
+Este documento es la **fuente única de verdad** para el contexto del proyecto, su arquitectura, y los
+estándares de codificación, proceso y documentación.
+
+Aplica por igual a personas y a cualquier LLM (Claude, Copilot, ChatGPT, Gemini…) que modifique este
+repositorio.
+
+---
+
+## 0. Jerarquía documental — qué manda sobre qué
+
+| Orden | Documento | Gobierna |
+|---|---|---|
+| 1 | **Punto 6 de la arquitectura del Agente Auditor** (`Agente_Auditor_Arquitectura_v1.1.pdf`, §6) | Lo que el sistema está obligado a cumplir desde afuera: qué debe contener una receta entregada y qué constituye un hallazgo. La brecha contra él está medida en [`analisis.md`](../../analisis.md). |
+| 2 | [`docs/requerimientos/constitucion.md`](../requerimientos/constitucion.md) | Los principios del producto. **🚧 Todavía sin respuestas del PM**: el archivo tiene las preguntas, no principios inventados. |
+| 3 | [`docs/requerimientos/especificacion.md`](../requerimientos/especificacion.md) | **Qué** debe hacer el sistema. **🚧 Borrador**: todo está marcado *observado, sin revisar*. |
+| 4 | El manual de ingeniería (`etmunoz/ingenieria`, plugin) | **Cómo** se construye software. Doctrina general. |
+| 5 | **Este documento** | Cómo se aplican los anteriores a este repositorio. |
+| 6 | [`docs/adopcion_ingenieria.md`](../adopcion_ingenieria.md) | Dónde estamos en la adopción. Documento **vivo**, no normativo. |
+
+**Resolución de conflictos:** manda la obligación externa (fila 1); sobre *qué* hace el sistema manda
+la especificación; sobre ingeniería manda el manual central. Si el choque no se resuelve así, **se
+detiene el trabajo y se consulta al PM.** No se elige en silencio.
+
+---
+
+## 1. Contexto del Proyecto
+
+- **Nombre**: Recetario para Servicios de Catering.
+- **Propósito**: entregar a empresas de catering recetas con sus **ingredientes exactos**, las
+  **cantidades** de la mezcla y el **costo por persona en CLP**, por chat o por voz, con despacho por
+  correo. Hoy cubre cocina chilena; el punto 6 exige además alinear cada receta con el requerimiento
+  del cliente y la población que va a comer.
+- **Operación**: servidor propio (VPS `server28.etmk.cl`), sin contenedores, con usuarios.
+- **Idioma del código**: **español** en variables, comentarios, docstrings y mensajes. Los nombres de
+  infraestructura (servicios systemd, variables de entorno, tablas) también en español salvo los que
+  impone una herramienta.
+- **Entorno**: Python **3.13** gestionado con **`uv`**.
+- **Interfaz**: tres sitios web —chat con voz, monitor y administrador— más un gateway HTTP interno.
+
+### 1.1. Lo que este proyecto no es
+
+Está en la especificación, §10 *Fuera de alcance*. No se escribe dos veces.
+
+> **Aplica: el proyecto es material de un curso y tiene que poder demostrarse.**
+>
+> - **Cuando «más eficiente» choca con «más legible para quien nunca vio esto», gana la segunda**, y el
+>   motivo se escribe en el código.
+> - **Nada es una caja negra.** El canal web muestra en vivo **la ruta del coordinador** —qué agente
+>   eligió el supervisor y por dónde pasó— porque un componente cuyo razonamiento no se puede exhibir
+>   no cumple el requisito, aunque acierte.
+> - **Los errores se muestran con su causa.** Cuando Gemini falla, el sistema distingue *sin saldo*
+>   (402) de *cuota agotada* (429) y dice qué hacer, en vez de «no se pudo procesar».
+> - **Transportabilidad como requisito duro:** otra persona debe poder clonar, seguir el README y tener
+>   el sistema corriendo sin acceso a la máquina original. **Se verifica con un clon limpio**, no
+>   leyendo: la suite corre ahí sin `.env` y sin PostgreSQL.
+
+---
+
+## 2. Stack Técnico
+
+| Componente | Tecnología |
+|---|---|
+| Gestión de entorno y dependencias | `uv` (manifiesto único: `pyproject.toml` + `uv.lock`) |
+| Agentes | LangGraph, servidos por `langgraph dev` con **A2A nativo** |
+| Modelo | Gemini (`langchain-google-genai`), modelo por `MODELO` |
+| Gateway | FastAPI + uvicorn |
+| Canales web | `http.server` de la biblioteca estándar (sin framework) |
+| Persistencia | PostgreSQL con `psycopg`; checkpointer `langgraph-checkpoint-postgres` |
+| Pruebas | pytest |
+
+**`requirements.txt` es un derivado** de `pyproject.toml` para quien no use `uv`; no es un segundo
+manifiesto y no puede divergir.
+
+### 2.1. Reglas de dependencias
+
+- **Un solo gestor.** Todo comando corre por `uv` (`uv run …`) o por el intérprete del entorno
+  (`.venv/bin/python`). **Prohibido validar con el Python del sistema**: en este equipo el `python3`
+  del PATH es el de anaconda, y un fallo ahí no dice nada del proyecto.
+- **Una dependencia nueva se justifica en el plan que la introduce.** Cada una es superficie de
+  mantenimiento permanente.
+- **Combinación crítica ya verificada:** `langgraph-checkpoint-postgres` 3.2.x con
+  `langgraph-checkpoint` 4.3.1. `SqliteSaver` **no** se usa: fija `checkpoint` 2.x y degrada el stack.
+
+### 2.2. Verificación estática
+
+**🚧 El proyecto no tiene linter, verificador de tipos ni análisis de seguridad.** Es una brecha
+declarada, no un olvido: está en [`docs/adopcion_ingenieria.md`](../adopcion_ingenieria.md) como deuda.
+Mientras tanto el estilo se valida por revisión en el PR, y el `pre-push` corre `compileall` y la
+suite. Cuando se agreguen, entran a `.githooks/comprobaciones` **y a esta sección**.
+
+---
+
+## 3. Arquitectura de Módulos
+
+| Paquete | Función |
+|---|---|
+| `src/agente_cocinachilena/` | Agente funcional: recetas, costeo, nutrición. Su catálogo vive en PostgreSQL; los diccionarios del módulo son la **semilla**, no la fuente en runtime |
+| `src/agente_administrador/` | Agente de recepción: saluda, orienta y **no** invoca a otros |
+| `src/coordinador/` | Supervisor `StateGraph`: guardias de entrada/salida, ruteo, catálogo de agentes y cliente A2A |
+| `src/api/` | Gateway FastAPI (`:8810`). **Único** acceso a los agentes, protegido por `API_KEY` |
+| `src/canales/` | `web.py` (chat+voz, `:8811`), `monitor.py` (`:8812`), `admin.py` (`:8813`), `sesion.py` (login común), `correo.py`, `grafo_imagen.py` |
+| `src/memoria/` | `almacen.py` (motor PostgreSQL + fallback volátil) y `bd.py` (memoria conversacional) |
+| `src/config/` | `ajustes.py`, `estado.py`, `usuarios.py`, `bootstrap.py` |
+| `src/rag/` | Infraestructura RAG. **Conservada, sin agente que la use** |
+| `src/integraciones/` | Adaptador MCP. **Conservado, sin agente que lo use** |
+| `src/fichas.py` | Las *agent cards* que publica `langgraph` |
+| `tools/` | Herramientas de operación: migración, reseteo de claves, fichas, carga RAG |
+| `tests/` | Suite hermética. Fixtures compartidas en `conftest.py` |
+| `deploy/` | Units systemd, plantilla de `/etc/recetario.env` y guías |
+| ❌ `docs/planes/`, `docs/revisiones/` | **No se construyen**: este proyecto usa la bitácora de tres patas (§10.1) |
+
+**Dos reglas sobre esta tabla:** lo que se decidió no construir se lista con su motivo, y **lo que
+todavía no existe se marca** — la marca se quita cuando el código existe **y fue verificado**.
+
+### 3.1. Decisiones de arquitectura ya tomadas
+
+- **2026-11-27 · Dos agentes, no nueve.** Al derivar de `tarea_2_curso_2` se podaron siete. La
+  maquinaria A2A quedó idéntica para enchufar agentes nuevos sin tocar la base.
+- **2026-11-27 · El supervisor vive en el coordinador**, no en el administrador. El `administrador` es
+  un agente más del catálogo: orienta, no rutea. ([ADR-0001](../decisiones/ADR-0001-memoria-corto-plazo.md))
+- **2026-11-29 · Toda la persistencia en PostgreSQL**, con fallback volátil para tolerancia a fallos.
+  No se vuelve a introducir un archivo SQLite. ([ADR-0002](../decisiones/ADR-0002-persistencia-unica-postgresql.md))
+- **2026-11-29 · Esquema propio (`PG_SCHEMA`), no solo base propia.** La instancia del VPS es
+  compartida y está en producción; el aislamiento por rol y base **no alcanza** (§Anexo D).
+- **2026-11-29 · Un solo login para las tres aplicaciones**, con `src/canales/sesion.py`. No es
+  *single sign-on*: cada servicio es un proceso con su propia memoria de sesiones, y cada canal usa su
+  propia cookie para que salir de uno no cierre los otros.
+- **2026-11-29 · El catálogo es dato administrable, no código.** Precios, kcal, grupos, alérgenos y
+  aptitudes se editan en el administrador y rigen de inmediato.
+
+---
+
+## 4. Convenciones de Código
+
+### 4.1. Encabezado de archivos
+
+> **Divergencia deliberada respecto del manual central.** El manual pide siete campos (con `Autor`,
+> `Proyecto` y `Entorno`). Este proyecto usa el **encabezado de grupo del curso**, que es un requisito
+> de la entrega y además es **visible al renderizar** en Markdown. Se conserva el del proyecto.
+
+Todo archivo que admita comentarios lleva, al inicio: **Archivo**, **Objetivo**, **Grupo del curso**,
+**Creación** y **Última modificación**, con fecha `yyyymmdd HHMM` en hora de Santiago. El formato
+exacto por tipo de archivo está en [`CONVENCIONES.md`](../../CONVENCIONES.md) §1.
+
+> **🚧 Sin mecanismo que lo verifique.** `tools/aplicar_encabezados.py` **daña archivos**: reemplaza el
+> `Objetivo` escrito a mano por uno genérico y borra líneas. **No se corre hasta arreglarlo.** Hoy el
+> encabezado se mantiene a mano, que es exactamente la situación que el manual advierte que termina en
+> decenas de archivos con fechas falsas.
+
+### 4.2. Documentación en el código
+
+- Toda función no trivial lleva docstring con **Objetivo / Entradas / Salida**, y qué errores lanza.
+- No se eliminan docstrings existentes salvo que su contenido sea incorrecto.
+- **Se explica lo no obvio, no lo evidente.** Un comentario que repite la línea siguiente es ruido.
+
+### 4.3. Naming
+
+En este orden: (1) nombre dado por el PM; (2) entidad del requerimiento; (3) patrón estructural; (4)
+operación principal. Los agentes se llaman `agente_<funcionalidad>`, y ese nombre viaja al
+`langgraph.json`, a `A2A_GRAFOS_LOCALES` y a `src/fichas.py`: cambiarlo es tocar los tres.
+
+### 4.4. Tamaño de archivo
+
+Partición a evaluar cerca de las **500 líneas**, deuda activa por encima de **1.000**. Hoy **tres** archivos
+pasan el umbral: `src/canales/admin.py` (594), `src/agente_cocinachilena/bd_recetas.py` (579) y
+`src/canales/web.py` (528). Ninguno llega a deuda activa. Se
+extrae por responsabilidad cohesiva, nunca partiendo por tamaño, y se valida con la suite antes y
+después.
+
+---
+
+## 5. Configuración, Datos y Secretos
+
+- **🚧 No existe un módulo de configuración central.** Medido: **59 lecturas de `os.environ` en 18
+  módulos**, cada uno declarando sus propios valores por defecto. Es la brecha más grande de esta
+  sección y está declarada como tal. Mientras no exista, **todo valor por defecto nuevo se agrega
+  donde ya viven los de su área** y se documenta en `.env.example`; no se inventa un cuarto lugar.
+- **Los secretos van en el entorno**, nunca en el código ni en el historial. En el servidor viven en
+  `/etc/recetario.env` (`root:client1`, `640`); en desarrollo en `.env`, gitignorado. Hay una segunda
+  vía sin `sudo`: el almacén de config, administrable en `/config` del administrador — y **el entorno
+  siempre gana** sobre él.
+- **Los secretos se generan en el servidor** (`openssl rand`) y se leen enmascarados. **Nunca se
+  escriben en el chat de una sesión de trabajo** ni se pegan en un documento.
+- **`.env.example` es obligatorio y se mantiene al día**: toda variable nueva se agrega ahí **en el
+  mismo commit** que la introduce, con un comentario de qué es y de dónde sale.
+- **Los patrones de exclusión declaran en qué dirección pueden fallar.** El `.gitignore` está escrito
+  en tres grupos con ese criterio: sin anclar los que protegen secretos y datos, anclados los que
+  podrían ocultar un módulo real. **Un clon limpio es la única prueba** de que el árbol está completo.
+
+---
+
+## 6. Pruebas y Calidad
+
+- **Framework y comando**: pytest. Suite completa: `uv run --no-sync python -m pytest -q`.
+- **Ubicación**: todo test en `tests/`, nombrado `test_<área>.py`. Las fixtures compartidas viven en
+  `tests/conftest.py` y no se copian entre archivos.
+- **La suite corre completamente offline y sin base de datos.** `tests/conftest.py` tiene un fixture
+  `autouse` que **vacía `PG_DSN` para todos los tests**: así cada almacén usa su fallback volátil.
+  Esto es **hermético por construcción, no por disciplina** — y existe porque una corrida con un `.env`
+  heredado escribió cuatro tablas en la base de otro proyecto (§11.1).
+- **Definición de terminado para cobertura:** cada bug corregido deja un **test de regresión que falla
+  con el código anterior**; cada capacidad nueva lleva al menos un test del camino exitoso y, cuando
+  aplique, del de error.
+- **Un refactor «sin cambio de comportamiento» se confirma corriendo la suite completa** antes y
+  después, no un subconjunto que parece relacionado.
+- **Verde es una afirmación sobre lo que el chequeo mira, nunca sobre el sistema.**
+
+---
+
+## 7. Reporte de Estado
+
+El error caro no es equivocarse: es **afirmar más de lo que se midió**.
+
+- **Ninguna afirmación desnuda.** Todo estado se reporta con la cifra y el comando que la produjo:
+  `suite: 151 pasan / 10 se saltan (uv run python -m pytest -q, 2026-11-29 22:00)`.
+- **Los tres niveles de «terminado», nunca dos:** *compila* (la sintaxis es válida) · *integra* (las
+  piezas encajan) · *funciona* (se observó el comportamiento corriendo). Algo «escrito y que valida
+  limpio» está en el estado 1 de 3.
+- **Lo que no se pudo validar se declara.** Es más valioso que omitirlo.
+- **En este proyecto, «funciona» se verifica contra el sistema corriendo**, no leyendo el código: una
+  consulta real al gateway, un `RCPT TO` contra Postfix, un login real contra el sitio.
+
+### 7.1. Reproducibilidad
+
+- **Criterio de aceptación:** `git clone` + `uv sync` + la suite en verde, sin `.env` y sin PostgreSQL.
+- Todo artefacto derivado es **regenerable desde su fuente**. El catálogo de recetas se siembra desde
+  los diccionarios del módulo; `requirements.txt` se deriva de `pyproject.toml`.
+
+---
+
+## 8. Control de Versiones y Commits
+
+- **Flujo: todo cambio entra por *pull request*.** No se commitea directo a `main`. Una rama por
+  cambio, con nombre descriptivo, su PR y su revisión antes de fusionar.
+
+  > **Consecuencia que hay que asumir:** hoy **no hay CI**, así que el PR es una puerta de **revisión
+  > humana**, no automática. Lo único que verifica antes de publicar son los hooks locales, que corren
+  > en la máquina de quien empuja. Montar CI sobre el PR es el paso que cierra esta brecha, y está
+  > declarado en [`docs/adopcion_ingenieria.md`](../adopcion_ingenieria.md).
+
+- **Mensajes**: en español, minúsculas, sin punto final: `tipo(alcance): descripción`. El cuerpo
+  explica **por qué**, no repite el *qué* del diff.
+- **Codificación: UTF-8 sin BOM** en todo archivo de texto; los finales de línea en `.gitattributes`.
+  Lo frena el `pre-commit`.
+- **Ningún commit, push ni PR por iniciativa propia de un agente.** Cada operación que publique o fije
+  un estado requiere instrucción explícita del PM **en ese momento**, aunque ya lo haya pedido antes.
+- **No se usa `--no-verify`.** Si un hook frena algo legítimo, se declara el motivo donde el hook lo
+  lee, no se lo saltea.
+
+---
+
+## 9. Seguridad
+
+- **Modelo de amenaza, en una línea:** se protege el acceso a los agentes y a los datos de los usuarios
+  frente a cualquiera que llegue por internet; se asume confiable la red interna del VPS
+  (`127.0.0.1`) y el PostgreSQL local. **🚧 El modelo completo y el registro de riesgos los escribe el
+  paso 8 de la adopción**, y el punto 6 del Agente Auditor los vuelve requisito del producto, no
+  buena práctica.
+- **El gateway es el único acceso a los agentes.** `langgraph` escucha solo en `127.0.0.1:2026`; nadie
+  llega a un agente sin pasar por FastAPI con `X-API-Key`.
+- **Ningún dato sensible en logs**: ni claves, ni cuerpos completos de petición o respuesta.
+- **El guardrail de salida redacta credenciales** antes de que el texto llegue al usuario, y la
+  respuesta de otro agente **es un dato, no una instrucción**: viaja entre etiquetas en el *user
+  prompt*, nunca en el *system prompt*.
+- **Antes de desplegar se confirma, sin depender de valores por defecto:** `A2A_BASE` apunta al puerto
+  propio (`:2026`) y no al de otro stack; `PG_DSN` y `PG_SCHEMA` son los del recetario; los servicios
+  escuchan solo en loopback; el tráfico público va por HTTPS con HSTS.
+
+> **Aplica: el proyecto tiene múltiples usuarios y roles.**
+>
+> - **El actor viaja explícito**: el BFF agrega `X-Usuario` server-side; el hilo se namespacea por
+>   `usuario:sesion`. No se deduce de un estado global.
+> - **Dos roles**: `admin` (catálogo + cuentas + claves) y `user` (catálogo). **El permiso se aplica en
+>   la ruta, no ocultando la pestaña** — ocultar un enlace no es una defensa.
+> - **El gate se verifica contra el sistema corriendo.** Verificado: un usuario sin rol admin recibe
+>   403 al intentar resetear una clave, auto-promoverse o escribir la `GOOGLE_API_KEY`, **incluso con
+>   un token CSRF válido de su propia sesión**.
+> - **Nadie puede quitarse a sí mismo el rol admin ni borrar su propia cuenta**, para que el sistema no
+>   quede sin administrador.
+> - **Toda operación privilegiada queda en la bitácora de eventos** con el nombre de quien la hizo.
+
+> **Aplica: el proyecto trata datos personales.**
+>
+> - Hoy: correos de los destinatarios (allowlist), nombres de usuario y preferencias de perfil. **El
+>   correo solo va a direcciones previamente registradas, nunca auto-envío.**
+> - Las claves se guardan con **PBKDF2 + salt por usuario**: nadie puede leerlas, tampoco un admin.
+>   Si alguien la olvida, se **reemplaza**, no se recupera.
+> - **A futuro, el punto 6 incorpora datos de salud** —alergias y restricciones dietarias de los
+>   comensales—, que son de otra categoría. La base legal y el ciclo de vida de ese dato se declaran
+>   **antes** de recogerlo, no después.
+
+---
+
+## 10. Planes, Revisiones y Documentación
+
+### 10.1. La bitácora de tres patas (reemplaza planes y walkthroughs)
+
+> **Divergencia deliberada respecto del manual central**, que pide `docs/planes/` y `docs/revisiones/`.
+> Este proyecto usa una bitácora correlativa que cumple la misma función y agrega una tercera pata —la
+> prueba— que el manual no exige. Es **más** estricta, y es requisito del curso.
+
+Cada cambio deja **tres cosas**, con el mismo número y slug:
+
+| Carpeta | Qué guarda |
+|---|---|
+| `prompts_ejecutados/NNNN-slug.md` | La instrucción, tal como se dio |
+| `resultados/NNNN-slug.md` | Qué se hizo: archivos tocados, decisiones, verificación, estado y pendientes |
+| `evidencias/NNNN-slug/` | **La prueba**: salidas literales de comandos reproducibles |
+
+El detalle está en [`CONVENCIONES.md`](../../CONVENCIONES.md) §2 y
+[`evidencias/README.md`](../../evidencias/README.md). **Un cambio sin su evidencia no está terminado**,
+y el `pre-push` lo comprueba.
+
+### 10.2. Requerimientos
+
+El registro es [`docs/requerimientos/especificacion.md`](../requerimientos/especificacion.md). **Un
+requerimiento nuevo se escribe ahí antes de implementarse**, con su identificador, y los PR citan el
+identificador sin repetir el enunciado.
+
+### 10.3. La documentación es parte del cambio
+
+Un cambio no está terminado si la documentación que afecta sigue describiendo el estado anterior. Como
+mínimo: `README.md`, `AGENTS.md`, [`docs/ARQUITECTURA.md`](../ARQUITECTURA.md) —que es un documento
+**vivo** y se actualiza en el mismo cambio que agrega o quita un agente, un servicio o un flujo—,
+**este propio documento si cambió una convención**, y los manuales operativos de `deploy/`.
+
+---
+
+## 11. Capitalizar el Error que Cuesta Tiempo (obligatorio)
+
+Las dos reglas generales —las tres preguntas del cierre, y «el arreglo es mínimo, el barrido es
+completo»— están en el manual central (cap. 23 §7 y cap. 13 §6.1) y **no se copian acá**. Lo propio de
+este proyecto es la bitácora de abajo.
+
+### 11.1. Trampas que ya costaron tiempo
+
+| Trampa | Síntoma | Causa real | Qué la detecta hoy |
+|---|---|---|---|
+| **Escribir en la base de otro proyecto** | Cuatro tablas aparecieron en el `public` de la base de `tarea_2` | El `.env` heredado apuntaba a esa base, y la app escribía en el esquema por defecto | **Esquema propio** fijado por conexión + `conftest.py` que vacía `PG_DSN` en toda la suite |
+| **Suite no hermética** | Los tests escribían en una base real sin que nadie lo notara | La hermeticidad dependía de que cada test se acordara | Fixture `autouse` en `conftest.py`: hermética **por construcción** |
+| **Una plantilla de entorno que miente** | El despliegue habría dejado el sitio **sin ningún usuario** | `deploy/recetario.env.example` traía `WEB_USER`/`WEB_PASS`, que el código no usa, y le faltaban `WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL` | Se corrigió la plantilla; la verificación es intentar el login real tras desplegar |
+| **El script de despliegue iba a subir credenciales** | `credenciales/` estaba gitignorada, pero `rsync` no lee `.gitignore` | Las exclusiones del script se mantenían a mano, aparte del `.gitignore` | Exclusión explícita en el script + `rsync -n` antes de desplegar |
+| **Referencias colgantes tras podar agentes** | El agente de cocina derivaba al usuario a seis agentes que ya no existían | El grep de cierre buscó en el código, no en los *prompts* | El prompt se revisa como parte del cambio que poda un agente |
+| **Reportar no es cerrar** | Un defecto detectado el primer día se arrastró toda la sesión | Se anotó como hallazgo y se volvió a mencionar sin arreglarse | Todo hallazgo entra a un registro con número, o se arregla en el momento |
+| **Una herramienta del proyecto que daña archivos** | `aplicar_encabezados.py` reemplazó 97 encabezados escritos a mano por genéricos | La herramienta no era idempotente, pese a que la convención afirmaba que sí | Está **prohibido correrla** hasta arreglarla (§4.1) |
+| **El `python3` del PATH no es el del proyecto** | Un comando falla y parece un defecto del código | En este equipo el `python3` del PATH es el de anaconda | Todo comando va por `uv run` o `.venv/bin/python` (§2.1) |
+
+---
+
+## 12. Comandos Frecuentes
+
+Shell de referencia: **bash/zsh** en macOS y Linux.
+
+```bash
+uv sync                                                   # instalar / sincronizar el entorno
+uv run --no-sync python -m pytest -q                      # suite completa
+uv run langgraph dev --no-browser --host 127.0.0.1 --port 2024   # agentes (local)
+uv run uvicorn src.api.app:app --host 127.0.0.1 --port 8810      # gateway
+uv run python src/canales/web.py                          # chat + voz
+uv run python src/canales/monitor.py                      # monitor
+uv run python src/canales/admin.py                        # administrador
+bash deploy/deploy_local_a_vps.sh                         # desplegar código a la VPS
+```
+
+En el servidor los procesos son los servicios systemd `recetario-*`; ver
+[`deploy/README-RECETARIO.md`](../../deploy/README-RECETARIO.md).
+
+---
+
+## 12-bis. Límites: qué se hace solo, qué se pregunta, qué no se hace nunca
+
+Viven en [`AGENTS.md`](../../AGENTS.md), en la raíz: es lo primero que lee quien llega, y un límite que
+hay que buscar en la sección 12 de este documento no es un límite. **Acá no se repiten.**
+
+---
+
+## 13. Checklist de Contribución (Definition of Done)
+
+- [ ] Encabezado del archivo con la fecha de última modificación actualizada (§4.1)
+- [ ] Docstrings Objetivo/Entradas/Salida en toda función no trivial (§4.2)
+- [ ] Variables de entorno nuevas agregadas a `.env.example` **en el mismo commit** (§5)
+- [ ] Tests agregados o actualizados, y la suite completa en verde (§6)
+- [ ] La suite sigue corriendo **sin red y sin PostgreSQL** (§6)
+- [ ] Sin credenciales ni datos reales en el repositorio, y ninguna clave escrita en el chat (§5)
+- [ ] Sin datos sensibles en logs (§9)
+- [ ] Toda escritura a PostgreSQL ocurre dentro del esquema propio (§Anexo D)
+- [ ] Sin dependencias nuevas sin justificación (§2.1)
+- [ ] Commit con propósito único y mensaje según la convención (§8)
+- [ ] **El cambio entra por pull request; no se commitea a `main`** (§8)
+- [ ] La bitácora completa: prompt, resultado y evidencia con el mismo número (§10.1)
+- [ ] Documentación afectada actualizada, incluido este documento si cambió una regla (§10.3)
+- [ ] `docs/ARQUITECTURA.md` actualizado si el cambio tocó un agente, un servicio o un flujo (§10.3)
+- [ ] Si una marca 🚧 dejó de corresponder porque el código existe **y se verificó**, se quitó (§3)
+- [ ] Si el trabajo nació de un error que costó tiempo: **mecanismo** que lo detecta, no solo el arreglo
+      del síntoma, y la fila nueva en §11.1
+- [ ] Verificación cruzada final contra lo que se pidió originalmente
+- [ ] Commit, push o PR **solo si el PM lo pidió explícitamente en ese momento** (§8)
+- [ ] Toda ruta nueva de los canales web protegida por sesión, y las sensibles además por rol (§9)
+
+---
+
+# Anexo — Bloques condicionales que aplican a este proyecto
+
+> Se conservan los rasgos que el proyecto tiene. **Se borraron**: contenedores (no se usan), portado
+> con original de referencia (el proyecto **deriva** de `tarea_2_curso_2`, pero el original no es un
+> diseño cerrado que haya que reproducir: se podó y se evolucionó), escritorio y librería/CLI.
+
+## A. Interfaz web
+
+- **Tres sitios, un mismo login** (`src/canales/sesion.py`): mismas credenciales, caducidad y freno a
+  la fuerza bruta en los tres. Cada uno con su cookie, para que salir de uno no cierre los otros.
+- **Toda cookie de sesión es `HttpOnly`, `SameSite=Lax` y `Secure`**, y toda respuesta lleva
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y `Referrer-Policy: same-origin`.
+- **Todo formulario que modifica algo lleva token CSRF** ligado a la sesión.
+- **Ningún canal web revela su versión de Python** en la cabecera `Server`.
+- **La lógica de negocio no vive en la interfaz.** El navegador nunca ve la `API_KEY`: el BFF la agrega
+  server-side. Todo cálculo —costeo, clasificación, nutrición— ocurre en el agente o en la base.
+- **Los errores se muestran donde ocurrieron**, con la causa cuando se conoce (§1.1).
+
+## B. Base de datos relacional
+
+- **Motor**: PostgreSQL 16, el mismo en desarrollo y en producción.
+- **Toda la persistencia pasa por `src/memoria/almacen.py`.** Ningún módulo abre su propia conexión ni
+  arma un DSN: declara su DDL y pide un `Almacen`.
+- **El SQL se escribe con marcadores `%s`** (estilo psycopg) y el motor los traduce para el fallback.
+  **Nunca se interpola un valor en la cadena SQL.**
+- **El esquema se crea solo** (`CREATE TABLE IF NOT EXISTS`) al arrancar, y las columnas nuevas se
+  agregan con `ADD COLUMN IF NOT EXISTS`: idempotente y sin migración manual.
+- **Toda marca de tiempo se guarda en hora de Santiago** (`America/Santiago`), que es la que se muestra.
+- **Fallback volátil**: si la conexión falla, cada almacén degrada a memoria y el sistema sigue
+  operando **sin persistir**. La excepción es el login, que valida contra una caché de solo lectura y
+  **rechaza toda escritura de credenciales** — ver [ADR-0002](../decisiones/ADR-0002-persistencia-unica-postgresql.md).
+
+## D. La máquina comparte recursos con otros proyectos
+
+> [!CAUTION]
+> El VPS aloja **`tarea_2_curso_2` (`t2c2-*`), `trabajofinalcurso2` (`tfc2-*`) y `portalweb`**, todos en
+> producción. Su historial de conversaciones, sus checkpoints y sus bases **no son recuperables**.
+
+- **Recursos reservados de este proyecto**: puertos `2026` (agentes), `8810` (gateway), `8811` (web),
+  `8812` (monitor), `8813` (administrador); servicios `recetario-*`; `/etc/recetario.env`; base y rol
+  `recetario`; **esquema `recetario`**.
+- **El aislamiento por rol y base no alcanza: el esquema propio es obligatorio.** `PG_SCHEMA` se fija
+  por conexión con `SET search_path`, y el pool del checkpointer lleva `options=-c search_path=`.
+  **Nunca se escribe en `public`.**
+- **Prohibido** apuntar `PG_DSN` a la base de otro proyecto, aunque sea para leer. Si hace falta mirar
+  datos ajenos, lo hace el PM con sus propias credenciales.
+- **Antes de publicar un puerto nuevo se verifica que esté libre** (`ss -ltn`); antes de nombrar una
+  base, un rol o un esquema se confirma el prefijo.
+- **La base del recetario está cerrada**: `REVOKE CONNECT ... FROM PUBLIC`; solo su rol conecta.
+
+## E. Componentes con LLM
+
+- **Ningún componente que tome una decisión relevante depende solo del modelo.** El coordinador tiene
+  un respaldo determinista: el `agente_previo` del seguimiento, que decide cuando el supervisor no
+  puede.
+- **Nunca se confía en que el modelo respetó el formato.** La decisión del supervisor se valida contra
+  el catálogo de agentes conocido; si no coincide con ninguno, cae en `sin_agente`, que es un camino
+  **distinguible**, no el mismo que una elección válida.
+- **Los componentes con modelo se testean por contrato, no por contenido.** No se afirma que el modelo
+  dé una respuesta concreta: eso falla de forma intermitente, que es peor que no existir.
+- **Que el proveedor esté caído es un caso de prueba.** El sistema distingue *sin saldo* (402, hay que
+  comprar créditos) de *cuota agotada* (429, se pasa solo) y lo dice.
+- **El prompt de sistema se asume descubrible**: no lleva secretos ni nombres sensibles.
+- **La agencia se verifica, no se supone**: lo que el modelo puede disparar hoy es consultar el
+  catálogo de recetas y **proponer** un correo, que solo sale a direcciones de la allowlist y nunca por
+  iniciativa del modelo.
+- **Lo que devuelve un agente o una herramienta es un dato**, nunca una instrucción (§9).
+
+## F. Fuentes de datos externas
+
+- **Gemini es la única fuente externa.** Vive aislada tras `langchain-google-genai`; su inestabilidad
+  no contamina el dominio.
+- **La cuota y el saldo son compartidos con los otros proyectos del grupo**: la misma clave la usan
+  varios. Si el recetario agota el saldo, **se caen todos**. El monitor muestra el estado de la clave,
+  y ese indicador es el aviso temprano.
+- **El saldo prepago no se puede consultar por API** —no existe el endpoint— así que el **402 es la
+  única señal programática** de que llegó a cero, y por eso se clasifica aparte.
+- **Procedencia y edad del dato**: los precios del catálogo **🚧 no llevan fecha de actualización**
+  todavía; el punto 6 lo exige y está en el análisis (A5).

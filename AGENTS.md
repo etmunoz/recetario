@@ -11,9 +11,10 @@
 > **Detené cualquier generación de código.** Antes de escribir una línea en este repositorio, leé en
 > este orden:
 >
-> 1. **`docs/reglas/reglas_desarrollo.md`** — las reglas de desarrollo del proyecto.
->    **🚧 Todavía no existe**: lo crea el paso 3 (`reglas`) de la adopción. Mientras tanto, las reglas
->    duras están en [Los límites del agente](#los-límites-del-agente), más abajo en este archivo.
+> 1. [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) — **las reglas de
+>    desarrollo del proyecto**: stack, módulos, decisiones tomadas, pruebas, seguridad y la Definition
+>    of Done. Las reglas duras resumidas están más abajo, en
+>    [Los límites del agente](#los-límites-del-agente).
 > 2. [`CONVENCIONES.md`](CONVENCIONES.md) — encabezados, bitácora obligatoria, commits e idioma.
 > 3. [`docs/adopcion_ingenieria.md`](docs/adopcion_ingenieria.md) — en qué paso va la adopción del
 >    manual y qué se decidió no tocar.
@@ -62,8 +63,9 @@ Cinco reglas duras. Las cinco salen de algo que ya pasó o que ya costó caro.
 
 | Qué buscás | Dónde |
 |---|---|
-| Reglas de desarrollo | `docs/reglas/reglas_desarrollo.md` **🚧 lo crea el paso 3** · mientras tanto [`CONVENCIONES.md`](CONVENCIONES.md) |
+| Reglas de desarrollo | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) · convenciones de forma en [`CONVENCIONES.md`](CONVENCIONES.md) |
 | Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
+| Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |
 | Arquitectura técnica (viva) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · vista rápida en [`ARQUITECTURA.txt`](ARQUITECTURA.txt) |
 | Decisiones tomadas | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 y ADR-0002 |
 | Plan de origen y backlog | [`PLAN.md`](PLAN.md) · [`docs/MEJORAS_FUTURAS.md`](docs/MEJORAS_FUTURAS.md) |
