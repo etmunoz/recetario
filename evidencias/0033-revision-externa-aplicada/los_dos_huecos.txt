@@ -1,0 +1,37 @@
+=== LOS DOS HUECOS DE tools/actualizar_catalogo.py, REPRODUCIDOS ===
+
+Con la herramienta ANTERIOR a este cambio, aplicando la revision externa sobre una base
+que simula produccion (todo declarado):
+
+  HUECO 1 · la ficha de los que NO cambiaron de alergenos
+    queso            ficha en base=0  deberia=1  <<< NO SE APLICO
+    mantequilla      ficha en base=0  deberia=1  <<< NO SE APLICO
+    crema            ficha en base=0  deberia=1  <<< NO SE APLICO
+    manteca          ficha en base=0  deberia=1  <<< NO SE APLICO
+    merken           ficha en base=0  deberia=1  <<< NO SE APLICO
+    vino tinto       ficha en base=0  deberia=1  <<< NO SE APLICO
+    Causa: ficha_proveedor solo se escribia dentro de la rama --unir-alergenos, que
+    recorre `declarados_que_difieren`. Un ingrediente cuya lista de alergenos NO cambia
+    no entra ahi, asi que se quedaba sin la marca para siempre.
+
+  HUECO 2 · el sinonimo equivocado
+    «caldo de pollo» sigue apuntando a: caldo de verduras
+    Causa: la herramienta solo AGREGA sinonimos; nunca quita uno que dejo de ser
+    correcto. Y un sinonimo malo miente en silencio: caldo de verduras esta marcado
+    apto vegano.
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  Las dos pruebas nuevas, corridas contra la herramienta VIEJA:
+    test_marca_la_ficha_de_proveedor_aunque_los_alergenos_no_cambien -> FALLA (correcto)
+    test_quita_un_sinonimo_que_la_semilla_ya_no_declara              -> FALLA (correcto)
+
+=== IMPACTO MEDIDO DE LA REVISION COMPLETA ===
+
+  ingredientes : 89 (antes 88)   con ficha: 27 (antes 17)
+  sin gluten      42 aptas (antes 44) <<< CAMBIA
+  vegano          21 aptas (antes 21) 
+  vegetariano     33 aptas (antes 33) 
+
+  Lentejas   sin_gluten='no'  alergenos=['gluten', 'lactosa', 'soya']
+  Pulmay     sin_gluten='no'  alergenos=['gluten', 'lactosa', 'moluscos', 'soya', 'sulfitos']

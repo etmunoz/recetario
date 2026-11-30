@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1345
+# Última modificación: 20261130 1548
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -123,8 +123,8 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "sémola":              ("g", 2.5, 3.6, "cereal", 1, 1, "gluten", False),
     "avena":               ("g", 3.0, 3.9, "cereal", 1, 1, "gluten", True),
     "fideos":              ("g", 2.0, 3.6, "cereal", 1, 1, "gluten", True),
-    "pancutras":           ("g", 2.0, 2.8, "cereal", 1, 1, "gluten,huevo", True),
-    "pan de completo":     ("unidad", 250.0, 180.0, "cereal", 1, 1, "gluten", True),
+    "pancutras":           ("g", 2.0, 2.8, "cereal", 1, 0, "gluten,huevo", True),
+    "pan de completo":     ("unidad", 250.0, 180.0, "cereal", 1, 0, "gluten,soya,lactosa", True),
     "arroz":               ("g", 1.5, 3.6, "cereal", 1, 1, "", False),
     "quinoa":              ("g", 6.0, 3.7, "cereal", 1, 1, "", False),
     "mote":                ("g", 3.0, 3.6, "cereal", 1, 1, "gluten", False),
@@ -135,8 +135,8 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "trutro de pollo":     ("g", 4.5, 2.1, "carne", 0, 0, "", False),
     "pechuga de pollo":    ("g", 6.0, 1.65, "carne", 0, 0, "", False),
     "charqui":             ("g", 20.0, 4.1, "carne", 0, 0, "", True),
-    "longaniza":           ("g", 7.0, 3.0, "carne", 0, 0, "", True),
-    "vienesa":             ("unidad", 300.0, 150.0, "carne", 0, 0, "gluten,soya", True),
+    "longaniza":           ("g", 7.0, 3.0, "carne", 0, 0, "gluten,soya,lactosa", True),
+    "vienesa":             ("unidad", 300.0, 150.0, "carne", 0, 0, "gluten,soya,lactosa", True),
     # --- pescados y mariscos ---
     "congrio":             ("g", 12.0, 1.0, "pescado", 0, 0, "pescado", False),
     "reineta":             ("g", 9.0, 0.9, "pescado", 0, 0, "pescado", False),
@@ -151,14 +151,14 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "cochayuyo":           ("g", 8.0, 2.0, "alga", 1, 1, "", False),
     # --- lacteos y huevo ---
     "leche":               ("ml", 1.2, 0.6, "lacteo", 1, 0, "lactosa", False),
-    "queso":               ("g", 9.0, 3.5, "lacteo", 1, 0, "lactosa", False),
-    "queso parmesano":     ("g", 18.0, 4.3, "lacteo", 1, 0, "lactosa", False),
-    "mantequilla":         ("g", 8.0, 7.2, "lacteo", 1, 0, "lactosa", False),
-    "crema":               ("ml", 5.0, 3.4, "lacteo", 1, 0, "lactosa", False),
-    "leche condensada":    ("g", 6.0, 3.2, "lacteo", 1, 0, "lactosa", False),
+    "queso":               ("g", 9.0, 3.5, "lacteo", 1, 0, "lactosa", True),
+    "queso parmesano":     ("g", 18.0, 4.3, "lacteo", 1, 0, "lactosa,huevo", True),
+    "mantequilla":         ("g", 8.0, 7.2, "lacteo", 1, 0, "lactosa", True),
+    "crema":               ("ml", 5.0, 3.4, "lacteo", 1, 0, "lactosa", True),
+    "leche condensada":    ("g", 6.0, 3.2, "lacteo", 1, 0, "lactosa", True),
     "huevo":               ("unidad", 200.0, 78.0, "huevo", 1, 0, "huevo", False),
-    "mayonesa":            ("g", 5.0, 6.8, "huevo", 1, 0, "huevo,mostaza", True),
-    "manteca":             ("g", 4.0, 9.0, "grasa_animal", 0, 0, "", False),
+    "mayonesa":            ("g", 5.0, 6.8, "huevo", 1, 0, "huevo,mostaza,soya", True),
+    "manteca":             ("g", 4.0, 9.0, "grasa_animal", 0, 0, "", True),
     # --- verduras ---
     "cebolla":             ("unidad", 300.0, 40.0, "verdura", 1, 1, "", False),
     "ajo":                 ("diente", 50.0, 4.0, "verdura", 1, 1, "", False),
@@ -206,15 +206,19 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "comino":              ("g", 30.0, 3.8, "condimento", 1, 1, "", False),
     "orégano":             ("g", 25.0, 2.6, "condimento", 1, 1, "", False),
     "canela":              ("g", 40.0, 2.5, "condimento", 1, 1, "", False),
-    "merkén":              ("g", 40.0, 3.0, "condimento", 1, 1, "", False),
+    "merkén":              ("g", 40.0, 3.0, "condimento", 1, 1, "", True),
     "sésamo":              ("g", 15.0, 5.7, "condimento", 1, 1, "sesamo", False),
     "vinagre":             ("ml", 2.5, 0.2, "condimento", 1, 1, "sulfitos", True),
     "polvos de hornear":   ("g", 20.0, 0.5, "condimento", 1, 1, "", True),
     # El cubo de caldo es la trampa clasica de una cocina «sin gluten»: suele llevar gluten, apio y
     # soya, y nadie lo piensa como ingrediente. Se declara en la direccion segura.
     "caldo de verduras":   ("g", 30.0, 2.5, "condimento", 1, 1, "gluten,apio,soya", True),
-    "vino tinto":          ("ml", 2.0, 0.85, "bebida", 1, 1, "sulfitos", False),
-    "vino blanco":         ("ml", 2.0, 0.82, "bebida", 1, 1, "sulfitos", False),
+    # Separado del de verduras: «caldo de pollo» era un SINONIMO del vegano, asi que una consulta
+    # por caldo de pollo resolvia a un ingrediente marcado apto vegano. Lo encontro la revision
+    # externa del 2026-11-30; es el tipo de error que un sinonimo mal puesto produce en silencio.
+    "caldo de pollo":      ("g", 30.0, 2.5, "condimento", 0, 0, "gluten,apio,soya", True),
+    "vino tinto":          ("ml", 2.0, 0.85, "bebida", 1, 1, "sulfitos", True),
+    "vino blanco":         ("ml", 2.0, 0.82, "bebida", 1, 1, "sulfitos", True),
     "bebida de almendras": ("ml", 3.5, 0.15, "bebida", 1, 1, "frutos_secos", True),
 }
 
@@ -378,6 +382,8 @@ COMPONENTES: dict[str, tuple[str, ...]] = {
     "crema":               ("leche",),
     "leche condensada":    ("leche", "azúcar"),
     "bebida de almendras": ("almendras",),
+    "merkén":              ("ají verde", "cilantro", "sal"),
+    "vinagre":             ("vino tinto",),
 }
 
 # E4 · como lo escribe la gente -> el ingrediente del catalogo. Nombres comerciales, regionales y
@@ -420,7 +426,7 @@ SINONIMOS: dict[str, str] = {
     "azúcar flor": "azúcar", "azúcar granulada": "azúcar",
     "polvo de hornear": "polvos de hornear", "royal": "polvos de hornear",
     "caldo concentrado": "caldo de verduras", "cubito de caldo": "caldo de verduras",
-    "caldo de pollo": "caldo de verduras",
+    "caldo de ave": "caldo de pollo",
     "choclo desgranado": "choclo", "maíz": "choclo",
     "pescado blanco": "merluza",
     "algas": "cochayuyo",

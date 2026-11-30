@@ -3,7 +3,7 @@
 # Objetivo: La herramienta que lleva un catálogo ya poblado a la semilla actual sin pisar lo humano.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1430
+# Última modificación: 20261130 1548
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de `tools/actualizar_catalogo.py`.
@@ -183,3 +183,53 @@ def test_no_tocar_aptitudes_las_deja_como_estan():
         _aplicar(db, _plan(db), sin_aptitudes=True)
         f = db.execute("SELECT apto_vegetariano FROM ingredientes WHERE nombre='manteca'").fetchone()
         assert f["apto_vegetariano"] == 1, "con --no-tocar-aptitudes no debe cambiarla"
+
+
+def test_marca_la_ficha_de_proveedor_aunque_los_alergenos_no_cambien():
+    """Hueco real (2026-11-30): `ficha_proveedor` sólo se escribía al unir alérgenos, así que un
+    ingrediente cuya lista NO cambiaba se quedaba sin la marca para siempre. Lo destapó aplicar una
+    revisión externa que marcaba ocho elaborados —queso, mantequilla, crema, manteca, merkén, los
+    vinos— sin tocarles los alérgenos."""
+    bd.asegurar_bd(forzar=True)
+    sin_marca = ["queso", "mantequilla", "crema", "manteca", "merkén", "vino tinto"]
+    with bd._conn() as db:  # noqa: SLF001
+        for n in sin_marca:
+            db.execute("UPDATE ingredientes SET ficha_proveedor=0 WHERE nombre=%s", (n,))
+        p = _plan(db)
+        assert set(sin_marca) <= set(p["fichas_a_marcar"]), p["fichas_a_marcar"]
+        _aplicar(db, p)
+        for n in sin_marca:
+            f = db.execute("SELECT ficha_proveedor FROM ingredientes WHERE nombre=%s", (n,)).fetchone()
+            assert f["ficha_proveedor"] == 1, f"«{n}» quedó sin la ficha del proveedor"
+
+
+def test_la_ficha_se_marca_pero_nunca_se_desmarca():
+    """La dirección segura: agregar «confirmá la ficha del proveedor» no le quita capacidad a nadie;
+    quitarlo es asumir que la marca ya no importa, y eso no lo decide esta herramienta."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        # Un ingrediente íntegro que alguien marcó a mano como que necesita ficha.
+        db.execute("UPDATE ingredientes SET ficha_proveedor=1 WHERE nombre='papa'")
+        _aplicar(db, _plan(db))
+        f = db.execute("SELECT ficha_proveedor FROM ingredientes WHERE nombre='papa'").fetchone()
+        assert f["ficha_proveedor"] == 1, "le quitó una marca de ficha que había puesto una persona"
+
+
+def test_quita_un_sinonimo_que_la_semilla_ya_no_declara():
+    """Hueco real (2026-11-30): la herramienta sólo AGREGABA sinónimos, así que uno equivocado
+    quedaba en producción para siempre. Y un sinónimo malo miente en silencio: «caldo de pollo»
+    apuntaba a «caldo de verduras», que está marcado vegano."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("INSERT INTO ingrediente_sinonimos (sinonimo, ingrediente) VALUES (%s,%s)",
+                   ("caldo de pollo", "caldo de verduras"))
+        p = _plan(db)
+        assert "caldo de pollo" in p["sinonimos_obsoletos"], p["sinonimos_obsoletos"]
+        _aplicar(db, p)
+        r = db.execute("SELECT ingrediente FROM ingrediente_sinonimos "
+                       "WHERE sinonimo='caldo de pollo'").fetchone()
+        assert r is None, "el sinónimo equivocado siguió en la base"
+    # Y el que sí corresponde resuelve al ingrediente propio, que NO es vegano.
+    with bd._conn() as db:  # noqa: SLF001
+        assert bd.resolver_ingrediente(db, "caldo de ave") == "caldo de pollo"
+    assert bd.CATALOGO["caldo de pollo"][5] == 0, "el caldo de pollo no puede ser vegano"

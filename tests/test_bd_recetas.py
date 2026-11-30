@@ -3,7 +3,7 @@
 # Objetivo: Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1345
+# Última modificación: 20261130 1548
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor."""
@@ -431,8 +431,88 @@ def test_el_grupo_del_ingrediente_y_su_aptitud_no_se_contradicen():
     malos_vgn = [n for n, v in bd_recetas.CATALOGO.items() if v[3] in NI_VEGANO and v[5]]
     assert not malos_veg, f"de origen animal y marcados aptos para vegetarianos: {malos_veg}"
     assert not malos_vgn, f"de origen animal y marcados aptos para veganos: {malos_vgn}"
-    # Y al revés: lo que NO es de origen animal no puede estar marcado como no vegetariano sin
-    # motivo — si aparece uno, o el grupo está mal o la aptitud está mal, y hay que mirarlo.
-    raros = [n for n, v in bd_recetas.CATALOGO.items() if v[3] not in NI_VEGANO and not v[5]
-             and n != "miel"]  # la miel es el único caso legítimo: vegetariana, no vegana
-    assert not raros, f"no son de origen animal pero están marcados no veganos: {raros}"
+    # Y al revés: lo que NO es de origen animal no puede estar marcado como no vegano sin motivo.
+    # Hay tres motivos legítimos, y los tres se declaran:
+    #   · la miel, que es de origen animal sin que su grupo lo diga;
+    #   · declarar un alérgeno de origen animal (huevo, lactosa, pescado, crustaceos, moluscos);
+    #   · tener un componente que no es vegano.
+    # Este último es el que faltaba, y por eso `pancutras` —grupo `cereal`, con huevo declarado Y
+    # como componente— pasaba marcada apta para veganos. Lo encontró una revisión externa, no esta
+    # prueba: miraba el grupo contra la aptitud, y un ingrediente animal dentro de un grupo vegetal
+    # se cuela por el medio.
+    ANIMAL = {"huevo", "lactosa", "pescado", "crustaceos", "moluscos"}
+    # De origen animal, pero clasificados por su FUNCIÓN en la cocina y no por su origen. Cada uno
+    # con su motivo, que es obligatorio: una excepción sin motivo es una excepción que nadie puede
+    # revisar después.
+    POR_FUNCION = {
+        "miel": "la produce un animal; el grupo `condimento` describe para qué se usa",
+        "caldo de pollo": "es caldo de ave; el grupo `condimento` describe para qué se usa",
+    }
+    def _justificado(n: str) -> bool:
+        v = bd_recetas.CATALOGO[n]
+        if n in POR_FUNCION or (ANIMAL & set(v[6].split(","))):
+            return True
+        return any(not bd_recetas.CATALOGO[h][5]
+                   for h in bd_recetas.COMPONENTES.get(n, ()) if h in bd_recetas.CATALOGO)
+    raros = [n for n, v in bd_recetas.CATALOGO.items()
+             if v[3] not in NI_VEGANO and not v[5] and not _justificado(n)]
+    assert not raros, f"marcados no veganos sin que nada lo justifique: {raros}"
+
+
+def test_ningun_ingrediente_con_alergeno_animal_es_vegano():
+    """La invariante simétrica, y la que faltaba.
+
+    Si un ingrediente declara `huevo`, `lactosa`, `pescado`, `crustaceos` o `moluscos` —o hereda de
+    un componente que no es vegano— **no puede estar marcado apto para veganos**. Es una
+    contradicción interna del dato, no un juicio de dominio: se comprueba sin saber de cocina.
+
+    Precedente (2026-11-30): `pancutras` declaraba `gluten,huevo`, tenía `huevo` en COMPONENTES, y
+    estaba marcada `apto_vegano = 1`. La prueba que existía cruzaba el GRUPO con la aptitud, y
+    `pancutras` es grupo `cereal`: el huevo entraba por dentro y nadie lo veía. Lo encontró una
+    revisión externa del catálogo."""
+    ANIMAL = {"huevo", "lactosa", "pescado", "crustaceos", "moluscos"}
+    malos = [(n, v[6]) for n, v in bd_recetas.CATALOGO.items()
+             if v[5] and (ANIMAL & set(v[6].split(",")))]
+    assert not malos, f"declaran un alérgeno de origen animal y están marcados veganos: {malos}"
+
+    heredan = [(n, h) for n, hijos in bd_recetas.COMPONENTES.items()
+               for h in hijos
+               if n in bd_recetas.CATALOGO and h in bd_recetas.CATALOGO
+               and bd_recetas.CATALOGO[n][5] and not bd_recetas.CATALOGO[h][5]]
+    assert not heredan, f"son veganos pero tienen un componente que no lo es: {heredan}"
+
+
+def test_un_sinonimo_no_puede_cambiar_la_aptitud_del_ingrediente():
+    """Un sinónimo es OTRO NOMBRE de la misma cosa, así que no puede alterar lo que la cosa es.
+
+    Precedente (2026-11-30): `"caldo de pollo": "caldo de verduras"`. El caldo de verduras está
+    marcado apto vegetariano y vegano, así que preguntar por caldo de pollo devolvía un ingrediente
+    vegano. Lo encontró una revisión externa.
+
+    La comprobación es una heurística —busca palabras de origen animal en el sinónimo— y eso basta
+    para la clase: un sinónimo que nombra un animal no puede resolver a algo marcado vegano."""
+    ANIMALES_EN_EL_NOMBRE = ("pollo", "ave", "carne", "vacuno", "cerdo", "res", "pescado",
+                             "jamón", "jamon", "leche", "queso", "huevo", "mantequilla")
+    # Nombres que contienen una palabra de la lista pero NO son de origen animal, cada uno con su
+    # motivo. Son el falso positivo propio de una heurística por palabras, y declararlos es más
+    # honesto que afinar la expresión hasta que calce con los casos de hoy.
+    VEGETALES_QUE_SUENAN_ANIMAL = {
+        "leche de almendras": "es bebida vegetal; «leche» acá es la forma, no el origen",
+    }
+    malos = [(s, d) for s, d in bd_recetas.SINONIMOS.items()
+             if s not in VEGETALES_QUE_SUENAN_ANIMAL
+             and any(p in s.lower() for p in ANIMALES_EN_EL_NOMBRE)
+             and bd_recetas.CATALOGO[d][5]]
+    assert not malos, f"sinónimos de origen animal que resuelven a un ingrediente vegano: {malos}"
+
+
+def test_la_longaniza_y_la_vienesa_declaran_lo_de_un_embutido_elaborado():
+    """Los embutidos comerciales chilenos llevan ligantes con gluten, proteína de soya y caseinato
+    lácteo. La longaniza declaraba NINGÚN alérgeno, así que `Lentejas` y `Pulmay` se ofrecían como
+    sin gluten. Lo corrigió la revisión externa del 2026-11-30 aplicando la regla del catálogo:
+    ante la duda en un elaborado, se declara el alérgeno."""
+    for nombre in ("longaniza", "vienesa"):
+        v = bd_recetas.CATALOGO[nombre]
+        declarados = set(v[6].split(","))
+        assert {"gluten", "soya", "lactosa"} <= declarados, f"«{nombre}» declara {declarados}"
+        assert v[7], f"«{nombre}» es un elaborado y debe pedir la ficha del proveedor"

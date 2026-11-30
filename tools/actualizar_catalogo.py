@@ -3,7 +3,7 @@
 # Objetivo: Llevar un catálogo YA POBLADO a la semilla actual sin pisar lo que editó quien administra.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1430
+# Última modificación: 20261130 1548
 # --8<-- fin-encabezado-grupo
 
 """Lleva un catálogo **ya poblado** a la semilla actual de ``bd_recetas.py``.
@@ -45,8 +45,8 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
     from src.agente_cocinachilena import bd_recetas as bd  # noqa: PLC0415
 
     hay_ing = {f["nombre"]: f for f in db.execute(
-        "SELECT nombre, alergenos, alergenos_estado, apto_vegetariano, apto_vegano "
-        "FROM ingredientes").fetchall()}
+        "SELECT nombre, alergenos, alergenos_estado, apto_vegetariano, apto_vegano, "
+        "ficha_proveedor FROM ingredientes").fetchall()}
     hay_rec = {f["nombre"] for f in db.execute("SELECT nombre FROM recetas").fetchall()}
     hay_comp = {(f["padre"], f["hijo"]) for f in db.execute(
         "SELECT padre, hijo FROM ingrediente_componentes").fetchall()}
@@ -55,7 +55,8 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
 
     p: dict = {"ingredientes_nuevos": [], "alergenos_a_completar": [], "declarados_que_difieren": [],
                "recetas_nuevas": [], "componentes_nuevos": [], "sinonimos_nuevos": [],
-               "ingredientes_del_administrador": [], "aptitudes_a_corregir": []}
+               "ingredientes_del_administrador": [], "aptitudes_a_corregir": [],
+               "fichas_a_marcar": [], "sinonimos_obsoletos": []}
 
     for nombre in bd.CATALOGO:
         if nombre not in hay_ing:
@@ -75,6 +76,14 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
         if (fila["apto_vegetariano"], fila["apto_vegano"]) != (veg, vegano):
             p["aptitudes_a_corregir"].append(
                 (nombre, (fila["apto_vegetariano"], fila["apto_vegano"]), (veg, vegano)))
+        # La ficha del proveedor, por separado. Hasta el 2026-11-30 sólo se escribía al unir
+        # alérgenos, así que un ingrediente cuya lista NO cambiaba —queso, mantequilla, crema,
+        # manteca, merkén, los vinos— se quedaba sin la marca para siempre. Lo destapó aplicar una
+        # revisión externa que marcaba ocho elaborados sin tocarles los alérgenos.
+        # Sólo se MARCA, nunca se desmarca: agregar el aviso de «confirmá la ficha» es la dirección
+        # segura; quitarlo es asumir que la marca ya no importa, y eso no lo decide esta herramienta.
+        if bd._ficha_semilla(nombre) and not fila["ficha_proveedor"]:  # noqa: SLF001
+            p["fichas_a_marcar"].append(nombre)
         if fila["alergenos_estado"] == bd.ESTADO_SIN_DATO:
             pass  # ya está en alergenos_a_completar
         elif (fila["alergenos"] or "") != semilla:
@@ -87,6 +96,12 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
     p["componentes_nuevos"] = [(pa, hi) for pa, hijos in bd.COMPONENTES.items()
                                for hi in hijos if (pa, hi) not in hay_comp]
     p["sinonimos_nuevos"] = [(s, i) for s, i in bd.SINONIMOS.items() if s not in hay_sin]
+    # Un sinónimo que la semilla ya no declara es uno que se decidió que estaba mal. La herramienta
+    # sólo agregaba, así que uno equivocado quedaba en producción para siempre — y un sinónimo malo
+    # miente en silencio: «caldo de pollo» resolvía a «caldo de verduras», que está marcado vegano.
+    # Hoy esta tabla no tiene otro escritor que la semilla; si algún día el administrador los edita,
+    # esto necesita distinguirlos.
+    p["sinonimos_obsoletos"] = sorted(s for s in hay_sin if s not in bd.SINONIMOS)
     return p
 
 
@@ -110,6 +125,10 @@ def _aplicar(db, p: dict, unir: bool = False, sin_aptitudes: bool = False) -> No
         db.execute("UPDATE ingredientes SET alergenos=%s, alergenos_estado=%s, ficha_proveedor=%s "
                    "WHERE nombre=%s AND alergenos_estado=%s",
                    (alerg, estado, ficha, nombre, bd.ESTADO_SIN_DATO))
+    for nombre in p["fichas_a_marcar"]:
+        db.execute("UPDATE ingredientes SET ficha_proveedor=1 WHERE nombre=%s", (nombre,))
+    for sinonimo in p["sinonimos_obsoletos"]:
+        db.execute("DELETE FROM ingrediente_sinonimos WHERE sinonimo=%s", (sinonimo,))
     if not sin_aptitudes:
         for nombre, _, (veg, vegano) in p["aptitudes_a_corregir"]:
             db.execute("UPDATE ingredientes SET apto_vegetariano=%s, apto_vegano=%s WHERE nombre=%s",
@@ -167,6 +186,14 @@ def main() -> int:
         print(f"  recetas a agregar               : {len(p['recetas_nuevas'])}")
         print(f"  compuestos a declarar           : {len(p['componentes_nuevos'])}")
         print(f"  sinónimos a declarar            : {len(p['sinonimos_nuevos'])}")
+        print(f"  fichas de proveedor a marcar    : {len(p['fichas_a_marcar'])}")
+        print(f"  sinónimos obsoletos a quitar    : {len(p['sinonimos_obsoletos'])}")
+        if p["fichas_a_marcar"]:
+            print("    (sólo se marcan, nunca se desmarcan: agregar el aviso es la dirección segura)")
+            print("      " + ", ".join(p["fichas_a_marcar"]))
+        if p["sinonimos_obsoletos"]:
+            print("    la semilla ya no los declara, así que se decidió que estaban mal:")
+            print("      " + ", ".join(p["sinonimos_obsoletos"]))
         if p["aptitudes_a_corregir"]:
             print(f"\n  {len(p['aptitudes_a_corregir'])} aptitud(es) a corregir"
                   + (" — NO se tocan por --no-tocar-aptitudes:" if args.no_tocar_aptitudes
