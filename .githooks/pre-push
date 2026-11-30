@@ -1,4 +1,15 @@
 #!/bin/sh
+
+# --- RECETARIO: control propio del proyecto (push a rama protegida) --------------
+# Va PRIMERO y con la logica aparte: este archivo viene del manual central y una
+# actualizacion lo sobrescribe. Que esta llamada siga existiendo lo comprueba
+# `!hook de proyecto` en .githooks/comprobaciones. Consume stdin (los refs que empuja
+# git); el pre-push del manual no lo lee, asi que no le quita nada.
+_RAIZ_RECETARIO="$(git rev-parse --show-toplevel)"
+if [ -x "$_RAIZ_RECETARIO/.githooks/pre-push-proyecto" ]; then
+    "$_RAIZ_RECETARIO/.githooks/pre-push-proyecto" || exit 1
+fi
+# --- fin RECETARIO ---------------------------------------------------------------
 # ============================================================================
 # Archivo: herramientas/hooks/pre-push
 # Objetivo: Correr las comprobaciones del proyecto ANTES de que el codigo salga

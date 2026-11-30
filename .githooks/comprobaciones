@@ -26,7 +26,7 @@ pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit 
 # Que el pre-commit siga invocando el control propio del proyecto. El pre-commit viene
 # del manual CENTRAL: al actualizarlo se sobrescribe y se llevaria la llamada. Sin esta
 # comprobacion, el control de rama protegida se perderia en silencio.
-!hook de proyecto|sh -c '[ -x .githooks/pre-commit-proyecto ] || { echo "falta .githooks/pre-commit-proyecto o no es ejecutable"; exit 1; }; grep -q "pre-commit-proyecto" .githooks/pre-commit || { echo "el pre-commit ya NO invoca pre-commit-proyecto: una actualizacion del manual se llevo la llamada"; exit 1; }'
+!hooks de proyecto|sh -c 'f=0; for h in pre-commit pre-push; do [ -x ".githooks/$h-proyecto" ] || { echo "falta .githooks/$h-proyecto o no es ejecutable"; f=1; }; grep -q "$h-proyecto" ".githooks/$h" || { echo "el $h ya NO invoca $h-proyecto: una actualizacion del manual se llevo la llamada"; f=1; }; done; exit $f'
 
 # Referencias cruzadas: se activa en el paso 7, despues de calibrar la
 # herramienta y declarar sus falsos positivos. Sin calibrar reporta ruido, que

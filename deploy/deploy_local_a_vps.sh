@@ -50,6 +50,23 @@ cd "$RAIZ"
 PERMITIR_SUCIO=0
 [[ "${1:-}" == "--permitir-sucio" ]] && PERMITIR_SUCIO=1
 
+# ---------- Control 0: los hooks de este clon tienen que estar activos ----------
+# core.hooksPath vive en .git/config, que no se versiona: un clon nuevo no tiene NINGUN
+# hook. Sin esto, un clon recien hecho podria desplegar codigo que nunca paso por el
+# revisor de secretos ni por la suite. Git no ejecuta nada al clonar, asi que la unica
+# forma de que la falta no pase inadvertida es frenarla en la puerta que si se usa.
+if [ "$(git config core.hooksPath || true)" != ".githooks" ]; then
+  echo "DESPLIEGUE FRENADO -- este clon no tiene los hooks activos." >&2
+  echo "  core.hooksPath = '$(git config core.hooksPath || echo "(sin definir)")', y tiene que ser '.githooks'." >&2
+  echo "  Sin ellos no corre el revisor de secretos, ni la suite antes del push, ni el" >&2
+  echo "  control de rama protegida. Instalalos una vez en este clon:" >&2
+  echo >&2
+  echo "      bash tools/instalar_hooks.sh" >&2
+  echo >&2
+  [ $PERMITIR_SUCIO -eq 1 ] || exit 1
+  echo "!!! --permitir-sucio: despliego desde un clon SIN hooks." >&2
+fi
+
 # ---------- Control 1: nada sin commitear entre lo que se sube ----------
 SUCIOS=()
 while IFS= read -r linea; do

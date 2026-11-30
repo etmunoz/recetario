@@ -113,6 +113,20 @@ flowchart TD
   `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`, `MONITOR_*`, y opcionales `SMTP_*` y
   `PG_DSN` (memoria durable; si falta, usa InMem).
 
+## Si acabas de clonar: esto primero
+
+```bash
+bash tools/instalar_hooks.sh
+```
+
+**Una vez por clon, y no es opcional.** `core.hooksPath` vive en `.git/config`, que no se versiona:
+un clon recién hecho **no tiene ningún hook activo** — ni el revisor que impide que un secreto entre
+al historial, ni la suite antes del push, ni el control de que nada se commitee directo a `main`. Git
+no ejecuta nada al clonar, por diseño, así que no hay forma de automatizarlo.
+
+Para que la falta no pase inadvertida, `deploy/deploy_local_a_vps.sh` **se niega a desplegar** desde
+un clon sin los hooks puestos.
+
 ## Instalar y levantar (LOCAL)
 
 ```bash

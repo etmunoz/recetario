@@ -43,7 +43,7 @@ quedó viejo, se corrige acá.
 
 ### Lo mínimo que hay que respetar en este proyecto
 
-Cinco reglas duras. Las cinco salen de algo que ya pasó o que ya costó caro.
+Seis reglas duras. Las seis salen de algo que ya pasó o que ya costó caro.
 
 1. **La base de datos del VPS es compartida y está en producción.** Todo lo de este proyecto vive en la
    base `recetario` **y en el esquema `recetario`** (`PG_SCHEMA`), fijado por conexión. **Nunca en
@@ -58,6 +58,10 @@ Cinco reglas duras. Las cinco salen de algo que ya pasó o que ya costó caro.
    allowlist**, nunca auto-envío.
 5. **Toda la persistencia es PostgreSQL.** No se vuelve a introducir un archivo SQLite
    (ver [`ADR-0002`](docs/decisiones/ADR-0002-persistencia-unica-postgresql.md)).
+6. **En un clon nuevo, `bash tools/instalar_hooks.sh` antes de cualquier otra cosa.**
+   `core.hooksPath` no se versiona: sin eso el clon no tiene **ningún** hook —ni el revisor de
+   secretos, ni la suite en el push, ni el control de rama protegida— y nada lo avisa. El despliegue
+   se niega si no están puestos.
 
 ## Dónde está cada cosa
 

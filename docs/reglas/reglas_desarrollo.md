@@ -319,6 +319,24 @@ dejar registro hace que el resultado no se pueda explicar.
 - **Una sola lista de exclusiones** dentro del script, usada por el `rsync` *y* por el control de
   limpieza. Mantener dos listas es como se cuela un archivo que no debía subir: ya pasó con
   `credenciales/`, que no se excluía porque la lista seguía nombrando la carpeta vieja.
+- **A `main` no se commitea ni se empuja: lo frenan dos hooks propios.**
+  `.githooks/pre-commit-proyecto` frena el commit; `.githooks/pre-push-proyecto` frena el push, que
+  es el paso que de verdad publica. Los dos aceptan `RECETARIO_PERMITIR_MAIN=1` como excepción
+  deliberada, que hay que escribir y avisa en pantalla. La lógica vive **aparte** de los hooks del
+  manual central, porque esos se sobrescriben al actualizarlo, y la comprobación
+  `!hooks de proyecto` falla si una actualización se lleva la invocación.
+
+  > **El control de servidor no se puede tener hoy, y está medido.** La API de GitHub responde
+  > *«Upgrade to GitHub Pro or make this repository public to enable this feature»* (403) tanto para
+  > *branch protection* como para *rulesets*: la repo es privada y la cuenta no es Pro. Se decidió no
+  > pagar. Consecuencia que hay que asumir: **las dos barreras son locales**, así que protegen solo
+  > en los clones donde los hooks están instalados.
+
+- **En un clon nuevo se corre `bash tools/instalar_hooks.sh`, una vez.** `core.hooksPath` vive en
+  `.git/config`, que no se versiona: un clon recién hecho no tiene **ningún** hook, y nada lo avisa.
+  Git no ejecuta nada al clonar, por diseño. Por eso `deploy/deploy_local_a_vps.sh` **se niega** si
+  los hooks no están puestos: es la única puerta que se usa siempre y puede notarlo.
+
 - **Los pasos dependientes se encadenan con `&&`, nunca con `;` ni en líneas sueltas.** Un paso que
   depende del anterior no se ejecuta si el anterior falló.
 

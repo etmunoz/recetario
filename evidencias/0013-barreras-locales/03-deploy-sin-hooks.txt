@@ -1,0 +1,11 @@
+# Control 0 del deploy: se niega desde un clon sin hooks
+$ bash deploy/deploy_local_a_vps.sh   (con core.hooksPath sin definir)
+DESPLIEGUE FRENADO -- este clon no tiene los hooks activos.
+  core.hooksPath = '(sin definir)', y tiene que ser '.githooks'.
+  Sin ellos no corre el revisor de secretos, ni la suite antes del push, ni el
+  control de rama protegida. Instalalos una vez en este clon:
+
+      bash tools/instalar_hooks.sh
+
+
+# restaurado: core.hooksPath = .githooks
