@@ -321,11 +321,18 @@ actuara sobre uno de estos.
 > encontradas **en la VPS** por el aviso del paso 6). El patrón: la desvinculación se verificó
 > buscando lo que se sabía que existía, no barriendo el árbol.
 
-**Un límite declarado:** los cuatro scripts que el paso 2 anotó (`exportar_pdf.py`,
-`probar_gemini.py`, `qa_entrega.py`, `txt_a_png.py`) **no** salen en la lista de huérfanos, y sin
-embargo tienen 0 importaciones reales. La lista **sub-reporta**. Probé la hipótesis del
-`if __name__ == "__main__"` y **se refuta**: los dos grupos lo tienen. **No sé** cuál es el criterio,
-y queda dicho en vez de inventado.
+**El límite resultó ser un hallazgo: el reporte borró 5 de sus propios hallazgos.** Al correr la
+herramienta **después** de escribir el reporte, los 7 `huerfano` pasaron a **0** y dos declaraciones
+quedaron sin hallazgo. La causa, verificada: la única mención nueva de esos módulos es el propio
+reporte, y **una mención en un documento cuenta como referencia**. Eso contesta el *«no sé»* que esta
+auditoría había dejado: los cuatro scripts del paso 2 nunca salieron como huérfanos porque
+`docs/adopcion_ingenieria.md` los nombra desde el paso 0 — no era el `__main__`, era la documentación.
+
+> **Lo que hay que recordar:** la cifra de huérfanos se toma de una corrida hecha **antes** de
+> documentar. Las 7 del reporte son esa corrida; los 0 de ahora **no** significan que se resolvió. Y
+> las dos declaraciones de `graph.py` se borraron porque la herramienta las pedía, pero **su motivo
+> quedó como aviso en `referencias_cruzadas.toml`**: si la documentación deja de mencionarlos, el
+> hallazgo vuelve **sin declarar**, y es el más peligroso del reporte.
 
 **La comprobación del hook sigue apagada**, y el motivo ya no es la calibración: con 10 hallazgos
 nuevos la herramienta sale con 1 y frenaría cada push por algo que nadie decidió. Se enciende cuando

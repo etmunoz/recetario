@@ -101,22 +101,28 @@ tipo = "funcion_muerta"
 objeto = "tools/qa_entrega.py::NoRedir.redirect_request"
 motivo = "Lo llama urllib.request a traves de build_opener(); sobrescribirlo es como se desactiva el seguimiento de redirecciones."
 
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# LEER ESTO SI VUELVE A APARECER `huerfano` SOBRE UN graph.py
+# ===========================================================================
 # Los dos grafos se registran POR CADENA en langgraph.json, no por import:
 #   "agente_cocinachilena": "./src/agente_cocinachilena/graph.py:graph"
-# Nada los importa y es correcto. SON LA BASE DEL SISTEMA: borrarlos lo rompe por completo.
-# Es el falso positivo mas peligroso de este reporte.
-# ---------------------------------------------------------------------------
+#   "agente_administrador":  "./src/agente_administrador/graph.py:graph"
+#
+# Nada los importa, y es CORRECTO. SON LA BASE DEL SISTEMA: borrarlos lo rompe
+# por completo. Es el falso positivo mas peligroso de toda la auditoria.
+#
+# Estuvieron declarados aca hasta el 2026-11-30 y se quitaron porque la
+# herramienta dejo de reportarlos: al escribir
+# docs/revisiones/auditoria_codigo_20261130_0030.md, ese documento los NOMBRA, y
+# una mencion en un documento cuenta como referencia. Una declaracion sin
+# hallazgo hace salir la corrida con 1, asi que habia que borrarla.
+#
+# PERO el motivo queda escrito aca a proposito: el dia que la documentacion deje
+# de mencionarlos, el hallazgo vuelve SIN DECLARAR. Si lo ves, no es un defecto:
+# volve a declararlo con este mismo motivo, no borres nada.
+# ===========================================================================
 
-[[declarados]]
-tipo = "huerfano"
-objeto = "src/agente_administrador/graph.py"
-motivo = "Registrado por cadena en langgraph.json; langgraph dev lo carga por ruta. Borrarlo rompe todo el sistema."
 
-[[declarados]]
-tipo = "huerfano"
-objeto = "src/agente_cocinachilena/graph.py"
-motivo = "Registrado por cadena en langgraph.json; langgraph dev lo carga por ruta. Borrarlo rompe todo el sistema."
 
 # ---------------------------------------------------------------------------
 # Enlaces de documentos CONGELADOS: la bitacora del curso y un plan cerrado. Apuntan a

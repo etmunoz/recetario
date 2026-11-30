@@ -89,17 +89,27 @@ que no hay.
 > Sin eso el import habria podido crear tablas. El `.env` local apunta a `localhost`, no a la VPS
 > —se verifico antes— pero la precaucion no costaba nada.
 
-## 7. Un limite de esta auditoria, declarado
+## 7. El limite resulto ser un hallazgo: el reporte borro 5 de sus propios hallazgos
 
-Los **cuatro scripts que el paso 2 habia anotado** —`exportar_pdf.py`, `probar_gemini.py`,
-`qa_entrega.py`, `txt_a_png.py`— **no** aparecen como huerfanos, y sin embargo tienen **0
-importaciones reales** y ninguna documentacion viva de como correrlos. **La lista de huerfanos
-sub-reporta.**
+Al correr la herramienta **despues** de escribir el reporte, los **7 hallazgos `huerfano`
+desaparecieron**: 7 -> 0, y 24 declaraciones -> 22.
 
-Probe la hipotesis obvia —que la herramienta respeta los puntos de entrada con
-`if __name__ == "__main__"`— y **se refuta**: los dos grupos lo tienen. **No se cual es el criterio
-que los distingue**, y lo digo en vez de inventarlo. Para esos cuatro, la nota del paso 2 sigue
-siendo mejor fuente que este reporte.
+**Causa verificada:** la unica mencion nueva de esos modulos es el propio reporte. **Una mencion en
+un documento cuenta como referencia**, asi que nombrar un modulo en un reporte lo saca de la lista.
+
+Eso contesta el *«no se»* que habia quedado: los cuatro scripts del paso 2 nunca salieron como
+huerfanos porque `docs/adopcion_ingenieria.md` los nombra desde el paso 0. **No era el `__main__`:
+era la documentacion.** La hipotesis que probe y refute era la equivocada, y la correcta aparecio
+sola al volver a medir despues de escribir.
+
+**Consecuencias:**
+
+1. El chequeo de huerfanos **deja de servir para un modulo en cuanto algo lo documenta**.
+2. La cifra hay que tomarla de una corrida hecha **antes** de documentar. Los 7 del reporte son esa
+   corrida; los 0 de ahora **no** significan que se resolvio.
+3. Las 2 declaraciones de `graph.py` quedaron sin hallazgo y se borraron, **pero su motivo quedo como
+   comentario en `referencias_cruzadas.toml`**: si alguien deja de mencionarlos en la documentacion,
+   el hallazgo vuelve **sin declarar**, y es el mas peligroso del reporte.
 
 ## 8. La comprobacion del hook sigue APAGADA, y el motivo cambio
 

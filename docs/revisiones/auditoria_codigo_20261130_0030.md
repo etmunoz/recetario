@@ -112,17 +112,37 @@ hecho.
 **Ninguno tiene documentación viva** que diga cómo ni para qué correrlo. **Confianza: media** — hay
 que preguntarle al PM si los usa.
 
-### Y un límite de esta auditoría, que conviene saber
+### Y el límite que resultó ser un hallazgo: **este reporte borró 5 de sus propios hallazgos**
 
-Los **cuatro scripts que el paso 2 había anotado** —`exportar_pdf.py`, `probar_gemini.py`,
-`qa_entrega.py`, `txt_a_png.py`— **no** aparecen en la lista de huérfanos de la herramienta, y sin
-embargo tienen **0 importaciones reales** y ninguna documentación viva que explique cómo correrlos.
-O sea: **la lista de huérfanos sub-reporta.**
+Al volver a correr la herramienta **después** de escribir este documento, los **7 hallazgos de tipo
+`huerfano` desaparecieron** — los 2 declarados y los 5 reales. Medido:
 
-Probé la hipótesis obvia —que la herramienta respeta los puntos de entrada con
-`if __name__ == "__main__"`— y **se refuta**: los dos grupos lo tienen. **No sé cuál es el criterio
-que los distingue**, y lo digo en vez de inventarlo. Consecuencia práctica: para estos cuatro, la
-nota del paso 2 sigue siendo la mejor fuente, no este reporte.
+| Momento | `huerfano` reportados | Declaraciones vigentes |
+|---|---|---|
+| antes de escribir este reporte | **7** | 24 |
+| después de escribirlo | **0** | 22 *(las 2 de `graph.py` quedaron sin hallazgo)* |
+
+**La causa, verificada:** la única mención nueva de esos módulos es **este archivo**. Una mención en
+un documento cuenta como referencia para el chequeo de huérfanos, así que **nombrar un módulo en un
+reporte lo saca de la lista de huérfanos.**
+
+Eso contesta lo que esta auditoría había dejado como *«no sé»*: los cuatro scripts que el paso 2
+anotó —`exportar_pdf.py`, `probar_gemini.py`, `qa_entrega.py`, `txt_a_png.py`— **nunca** aparecieron
+como huérfanos porque `docs/adopcion_ingenieria.md` los nombra desde el paso 0. No era el
+`if __name__ == "__main__"`: era la documentación.
+
+**Las tres consecuencias prácticas:**
+
+1. **El chequeo de huérfanos deja de servir para un módulo en cuanto algo lo documenta.** No es un
+   defecto de la herramienta —un módulo citado en la documentación *está* referenciado, en algún
+   sentido— pero sí un borde que hay que conocer antes de leer el número.
+2. **La cifra de huérfanos hay que tomarla de una corrida hecha ANTES de documentar.** Las 7 de este
+   reporte son esa corrida; las 0 de ahora no significan que el problema se resolvió.
+3. **Las 2 declaraciones de `graph.py` quedaron sin hallazgo** y la herramienta pide borrarlas. Se
+   borraron, **pero su motivo se conservó como comentario en `referencias_cruzadas.toml`**: si alguien
+   deja de mencionar esos archivos en la documentación, el hallazgo vuelve **sin declarar**, y es el
+   más peligroso de todo este reporte. El comentario está para que quien lo vea reaparecer lo
+   reconozca en el acto.
 
 ---
 
