@@ -1,0 +1,21 @@
+=== SINTAXIS DEL JAVASCRIPT EN LINEA ===
+  node --check sobre el bloque <script> de web.PAGINA: SINTAXIS OK
+  (la suite de pytest NO prueba JS: un error ahi rompe la pagina entera en silencio)
+
+=== LA LOGICA DEL TITULO, probada con node ===
+con un agente elegido:
+  guardia_entrada    -> Guardia de entrada
+  supervisor         -> Supervisor (decide)
+  agente_local       -> Agente de Cocina Chilena
+  guardia_salida     -> Guardia de salida
+sin agente (no debe quedar vacio):
+  sin_agente         -> Sin agente
+  agente_local       -> Agente local
+si el campo no viene:
+  agente_local       -> Agente local
+un paso desconocido:
+  paso_nuevo         -> paso_nuevo
+........................................................................ [ 37%]
+.......................................................ssss............. [ 74%]
+...........................................ssssss                        [100%]
+183 passed, 10 skipped in 6.72s

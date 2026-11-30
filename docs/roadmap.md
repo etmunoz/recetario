@@ -210,6 +210,25 @@ PostgreSQL real*— y no se negocia. Estas pruebas van sobre el fallback InMem i
 que cambia no es el motor, es **dejar de vaciar la base antes de cada una**. La diferencia de dialecto
 entre los dos motores es otro problema y no se arregla con esto.
 
+## Comprobar la sintaxis del JavaScript en línea
+
+**Qué:** una comprobación de `pre-push` que extraiga los bloques `<script>` de las páginas servidas
+desde Python (`src/canales/web.py`, `monitor.py`, `admin.py`) y les corra `node --check`.
+
+**Por qué:** ese JavaScript vive en cadenas dentro de archivos `.py`. `pytest` no lo mira, el servidor
+no lo evalúa, y **un error de sintaxis rompe la página entera en silencio**: sin excepción, sin test
+rojo, sin línea en el log. Hoy la única defensa es acordarse de correr `node --check` a mano, y la
+disciplina no es un mecanismo.
+
+**Quién lo pidió:** sale de un cambio de presentación del 2026-11-30 (bitácora 0029), donde la
+comprobación se hizo a mano justamente porque no existía.
+
+**Lo que hay que saber antes de empezar:** la comprobación **no puede dar `NO SÉ` en silencio**. Si
+`node` no está en la máquina —y no es una dependencia del proyecto— el hook tiene que decirlo en vez
+de pasar en verde, que es el modo de falla que enseña a ignorar el hook entero. Y extraer el bloque
+con una expresión regular sobre el `.py` es frágil: conviene importar el módulo y leer la constante
+de la página, que es lo que se sirve de verdad.
+
 ## Un juego de consultas contra el modelo real, para los cambios de prompt
 
 **Qué:** una decena de preguntas con su respuesta esperada —*«¿el mote con huesillo es sin gluten?»* →
