@@ -1,0 +1,24 @@
+# R-05: la copia de la mecanica de sesion desaparecio de web.py
+$ grep de las piezas propias que tenia:
+  ^SESIONES          0 ocurrencia(s)
+  ^INTENTOS          0 ocurrencia(s)
+  ^MAX_FALLOS        0 ocurrencia(s)
+  ^VENTANA_FALLOS    0 ocurrencia(s)
+  ^SESION_TTL        0 ocurrencia(s)
+  _throttled         0 ocurrencia(s)
+  _ok_login          0 ocurrencia(s)
+  _nueva_sesion      0 ocurrencia(s)
+  "recsid"           0 ocurrencia(s)
+
+# Ahora los TRES canales usan el modulo compartido:
+  web.py         importa sesion: 1 · usos: 9
+  monitor.py     importa sesion: 1 · usos: 7
+  admin.py       importa sesion: 1 · usos: 7
+
+# Y la herramienta confirma que F2 (COOKIE_CHAT muerta) se cerro:
+Objetos: 933 | Aristas: 5907 | Hallazgos nuevos: 4 | declarados: 24
+  (eran 5 hallazgos nuevos antes del refactor)
+    funcion_muerta: src/agente_cocinachilena/bd_recetas.py::_resolver
+    funcion_muerta: src/coordinador/auth.py::modo_demo
+    funcion_muerta: src/integraciones/ejemplo_mcp_langgraph.py::consultar_meteosource
+    funcion_muerta: src/memoria/bd.py::guardar_nombre

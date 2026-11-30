@@ -242,10 +242,16 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 - **Flujo: todo cambio entra por *pull request*.** No se commitea directo a `main`. Una rama por
   cambio, con nombre descriptivo, su PR y su revisión antes de fusionar.
 
-  > **Consecuencia que hay que asumir:** hoy **no hay CI**, así que el PR es una puerta de **revisión
-  > humana**, no automática. Lo único que verifica antes de publicar son los hooks locales, que corren
-  > en la máquina de quien empuja. Montar CI sobre el PR es el paso que cierra esta brecha, y está
-  > declarado en [`docs/adopcion_ingenieria.md`](../adopcion_ingenieria.md).
+  > **Qué verifica el PR, y qué no.** Desde el 2026-11-30 hay **CI**
+  > ([`.github/workflows/comprobaciones.yml`](../../.github/workflows/comprobaciones.yml)): corre **las
+  > mismas seis comprobaciones** de `.githooks/comprobaciones` —el mismo archivo, no una copia— en una
+  > máquina limpia, en cada *pull request*. Ya no depende de que quien empuja tenga los hooks puestos.
+  >
+  > **Pero no es una puerta:** sin *branch protection* el chequeo **se ve y no obliga** —nada impide
+  > fusionar en rojo—, y el revisor de secretos sigue siendo **local**, porque CI no tiene el plugin
+  > del manual central. La protección de rama necesita GitHub Pro en una repo privada y el PM decidió
+  > no pagarla (R-06 en [`manual_riesgos.md`](../manuales/manual_riesgos.md)). Así que el PR sigue
+  > siendo una puerta de **revisión humana**, ahora con un aviso automático debajo.
 
 - **Mensajes**: en español, minúsculas, sin punto final: `tipo(alcance): descripción`. El cuerpo
   explica **por qué**, no repite el *qué* del diff.

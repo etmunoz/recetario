@@ -1,0 +1,20 @@
+# CI: el workflow LEE .githooks/comprobaciones, no una copia
+# Las seis comprobaciones son autocontenidas (ninguna necesita el plugin del manual):
+  compila                  autocontenida
+  pruebas                  autocontenida
+  modos de los hooks       autocontenida
+  bitacora completa        autocontenida
+  hooks de proyecto        autocontenida
+  rutas borrables          autocontenida
+
+# El mismo bucle del workflow, corrido localmente antes de empujarlo:
+  ok     compila
+  ok     pruebas
+  ok     modos de los hooks
+  ok     bitacora completa
+  ok     hooks de proyecto
+  ok     rutas borrables
+  --- fallos: 0 ---
+
+$ uv sync --frozen
+Checked 146 packages in 48ms

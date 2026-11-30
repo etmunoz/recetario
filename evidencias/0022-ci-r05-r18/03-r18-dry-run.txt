@@ -1,0 +1,10 @@
+# R-18: sin argumentos NO escribe. Prueba por huella de TODOS los archivos versionados.
+  huella antes:   68364fb1897b50692edda846c2e3523f
+DRY-RUN · 241 archivos mirados, NINGUNO modificado.
+
+83 archivo(s) cuyo encabezado NO está al día:
+  huella despues: 68364fb1897b50692edda846c2e3523f
+  IDENTICA -> no escribio ni un archivo
+
+# --check sigue funcionando para los hooks:
+  salida: 1 (1 = falta algun encabezado)
