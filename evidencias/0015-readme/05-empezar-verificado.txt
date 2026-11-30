@@ -1,0 +1,23 @@
+# Los comandos de 'Empezar', comprobados
+  ok     src/api/app.py
+  ok     src/canales/web.py
+  ok     src/canales/monitor.py
+  ok     src/canales/admin.py
+  ok     langgraph.json
+  ok     .env.example
+  ok     uv.lock
+  compileall de los 4 servicios:
+    ok los cuatro
+
+# Las 11 variables que el README promete, en .env.example
+  ok  GOOGLE_API_KEY
+  ok  API_KEY
+  ok  WEB_USUARIOS
+  ok  WEB_ADMIN
+  ok  CLAVE_INICIAL
+  ok  A2A_BASE
+  ok  A2A_GRAFOS_LOCALES
+  ok  PG_DSN
+  ok  PG_SCHEMA
+  ok  MONITOR_USER
+  ok  SMTP_HOST

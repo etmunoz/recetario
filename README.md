@@ -2,7 +2,7 @@
 > **Archivo:** `README.md`  
 > **Objetivo:** Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261127 1135 · **Última modificación:** 20261129 1609
+> **Creación:** 20261127 1135 · **Última modificación:** 20261129 2320
 <!--/encabezado-grupo-->
 
 # Recetario para Servicios de Catering
@@ -19,99 +19,33 @@ horarios en `America/Santiago`.
 > después** sin tocar la base. **Toda la persistencia se migró de SQLite a PostgreSQL** (durable) con
 > **InMem como fallback** (tolerancia total). No queda ningún `.sqlite` en disco.
 
-## Arquitectura
+---
 
-```
-[web chat + voz]            login por sesión (cookie HttpOnly+SameSite=Lax+Secure, 8 h;
-   | usuario/clave          clave inicial única + cambio obligatorio; anti-fuerza-bruta)
-   v
- BFF (:8811) --X-API-Key + X-Usuario--> FastAPI (:8810) --> Coordinador (supervisor)
-  (API_KEY server-side)                   (401 sin API_KEY)        |
-                                (solo 127.0.0.1) langgraph dev (:2026) --> 2 agentes locales
+## Estado
 
- Monitor (:8812)  <-- accesos/eventos/despachos --  PostgreSQL (esquema propio · InMem fallback)
- PostgreSQL (PG_DSN, esquema PG_SCHEMA=recetario) <-- TODA la persistencia:
-   memoria conversacional · config · estado Gemini · usuarios del login · catálogo de recetas
-   + checkpointer del hilo del coordinador (PostgresSaver · InMemorySaver si falla)
-```
+**Funcionando en producción** desde el 2026-11-29, en una VPS propia, con los tres sitios publicados
+por HTTPS. Es una **tarea de universidad**, no un producto: no tiene CI, y la revisión antes de
+publicar son los hooks locales (ver [Pruebas](#pruebas)).
 
-- **2 agentes locales** `agente_<funcionalidad>`:
-  - **`cocinachilena`** (funcional): recetas clásicas, ingredientes, **costeo** por ingrediente/total/
-    por persona (CLP), recomendación por restricción (vegetariano, vegano, sin gluten, económica) y
-    **estimación nutricional** (kcal). Catálogo en PostgreSQL; se siembra solo desde los diccionarios
-    de `src/agente_cocinachilena/bd_recetas.py` (o se migra con `tools/migrar_sqlite_a_postgres.py`).
-  - **`administrador`** (recepción): da la bienvenida, responde preguntas meta ("¿qué agentes hay?",
-    "ayuda") y *sugiere* a qué agente preguntar; **no** invoca a otros agentes.
-- **Quién rutea:** el **supervisor** vive en el **coordinador** (nodo `enrutar`), no en el administrador.
-  Lee el catálogo y **elige un agente**; luego `consultar` lo invoca por **A2A**. El coordinador es un
-  `StateGraph` (`guardia_entrada → enrutar → consultar | sin_agente → guardia_salida`) con guardrails de
-  entrada/salida y ruteo **por turno**.
-- **Multiusuario:** login por sesión (**ezequiel = admin**; gustavo, fabio, cristobal, jose). Claves con
-  **PBKDF2+salt**, **clave inicial única** con **cambio obligatorio** al primer ingreso, cookie
-  **HttpOnly+SameSite=Lax+Secure** (8 h), anti-fuerza-bruta (6 intentos/5 min). Cada usuario tiene
-  **flujo e historial propios**; el admin resetea claves en `/usuarios`.
-- **Persistencia — TODA en PostgreSQL, con InMem de fallback (tolerancia total):** historial,
-  destinatarios (allowlist), despachos, accesos, **eventos de usuario**, **perfiles**, el **almacén de
-  config**, el **estado de la clave Gemini**, los **usuarios del login** y el **catálogo de recetas**.
-  Con `PG_DSN` escribe en PostgreSQL (durable); si la conexión falla, cada almacén degrada a un store
-  **volátil en memoria** y sigue operando (sin persistir hasta que Postgres vuelva). **Aislamiento en
-  dos capas:** la instancia del VPS es **compartida y está en producción**, así que recetario usa
-  **rol/base dedicados `recetario`** *y* un **esquema propio** (`PG_SCHEMA`, def. `recetario`) — nunca
-  escribe en `public`. El **login** es el único con política distinta: si Postgres cae, valida contra una
-  **caché de solo lectura** y **rechaza** cambios de clave, para que una caída no reinstaure la
-  `CLAVE_INICIAL` (ver [`ADR-0002`](docs/decisiones/ADR-0002-persistencia-unica-postgresql.md)).
-- **Almacén de config** (tabla `config`, `src/config/ajustes.py`): fija `GOOGLE_API_KEY`, `API_KEY`,
-  `SMTP_PASS`, `REDIS_URL` desde `/config` del monitor, **sin tocar el `.env`/`/etc`**. El
-  `.env`/EnvironmentFile **tiene prioridad**.
-- **Monitor** (:8812): accesos al gateway (200/401), despachos, allowlist, **eventos de usuario** e
-  indicador de **cuota de Gemini**. Solo observación.
-- **Administrador** (:8813, `administradorrecetario.etmk.cl`): CRUD de **todo lo paramétrico** sin tocar
-  código ni desplegar — ingredientes (precio CLP, kcal, grupo, alérgenos, aptitud vegetariana/vegana),
-  recetas y sus cantidades — más las **claves por web** (`/config`, movido desde el monitor). Entra solo
-  **cualquier usuario** del sitio, con su misma clave; las secciones **Usuarios** y **Claves** quedan
-  reservadas al **rol admin**.
-- **Un solo usuario y una sola clave para las tres aplicaciones**: chat, monitor y administrador validan
-  contra el mismo almacén (`src/config/usuarios.py`) mediante `src/canales/sesion.py`. No es single
-  sign-on —cada servicio es un proceso aparte, así que se entra una vez en cada sitio—, pero las
-  credenciales son las mismas.
-- **Correo**: despacho a destinatarios de la **allowlist** (nunca auto-envío), con la **ruta** de los
-  agentes y el **gráfico del grafo** al pie. Buzón `recetario@etmk.cl`.
-- **Capacidades conservadas para después:** RAG sobre documentos de recetas (infra en `src/rag/`,
-  backend local o Redis) y adaptador **MCP** (`src/integraciones/`). Quedan presentes pero **sin agente
-  que las use aún** (ver backlog en [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) §8).
+| Qué | Cifra | Comando |
+|---|---|---|
+| Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
+| Archivos de prueba | **16** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Servicios systemd en la VPS | **6** | `git ls-files 'deploy/systemd/recetario-*.service' \| wc -l` |
+| Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
+| Requerimientos identificados en el análisis | **39** | `grep -cE '^. [A-Z]+[0-9]+ ' analisis.md` |
 
-### Flujo del coordinador
+**La bitácora crece en cada sesión**, así que su cuenta **no se declara acá**: una cifra que queda
+vieja en cada commit pone el verificador en rojo por algo rutinario, y un control que avisa de más es
+el que se aprende a ignorar. Los registros están en [`prompts_ejecutados/`](prompts_ejecutados/),
+numerados y correlativos: contarlos es mirar la carpeta.
 
-```mermaid
-flowchart TD
-    START([pregunta]) --> GE[guardia_entrada]
-    GE -->|ok| SUP{enrutar · SUPERVISOR<br/>elige 1 agente del catálogo}
-    GE -->|bloqueado| GS[guardia_salida]
-    SUP -->|elegido| CO[consultar]
-    SUP -->|ninguno| SA[sin_agente]
-    CO -->|A2A :2026| AG
-    CO --> GS
-    SA --> GS
-    GS --> END([respuesta])
+**La suite:** 151 pruebas pasan y 10 se saltan (`uv run pytest -q`, 2026-11-29). Esa cifra **no está
+en la tabla a propósito**: `ingenieria verificar_cifras` solo puede correr `git ls-files`, `grep`,
+`wc`, `cut`, `cat`, `head`, `echo` y `printf` —no ejecuta `pytest`—, así que ponerla ahí daría un
+comando que nadie verifica. Una cifra con un comando al lado que no se corre *parece* verificación.
 
-    subgraph AG[2 agentes locales A2A - el supervisor elige uno]
-      direction LR
-      COC[cocinachilena · recetas/costeo/nutrición]
-      ADM[administrador · recepción/orienta]
-    end
-```
-
-> **Memoria del coordinador:** el estado del hilo usa `PostgresSaver` cuando hay `PG_DSN` (durable,
-> sobrevive reinicios) y cae a `InMemorySaver` si Postgres no está (ver
-> [`docs/decisiones/ADR-0001`](docs/decisiones/ADR-0001-memoria-corto-plazo.md)).
-
-## Requisitos
-
-- Python **3.13** y **`uv`**.
-- Un `.env` (ver [`.env.example`](.env.example)): `GOOGLE_API_KEY` (Gemini), `API_KEY` (gateway),
-  `WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL` (login), `A2A_BASE=http://127.0.0.1:2024`,
-  `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`, `MONITOR_*`, y opcionales `SMTP_*` y
-  `PG_DSN` (memoria durable; si falta, usa InMem).
+---
 
 ## Si acabas de clonar: esto primero
 
@@ -127,63 +61,211 @@ no ejecuta nada al clonar, por diseño, así que no hay forma de automatizarlo.
 Para que la falta no pase inadvertida, `deploy/deploy_local_a_vps.sh` **se niega a desplegar** desde
 un clon sin los hooks puestos.
 
-## Instalar y levantar (LOCAL)
+---
+
+## Empezar
+
+**El camino corto no necesita credenciales de nadie:** sin `PG_DSN` el sistema arranca con memoria
+volátil, y la suite corre sin red ni secretos. Para que los agentes *respondan* sí hace falta una
+`GOOGLE_API_KEY` propia.
 
 ```bash
-uv sync
-cp .env.example .env      # completar GOOGLE_API_KEY, API_KEY, WEB_USUARIOS/WEB_ADMIN/CLAVE_INICIAL…
+uv sync                                  # dependencias (Python 3.13 + uv)
+bash tools/instalar_hooks.sh             # hooks de este clon
+uv run pytest -q                         # 151 pasan, 10 se saltan — sin red ni secretos
 
-# 1) agentes (A2A nativo)
-uv run langgraph dev --no-browser --host 127.0.0.1 --port 2024
-# 2) gateway FastAPI
-uv run uvicorn src.api.app:app --host 127.0.0.1 --port 8810
-# 3) frontend web (chat + /voz)
-uv run python src/canales/web.py
-# 4) monitor (opcional)
-uv run python src/canales/monitor.py
-# 5) administrador del catálogo (opcional)
-uv run python src/canales/admin.py
+cp .env.example .env                     # completar GOOGLE_API_KEY, API_KEY, WEB_* …
+uv run langgraph dev --no-browser --host 127.0.0.1 --port 2024   # 1) los 2 agentes (A2A nativo)
+uv run uvicorn src.api.app:app --host 127.0.0.1 --port 8810      # 2) gateway FastAPI
+uv run python src/canales/web.py                                 # 3) chat + voz  -> :8811
+uv run python src/canales/monitor.py                             # 4) monitor     -> :8812  (opcional)
+uv run python src/canales/admin.py                               # 5) administrador -> :8813 (opcional)
 ```
 
-En servidor, usar los servicios systemd `recetario-*` y la publicación con proxy: ver
-[`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md). El **diagrama técnico completo** está en
-[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+**Verificado:** 2026-11-29 en macOS (Darwin 21.6), siguiendo esta sección al pie de la letra. `uv
+run pytest -q` y las rutas de los cinco procesos se corrieron de verdad; los tres enlaces y las
+variables de `.env.example` se comprobaron una por una.
 
-## Probar
+**Requisitos previos:** Python **3.13** y [`uv`](https://docs.astral.sh/uv/). `GOOGLE_API_KEY` propia
+de Gemini para que los agentes respondan. **Opcional:** `PG_DSN` para que la memoria sea durable (sin
+él todo funciona pero **nada persiste**) y `PG_SCHEMA` —que **jamás** debe apuntar a `public`, ver
+[regla dura 1](AGENTS.md#lo-mínimo-que-hay-que-respetar-en-este-proyecto)—. Las variables están todas
+en [`.env.example`](.env.example), con su explicación.
+
+---
+
+## Qué vas a ver
+
+Abrís `http://127.0.0.1:8811/`, te pide **usuario y clave** (la primera vez obliga a cambiarla) y
+entrás al chat. Preguntás *«receta de pastel de choclo y su costo para 8 personas»* y responde con la
+receta, sus ingredientes, el **costo en CLP** por ingrediente y por persona, y una estimación en
+**kcal** — y abajo muestra la **ruta**: qué agente contestó. En `/voz` lo mismo dictando (Chrome/Edge).
+
+Si preguntás algo fuera del catálogo, **dice que no sabe** y escala al humano: no inventa. Es el
+principio §6 de la [constitución](docs/requerimientos/constitucion.md).
+
+```
+```
+[web chat + voz]            login por sesión (cookie HttpOnly+SameSite=Lax+Secure, 8 h;
+   | usuario/clave          clave inicial única + cambio obligatorio; anti-fuerza-bruta)
+   v
+ BFF (:8811) --X-API-Key + X-Usuario--> FastAPI (:8810) --> Coordinador (supervisor)
+  (API_KEY server-side)                   (401 sin API_KEY)        |
+                                (solo 127.0.0.1) langgraph dev (:2026) --> 2 agentes locales
+
+ Monitor (:8812)  <-- accesos/eventos/despachos --  PostgreSQL (esquema propio · InMem fallback)
+ PostgreSQL (PG_DSN, esquema PG_SCHEMA=recetario) <-- TODA la persistencia:
+   memoria conversacional · config · estado Gemini · usuarios del login · catálogo de recetas
+   + checkpointer del hilo del coordinador (PostgresSaver · InMemorySaver si falla)
+```
+
+El **detalle completo** —los 2 agentes, el flujo del coordinador nodo por nodo, las fuentes de datos,
+la seguridad y el despliegue— está en **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**, que es el
+documento **vivo**: la regla 9 de [`AGENTS.md`](AGENTS.md) obliga a actualizarlo con cada cambio de
+agente, servicio o flujo. Acá va solo la orientación, para que no haya dos versiones de la verdad.
+
+---
+
+## Dónde está cada cosa
+
+### Si vas a **usar** el sistema
+
+| Qué | Dónde |
+|---|---|
+| Los tres sitios en vivo | `recetario.etmk.cl` (chat y voz) · `monitorrecetario.etmk.cl` (observación) · `administradorrecetario.etmk.cl` (catálogo y claves) |
+| Qué hace y qué no | [Alcance y límites](#alcance-y-límites), más abajo |
+| Los principios que lo rigen | [`docs/requerimientos/constitucion.md`](docs/requerimientos/constitucion.md) |
+| Qué hace hoy, requisito por requisito | [`docs/requerimientos/especificacion.md`](docs/requerimientos/especificacion.md) |
+
+### Si vas a **modificar** el sistema
+
+| Qué | Dónde |
+|---|---|
+| **Las reglas de desarrollo** — empezá por acá | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) |
+| Convenciones de forma (encabezados, commits, idioma) | [`docs/reglas/convenciones.md`](docs/reglas/convenciones.md) |
+| Arquitectura técnica (el documento vivo) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) |
+| Decisiones ya tomadas, con su motivo | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 (memoria), ADR-0002 (persistencia) |
+| Qué debe llegar a ser: la brecha y sus 39 requerimientos | [`analisis.md`](analisis.md) |
+| Lo que se quiere a futuro | [`docs/roadmap.md`](docs/roadmap.md) |
+| Trampas que ya costaron horas | [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) |
+| El plan de origen (cerrado, es historia) | [`docs/planes/historicos/`](docs/planes/historicos/) |
+
+### Si vas a **operar** el sistema
+
+| Qué | Dónde |
+|---|---|
+| Despliegue, servicios, proxy y puertos | [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) |
+| Checklist de activación | [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
+| Desplegar desde el repo local | `bash deploy/deploy_local_a_vps.sh` — **se niega** si hay algo sin commitear, si el commit no está en `origin`, o si el clon no tiene los hooks |
+| Qué commit corre en la VPS | `recetario/.desplegado`, en el servidor |
+
+### Registro del trabajo
+
+| Qué | Dónde |
+|---|---|
+| **La bitácora de tres patas** (regla estricta del PM) | [`prompts_ejecutados/`](prompts_ejecutados/) (la instrucción) · [`resultados/`](resultados/) (lo que se hizo) · [`evidencias/`](evidencias/) (la prueba), con el mismo número correlativo |
+| Estado de la adopción del manual de ingeniería | [`docs/adopcion_ingenieria.md`](docs/adopcion_ingenieria.md) |
+| Puerta de entrada para agentes | [`AGENTS.md`](AGENTS.md) (y `CLAUDE.md`, que solo apunta a él) |
+
+> **Dos archivos derivados, para que nadie los edite creyendo que son la fuente:**
+> [`LEAME.txt`](LEAME.txt) es la guía de lectura en **texto plano** para la entrega del curso, y se
+> deriva de este README. Si cambia algo acá, hay que reflejarlo allá a mano.
+
+---
+
+## Estructura del repositorio
+
+Solo lo que hace falta para orientarse; el árbol completo está en `docs/ARQUITECTURA.md`.
+
+```
+recetario/
+├── src/agente_cocinachilena/   el agente funcional: recetas, costeo, nutrición
+├── src/agente_administrador/   recepción: da la bienvenida y orienta (no rutea)
+├── src/coordinador/            el supervisor: guardias + ruteo + checkpointer
+├── src/api/app.py              gateway FastAPI — ÚNICO acceso a los agentes (API_KEY)
+├── src/canales/                web (BFF) · admin · monitor · sesión · correo
+├── src/memoria/                almacen.py (motor PostgreSQL + fallback) · bd.py
+├── src/config/                 ajustes · bootstrap · usuarios · estado de la cuota
+├── src/rag/ · src/integraciones/   infra conservada, todavía sin agente que la use
+├── tests/                      la suite (sin red ni secretos)
+├── tools/                      utilidades; instalar_hooks.sh es obligatorio por clon
+├── deploy/                     systemd, proxy y el script de despliegue
+├── docs/                       reglas · requerimientos · decisiones · planes · roadmap
+└── prompts_ejecutados/ resultados/ evidencias/      la bitácora
+```
+
+---
+
+## Pruebas
 
 ```bash
-# acceso al gateway (evidencia de seguridad)
-curl -s http://127.0.0.1:8810/salud                                               # {"estado":"ok"}
-curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8810/agentes            # 401 (sin API_KEY)
-curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: <API_KEY>" http://127.0.0.1:8810/agentes  # 200
-
-# una consulta integrada (requiere los agentes y GOOGLE_API_KEY)
-curl -s -X POST http://127.0.0.1:8810/consulta -H "X-API-Key: <API_KEY>" \
-     -H "Content-Type: application/json" -d "{\"pregunta\": \"receta de pastel de choclo y su costo\"}"
-
-# pruebas automáticas sin secretos ni red (memoria contra el fallback InMem)
-uv run --with pytest pytest tests/test_tarea2.py -q
+uv run pytest -q
 ```
 
-El chat está en `http://127.0.0.1:8811/` y la voz en `http://127.0.0.1:8811/voz` (Chrome/Edge, con
-permiso de micrófono). En vivo: **`recetario.etmk.cl`** (chat/voz), **`monitorrecetario.etmk.cl`**
-(observación) y **`administradorrecetario.etmk.cl`** (catálogo y claves).
+**151 pasan, 10 se saltan** (2026-11-29). La suite es **hermética por construcción**:
+`tests/conftest.py` vacía `PG_DSN` para todos los tests, así que **ninguno toca un PostgreSQL real**.
+Eso no es cosmético — una corrida con un `.env` heredado ya escribió cuatro tablas en la base de otro
+proyecto en producción, y de ahí viene la regla.
 
-## Detener
+**Qué NO cubre la suite:**
 
-Corta cada proceso (Ctrl-C) o, con systemd:
-`sudo systemctl stop recetario-admin recetario-monitor recetario-web recetario-api recetario-fichas recetario-langgraph`.
+- **No hay CI.** Corre en la máquina de quien empuja, con un solo Python. Lo único que verifica antes
+  de publicar son los hooks locales.
+- **No prueba Gemini de verdad** (ni el gasto, ni los 402/429): las llamadas al modelo se simulan.
+- **No prueba PostgreSQL de verdad** salvo donde está declarado explícito; el camino normal usa el
+  fallback en memoria.
+- **No prueba el navegador**: ni la voz (Web Speech API), ni el envío real de correo, ni el proxy
+  HTTPS, ni los servicios systemd.
+- **No prueba el despliegue.** Las guardas del script de despliegue se verificaron a mano, con su
+  evidencia en [`evidencias/0011-guarda-deploy/`](evidencias/0011-guarda-deploy/).
 
-## Seguridad
+---
 
-- `API_KEY` valida **en el servidor** cada llamada que invoca agentes; el **navegador nunca la ve**
-  (BFF). Los agentes escuchan **solo en 127.0.0.1**; el único acceso es por FastAPI.
-- Correo **solo a la allowlist**, nunca auto-envío. Guardrails del coordinador (entrada/salida,
-  respuesta = dato, no instrucción).
-- **Secretos fuera del repo**: `.env`, `logs/` y credenciales están en `.gitignore`. Ya no hay
-  archivos `.sqlite` (toda la persistencia es PostgreSQL).
+## Alcance y límites
 
-## Límites
+**Lo que el sistema NO hace, a propósito:**
 
-- Requiere internet para Gemini.
-- El dictado por voz (STT) funciona principalmente en **Chrome/Edge**; hay fallback a teclado.
+- **No inventa.** Si la pregunta sale de su catálogo, dice que no sabe y escala a una persona
+  (constitución §6). Las recetas, precios y datos nutricionales salen de la base, no del modelo.
+- **No hace nada que no se le pidió.** Todo lo demás lo bloquean los guardrails (constitución §7).
+- **No es un sistema de pedidos ni de inventario**: no cotiza para un cliente, no gestiona stock, no
+  compra. Calcula costos sobre precios cargados a mano en el administrador.
+- **No tiene tratamiento especial de datos personales.** Decisión explícita del PM: es una tarea de
+  universidad y los datos se tratan como cualquier otro dato (constitución §4). **No usar con datos
+  reales de personas.**
+- **El correo va solo a la allowlist**, nunca a una dirección que el usuario escriba.
+
+**Lo que está, pero sin usar todavía:** la infra de **RAG** sobre documentos (`src/rag/`) y el
+adaptador **MCP** (`src/integraciones/`) se conservaron del proyecto de origen y **no tienen ningún
+agente que las use**. Están probadas en aislamiento, no en producción.
+
+**Límites operativos:** requiere internet para Gemini; sin saldo en la cuenta el modelo responde
+**402** y el sistema lo informa en vez de fallar en silencio. El dictado por voz funciona
+principalmente en **Chrome/Edge**, con teclado como alternativa. Sin `PG_DSN` el sistema opera pero
+**no persiste nada**: los usuarios se siembran en memoria y se pierden al reiniciar.
+
+**Lo que falta para cumplir el objetivo completo:** los **39 requerimientos** de
+[`analisis.md`](analisis.md) con su estado medido, y la [hoja de ruta](docs/roadmap.md).
+
+---
+
+## Convenciones de ingeniería
+
+El manual de ingeniería es **central**: vive en
+[`etmunoz/ingenieria`](https://github.com/etmunoz/ingenieria), no en este repositorio. Este proyecto
+lo usa por el plugin de Claude Code `ingenieria@etmunoz`.
+
+**El límite, en las dos direcciones:** las reglas propias de este proyecto —stack, módulos,
+convenciones, dominio— **no van al manual central**: viven en
+[`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md). Y una práctica del manual
+equivocada **no se corrige desde acá**: se escribe como propuesta y el PM la lleva. El detalle está
+en [`AGENTS.md`](AGENTS.md#reglas-de-ingeniería).
+
+---
+
+## Licencia y uso
+
+**Uso académico interno.** Es un trabajo del curso del grupo **Fabio Durán · Gustavo Reyes · Ezequiel
+Muñoz**, en un repositorio **privado**, sin licencia de uso abierto. No se concede permiso de uso,
+copia ni distribución fuera del curso y su evaluación: la ausencia de una licencia **no** significa
+que sea libre.
