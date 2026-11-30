@@ -1,0 +1,161 @@
+# Configuración de `referencias_cruzadas.py` para el Recetario (paso 7 de la adopción).
+#
+# LA AUTODETECCIÓN ACIERTA EN ESTE PROYECTO, ASÍ QUE NO SE DECLARA `[scan]`.
+# Se probó sin configuración primero, como la plantilla pide: 884 objetos y 5211 aristas
+# sobre 78 archivos .py y 54 .md — plausible para el tamaño del repositorio. Declarar
+# carpetas a medias habría dejado de mirar parte del código, y lo que no se mira sale verde.
+#
+# Acá van SOLO los hallazgos que se miraron y NO son defectos, uno por uno y con su motivo.
+# Los hallazgos REALES no se declaran: están en docs/revisiones/auditoria_codigo_20261130_0030.md
+# esperando decisión del PM. Declararlos los taparía, que es lo contrario de auditar.
+
+# ---------------------------------------------------------------------------
+# Métodos que invoca el framework, no el código. Verificado: las tres clases son
+# subclases de `BaseHTTPRequestHandler` y las sirve `ThreadingHTTPServer`, que llama
+# `do_GET`/`do_POST`/`log_message` por nombre. No hay llamada directa y no puede haberla.
+# BORRARLOS ROMPERÍA LOS TRES SITIOS.
+# ---------------------------------------------------------------------------
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/admin.py::Handler.do_GET"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/admin.py::Handler.do_POST"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/admin.py::Handler.log_message"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/monitor.py::Handler.do_GET"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/monitor.py::Handler.do_POST"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/monitor.py::Handler.log_message"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/web.py::Handler.do_GET"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/web.py::Handler.do_POST"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "src/canales/web.py::Handler.log_message"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/coordinador_web.py::Handler.do_GET"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/coordinador_web.py::Handler.do_POST"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/coordinador_web.py::Handler.log_message"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/monitor_web.py::Handler.do_GET"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/monitor_web.py::Handler.log_message"
+motivo = "Lo invoca BaseHTTPRequestHandler/ThreadingHTTPServer por nombre; no hay llamada directa. Borrarlo rompe el sitio."
+
+# ---------------------------------------------------------------------------
+# Igual, del lado de urllib: las dos clases heredan de `HTTPRedirectHandler` y se pasan
+# a `build_opener()`, que llama `redirect_request` internamente. Verificado en el código.
+# ---------------------------------------------------------------------------
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/prueba_voz_correo.py::_SinRedireccion.redirect_request"
+motivo = "Lo llama urllib.request a traves de build_opener(); sobrescribirlo es como se desactiva el seguimiento de redirecciones."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "tools/qa_entrega.py::NoRedir.redirect_request"
+motivo = "Lo llama urllib.request a traves de build_opener(); sobrescribirlo es como se desactiva el seguimiento de redirecciones."
+
+# ---------------------------------------------------------------------------
+# Los dos grafos se registran POR CADENA en langgraph.json, no por import:
+#   "agente_cocinachilena": "./src/agente_cocinachilena/graph.py:graph"
+# Nada los importa y es correcto. SON LA BASE DEL SISTEMA: borrarlos lo rompe por completo.
+# Es el falso positivo mas peligroso de este reporte.
+# ---------------------------------------------------------------------------
+
+[[declarados]]
+tipo = "huerfano"
+objeto = "src/agente_administrador/graph.py"
+motivo = "Registrado por cadena en langgraph.json; langgraph dev lo carga por ruta. Borrarlo rompe todo el sistema."
+
+[[declarados]]
+tipo = "huerfano"
+objeto = "src/agente_cocinachilena/graph.py"
+motivo = "Registrado por cadena en langgraph.json; langgraph dev lo carga por ruta. Borrarlo rompe todo el sistema."
+
+# ---------------------------------------------------------------------------
+# Enlaces de documentos CONGELADOS: la bitacora del curso y un plan cerrado. Apuntan a
+# rutas que eran correctas cuando se escribieron. No se corrigen: el registro vale por
+# decir lo que se dijo en su momento. Los documentos VIVOS tienen 0 enlaces rotos.
+# ---------------------------------------------------------------------------
+
+[[declarados]]
+tipo = "ref_rota"
+objeto = "docs/planes/historicos/plan_scaffold_20261127_1135.md"
+referencia = "docs/decisiones/ADR-0002-persistencia-unica-postgresql.md"
+motivo = "Plan CERRADO y archivado: el enlace quedo relativo al lugar donde el plan vivia antes del paso 4. Un documento congelado se mueve, no se corrige (manual cap. 08)."
+
+[[declarados]]
+tipo = "ref_rota"
+objeto = "prompts_ejecutados/0001-scaffold-recetario.md"
+referencia = "../PLAN.md"
+motivo = "Bitacora congelada: registra la instruccion tal como se dio, cuando PLAN.md estaba en la raiz. Reescribirla falsearia el registro del curso."
+
+[[declarados]]
+tipo = "ref_rota"
+objeto = "prompts_ejecutados/0001-scaffold-recetario.md"
+referencia = "../respuestas/0001-scaffold-recetario.md"
+motivo = "Bitacora congelada: 'respuestas/' era el nombre de la carpeta que hoy es 'resultados/'. El registro conserva el nombre de su momento."
+
+[[declarados]]
+tipo = "ref_rota"
+objeto = "prompts_ejecutados/0002-persistencia-postgresql.md"
+referencia = "../respuestas/0002-persistencia-postgresql.md"
+motivo = "Idem 0001: nombre historico de la carpeta de resultados."
+
+[[declarados]]
+tipo = "ref_rota"
+objeto = "prompts_ejecutados/0003-admin-correo-independencia.md"
+referencia = "../respuestas/0003-admin-correo-independencia.md"
+motivo = "Idem 0001: nombre historico de la carpeta de resultados."
+
+[[declarados]]
+tipo = "ref_rota"
+objeto = "resultados/0001-scaffold-recetario.md"
+referencia = "../PLAN.md"
+motivo = "Bitacora congelada: PLAN.md estaba en la raiz cuando se escribio este resultado."

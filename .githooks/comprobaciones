@@ -28,7 +28,16 @@ pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit 
 # comprobacion, el control de rama protegida se perderia en silencio.
 !hooks de proyecto|sh -c 'f=0; for h in pre-commit pre-push; do [ -x ".githooks/$h-proyecto" ] || { echo "falta .githooks/$h-proyecto o no es ejecutable"; f=1; }; grep -q "$h-proyecto" ".githooks/$h" || { echo "el $h ya NO invoca $h-proyecto: una actualizacion del manual se llevo la llamada"; f=1; }; done; exit $f'
 
-# Referencias cruzadas: se activa en el paso 7, despues de calibrar la
-# herramienta y declarar sus falsos positivos. Sin calibrar reporta ruido, que
-# es lo que ensena a ignorar el hook entero.
-# !referencias cruzadas|sh .githooks/comprobar_referencias.sh
+# Referencias cruzadas: CALIBRADA en el paso 7 — referencias_cruzadas.toml declara
+# 24 falsos positivos, uno por uno y con su motivo (handlers que invoca el framework,
+# los dos grafos que langgraph.json carga por cadena, y los enlaces de la bitacora
+# congelada). Se probo primero SIN config, como pide la plantilla: 884 objetos y 5211
+# aristas, plausible para 78 .py y 54 .md.
+#
+# SIGUE APAGADA, y el motivo ya NO es la calibracion: quedan 10 hallazgos REALES sin
+# decidir, asi que la herramienta sale con 1 y frenaria CADA push por algo que nadie
+# decidio todavia. Un hook que frena siempre es un hook que se saltea.
+#
+# Se enciende cuando los 10 esten resueltos o declarados. Estan en
+# docs/revisiones/auditoria_codigo_20261130_0030.md
+# !referencias cruzadas|.venv/bin/python "$REFS_CRUZADAS" --config referencias_cruzadas.toml

@@ -42,3 +42,15 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Salidas generadas por referencias_cruzadas.py (paso 7 de la adopcion). Son derivados
+# regenerables: versionarlos enciende el indicador de cambio en cada corrida, y eso
+# ensena a ignorarlo. Se regeneran con:
+#   python <paquete>/herramientas/revision/referencias_cruzadas.py --config referencias_cruzadas.toml
+# NO se ignora docs/referencias/mapa.yaml: ese se escribe a mano y se verifica.
+docs/referencias/INDICE.md
+docs/referencias/hallazgos.md
+docs/referencias/modulos.md
+docs/referencias/api.md
+docs/referencias/documentos.md
+docs/referencias/datos.md

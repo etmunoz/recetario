@@ -1,0 +1,102 @@
+# Mapa del Recetario para Servicios de Catering.
+#
+# Herramienta de trabajo, NO documentación de producto: no se despliega ni se le muestra a
+# nadie. Sirve para contestar, antes de tocar código: si cambio X, ¿qué más tengo que tocar?
+#
+# NO SE EDITA PARA QUE PASE. Se verifica con:
+#     python <paquete>/herramientas/revision/mapa_aplicacion.py
+# Un mapa editado a mano para que dé verde se desincroniza y pasa a mentir, que es peor que
+# no tenerlo. La estructura que la herramienta lee está declarada en `mapa_aplicacion.toml`.
+#
+# El borde que hay que conocer: impedir que mienta NO es impedir que omita. La verificación
+# tiene dos direcciones —lo declarado existe, y lo que existe está declarado— y cubrir una
+# sola se ve idéntico a cubrir las dos.
+
+capacidades:
+
+  - id: consulta
+    descripcion: >
+      Preguntar en lenguaje natural y recibir la respuesta de un agente, con la ruta
+      (qué agente contestó). Es la capacidad central del sistema.
+    endpoints:
+      - /consulta
+      - /agentes
+    sin_bff: "el BFF es un módulo único (src/canales/web.py), declarado sin_medir en mapa_aplicacion.toml"
+    sin_pantallas: "los sitios renderizan HTML inline en Python; no hay árbol de rutas"
+    sin_cli: "no hay CLI única del proyecto"
+    tests:
+      - tests/test_coordinador.py
+      - tests/test_interop_a2a.py
+      - tests/test_guardrails.py
+      - tests/test_resiliencia_a2a.py
+    manual: docs/manuales/manual_usuario.md
+
+  - id: correo
+    descripcion: >
+      Despachar una respuesta por correo, SOLO a destinatarios de la allowlist. El sistema
+      rechaza cualquier otro y registra el intento.
+    endpoints:
+      - /correo
+      - /enviar
+      - /destinatarios
+      - /mi-correo
+      - /registrar-correo
+    sin_bff: "ídem consulta"
+    sin_pantallas: "ídem consulta"
+    sin_cli: "no hay CLI única del proyecto"
+    tests:
+      - tests/test_salida_y_allowlist.py
+    manual: docs/manuales/manual_usuario.md
+
+  - id: observacion
+    descripcion: >
+      Saber si el sistema está sano y en qué estado está la cuota de Gemini. Lo consume el
+      monitor y lo usa quien opera.
+    endpoints:
+      - /salud
+      - /estado
+    sin_bff: "el monitor es un módulo único (src/canales/monitor.py)"
+    sin_pantallas: "ídem consulta"
+    sin_cli: "no hay CLI única del proyecto"
+    tests:
+      - tests/test_ajustes_48a.py
+    manual: docs/manuales/manual_administrador.md
+
+  - id: catalogo
+    descripcion: >
+      Administrar los datos paramétricos: ingredientes con precio, kcal, grupo, alérgenos y
+      aptitudes, y las recetas con sus cantidades. Lo que se edita rige de inmediato.
+    sin_endpoints: "no pasa por el gateway: vive en el sitio administrador (:8813), con sesión y CSRF"
+    sin_bff: "el sitio administrador es un módulo único (src/canales/admin.py)"
+    sin_pantallas: "ídem consulta"
+    sin_cli: "no hay CLI única del proyecto"
+    tests:
+      - tests/test_bd_recetas.py
+    manual: docs/manuales/manual_administrador.md
+
+  - id: acceso
+    descripcion: >
+      Login multiusuario por sesión, con clave inicial de cambio obligatorio, PBKDF2+salt y
+      anti-fuerza-bruta. Es la única excepción al fallback: si PostgreSQL cae, valida contra
+      una caché de solo lectura y RECHAZA toda escritura de credenciales.
+    sin_endpoints: "el login no pasa por el gateway: lo resuelve cada sitio con su propia cookie"
+    sin_bff: "cada sitio maneja su sesión; ver el hallazgo de duplicación del paso 7"
+    sin_pantallas: "ídem consulta"
+    sin_cli: "no hay CLI única del proyecto"
+    tests:
+      - tests/test_seguridad_48b.py
+      - tests/test_guardrails_auth_48.py
+    manual: docs/manuales/manual_administrador.md
+
+  - id: persistencia
+    descripcion: >
+      Toda la memoria en PostgreSQL (durable) con InMem de fallback volátil, en un esquema
+      PROPIO (PG_SCHEMA) porque la instancia del servidor es compartida y está en producción.
+    sin_endpoints: "es infraestructura transversal, no una superficie"
+    sin_bff: "no es una superficie de interfaz"
+    sin_pantallas: "no es una superficie de interfaz"
+    sin_cli: "la migración única se corre con tools/migrar_sqlite_a_postgres.py"
+    tests:
+      - tests/test_persistencia_postgres.py
+      - tests/test_base.py
+    manual: docs/manuales/manual_tecnico.md

@@ -1,0 +1,27 @@
+# Los dos falsos positivos PELIGROSOS, verificados en el codigo
+
+## 1) Los dos graph.py: registrados POR CADENA, nada los importa
+$ cat langgraph.json
+{
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "agente_cocinachilena": "./src/agente_cocinachilena/graph.py:graph",
+    "agente_administrador": "./src/agente_administrador/graph.py:graph"
+  },
+  "env": ".env"
+}
+
+## 2) do_GET/do_POST/log_message: los llama el framework
+$ grep BaseHTTPRequestHandler src/canales/web.py
+30:from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+384:class Handler(BaseHTTPRequestHandler):
+524:    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+
+## 3) redirect_request: lo llama urllib via build_opener
+tools/prueba_voz_correo.py:40:class _SinRedireccion(urllib.request.HTTPRedirectHandler):
+tools/prueba_voz_correo.py:78:    anon = urllib.request.build_opener(_SinRedireccion)
+tools/prueba_voz_correo.py:87:    web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), _SinRedireccion)
+tools/qa_entrega.py:17:class NoRedir(urllib.request.HTTPRedirectHandler):
+tools/qa_entrega.py:21:    return urllib.request.build_opener(NoRedir, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))

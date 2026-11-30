@@ -1,0 +1,12 @@
+# Los 10 hallazgos nuevos (los 24 declarados no aparecen aca)
+HALLAZGOS NUEVOS (5), que nadie declaro:
+  funcion_muerta: src/agente_cocinachilena/bd_recetas.py::_resolver  [posible]
+      Funcion definida y nunca llamada: _resolver
+  constante_sin_uso: src/canales/sesion.py::COOKIE_CHAT  [media]
+      Constante declarada y nunca usada: COOKIE_CHAT
+  funcion_muerta: src/coordinador/auth.py::modo_demo  [posible]
+      Funcion definida y nunca llamada: modo_demo
+  funcion_muerta: src/integraciones/ejemplo_mcp_langgraph.py::consultar_meteosource  [posible]
+      Funcion definida y nunca llamada: consultar_meteosource
+  funcion_muerta: src/memoria/bd.py::guardar_nombre  [posible]
+      Funcion definida y nunca llamada: guardar_nombre
