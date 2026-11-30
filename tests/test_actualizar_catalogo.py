@@ -3,7 +3,7 @@
 # Objetivo: La herramienta que lleva un catálogo ya poblado a la semilla actual sin pisar lo humano.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1616
+# Última modificación: 20261130 1624
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de `tools/actualizar_catalogo.py`.
@@ -256,3 +256,20 @@ def test_redirige_un_sinonimo_que_cambio_de_destino():
         r = db.execute("SELECT ingrediente FROM ingrediente_sinonimos "
                        "WHERE sinonimo='dulce de leche'").fetchone()
         assert r["ingrediente"] == "manjar", f"siguió apuntando a {r['ingrediente']!r}"
+
+
+def test_el_mismo_conjunto_en_otro_orden_no_es_una_diferencia():
+    """Falso positivo real (2026-11-30): el plan comparaba los alérgenos como CADENAS, así que
+    `gluten,lactosa,soya` y `gluten,soya,lactosa` figuraban como distintos. Cuatro ingredientes
+    aparecían en cada corrida bajo «los declaró una persona y NO coinciden con la semilla», sin que
+    nada estuviera mal. **Una alarma que siempre suena es una alarma que se aprende a ignorar.**"""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET alergenos=%s WHERE nombre='longaniza'",
+                   ("soya,gluten,lactosa",))   # el mismo conjunto, al revés
+        db.execute("UPDATE ingredientes SET alergenos=%s WHERE nombre='mayonesa'",
+                   (" soya , huevo ,mostaza",))  # y con espacios de más
+        p = _plan(db)
+        difieren = [n for n, _, _ in p["declarados_que_difieren"]]
+        assert "longaniza" not in difieren, f"el orden se tomó como diferencia: {p['declarados_que_difieren']}"
+        assert "mayonesa" not in difieren, f"los espacios se tomaron como diferencia: {difieren}"
