@@ -264,7 +264,13 @@ def _buscar_receta(db, nombre: str):  # noqa: ANN001
     row = db.execute("SELECT * FROM recetas WHERE nombre = %s", (nombre,)).fetchone()
     if row:
         return row
-    return db.execute("SELECT * FROM recetas WHERE nombre LIKE %s", (f"%{nombre}%",)).fetchone()
+    # lower(...) LIKE lower(...) y NO ILIKE: ILIKE no existe en SQLite, que es el motor del
+    # fallback volatil. Motivo (2026-11-30): en SQLite LIKE no distingue mayusculas y en
+    # PostgreSQL SI, asi que al migrar se perdio en silencio la busqueda insensible: preguntar
+    # "pastel de choclo" en minusculas no encontraba «Pastel de choclo», que es el ejemplo del
+    # propio README. La funcion muerta _resolver() si comparaba en minusculas; su reemplazo no.
+    return db.execute("SELECT * FROM recetas WHERE lower(nombre) LIKE lower(%s)",
+                      (f"%{nombre}%",)).fetchone()
 
 
 def ver_receta(nombre: str) -> dict:

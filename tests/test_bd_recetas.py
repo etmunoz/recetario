@@ -71,3 +71,23 @@ def test_restriccion_desconocida():
     from src.agente_cocinachilena import bd_recetas
     r = bd_recetas.recetas_por_restriccion("kosher")
     assert "nota" in r and "vegetariano" in r["nota"]
+
+
+def test_buscar_receta_no_distingue_mayusculas():
+    """Regresion (2026-11-30): preguntar en minusculas tiene que encontrar la receta.
+
+    En SQLite `LIKE` no distingue mayusculas; en PostgreSQL SI. Al migrar la persistencia se
+    perdio esa propiedad sin que nada lo avisara, y «ingredientes del pastel de choclo» —el
+    ejemplo del propio README— respondia que la receta no estaba en el catalogo, con la receta
+    cargada. Se arreglo con `lower(nombre) LIKE lower(%s)`, que funciona en los dos motores.
+    """
+    from src.agente_cocinachilena import bd_recetas
+
+    bd_recetas.asegurar_bd()
+    exacto = bd_recetas.ver_receta("Pastel de choclo")
+    assert "nombre" in exacto, f"no encontro la receta por su nombre exacto: {exacto}"
+
+    for variante in ("pastel de choclo", "PASTEL DE CHOCLO", "Pastel De Choclo", "choclo"):
+        r = bd_recetas.ver_receta(variante)
+        assert "nombre" in r, f"«{variante}» no encontro la receta: {r}"
+        assert r["nombre"] == exacto["nombre"], f"«{variante}» encontro otra: {r['nombre']}"
