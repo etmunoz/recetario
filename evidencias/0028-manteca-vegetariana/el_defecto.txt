@@ -1,0 +1,29 @@
+=== EL DEFECTO, VIVO EN PRODUCCION EL 2026-11-30 ===
+
+Salida real de la herramienta contra el PostgreSQL de la VPS, tras aplicar:
+    Quedó: 88 ingredientes (0 sin dato de alérgenos) · 64 recetas
+      sin gluten      44 aptas,   0 no confirmables
+      vegano          21 aptas,   0 no confirmables
+      vegetariano     38 aptas,   0 no confirmables   <- medicion local: 33
+
+Las 5 de diferencia, explicadas:
+
+  El codigo viejo decidia apto_vegetariano con un conjunto escrito a mano:
+    CARNICOS = ['carne molida', 'congrio', 'longaniza', 'posta de vacuno', 'trutro de pollo', 'vienesa']
+  «manteca» NO estaba ahi (solo en ANIMALES, que es lo vegano), asi que en la VPS quedo
+  con apto_vegetariano=1. La manteca es de cerdo.
+
+  Recetas con manteca que el sistema ofrecia como VEGETARIANAS (5):
+    · Humitas
+    · Sopaipillas
+    · Pan amasado
+    · Milcao
+    · Calzones rotos
+
+  33 + 5 = 38. Cuadra exacto.
+
+=== POR QUE LA HERRAMIENTA NO LO CORRIGIO SOLA ===
+
+  _aplicar() no tocaba las aptitudes de una fila que ya existe, por la misma regla que
+  protege precios y kcal: son dato de quien administra. Pero una APTITUD no es eso —es un
+  hecho sobre el origen del ingrediente— y por eso ahora se corrige por omision.

@@ -415,3 +415,24 @@ def test_rellenar_parametros_completa_un_catalogo_migrado():
     assert fila["grupo"] == "cereal", fila
     assert "gluten" in fila["alergenos"]
     assert fila["alergenos_estado"] == bd.ESTADO_DECLARADO
+
+
+def test_el_grupo_del_ingrediente_y_su_aptitud_no_se_contradicen():
+    """Un ingrediente de origen animal no puede estar marcado como apto para vegetarianos.
+
+    Esto es el control de la CLASE, no de un caso. El 2026-11-30 `manteca` estaba en producción
+    marcada apta para vegetarianos —el conjunto escrito a mano que decidía la aptitud no la
+    incluía— y el sistema ofrecía 5 recetas con manteca de cerdo como vegetarianas. El conjunto
+    desapareció al consolidar el catálogo; esta prueba impide que la contradicción vuelva por otra
+    vía, porque el grupo y la aptitud son dos campos y nada los ataba."""
+    NI_VEGETARIANO = ("carne", "pescado", "marisco", "grasa_animal")
+    NI_VEGANO = (*NI_VEGETARIANO, "lacteo", "huevo")
+    malos_veg = [n for n, v in bd_recetas.CATALOGO.items() if v[3] in NI_VEGETARIANO and v[4]]
+    malos_vgn = [n for n, v in bd_recetas.CATALOGO.items() if v[3] in NI_VEGANO and v[5]]
+    assert not malos_veg, f"de origen animal y marcados aptos para vegetarianos: {malos_veg}"
+    assert not malos_vgn, f"de origen animal y marcados aptos para veganos: {malos_vgn}"
+    # Y al revés: lo que NO es de origen animal no puede estar marcado como no vegetariano sin
+    # motivo — si aparece uno, o el grupo está mal o la aptitud está mal, y hay que mirarlo.
+    raros = [n for n, v in bd_recetas.CATALOGO.items() if v[3] not in NI_VEGANO and not v[5]
+             and n != "miel"]  # la miel es el único caso legítimo: vegetariana, no vegana
+    assert not raros, f"no son de origen animal pero están marcados no veganos: {raros}"

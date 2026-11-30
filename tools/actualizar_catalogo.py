@@ -45,7 +45,8 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
     from src.agente_cocinachilena import bd_recetas as bd  # noqa: PLC0415
 
     hay_ing = {f["nombre"]: f for f in db.execute(
-        "SELECT nombre, alergenos, alergenos_estado FROM ingredientes").fetchall()}
+        "SELECT nombre, alergenos, alergenos_estado, apto_vegetariano, apto_vegano "
+        "FROM ingredientes").fetchall()}
     hay_rec = {f["nombre"] for f in db.execute("SELECT nombre FROM recetas").fetchall()}
     hay_comp = {(f["padre"], f["hijo"]) for f in db.execute(
         "SELECT padre, hijo FROM ingrediente_componentes").fetchall()}
@@ -54,7 +55,7 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
 
     p: dict = {"ingredientes_nuevos": [], "alergenos_a_completar": [], "declarados_que_difieren": [],
                "recetas_nuevas": [], "componentes_nuevos": [], "sinonimos_nuevos": [],
-               "ingredientes_del_administrador": []}
+               "ingredientes_del_administrador": [], "aptitudes_a_corregir": []}
 
     for nombre in bd.CATALOGO:
         if nombre not in hay_ing:
@@ -64,6 +65,18 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
         semilla = bd._alergenos_semilla(nombre)  # noqa: SLF001
         if fila["alergenos_estado"] == bd.ESTADO_SIN_DATO:
             p["alergenos_a_completar"].append((nombre, semilla or "(ninguno)"))
+        # Una aptitud es un HECHO sobre el origen del ingrediente, no una preferencia: la manteca
+        # es de cerdo y no es vegetariana, se mire como se mire. Por eso esto sí se corrige, y no
+        # se queda esperando a que alguien lo decida. Precedente (2026-11-30): en producción
+        # `manteca` tenía apto_vegetariano=1 —el código viejo solo marcaba su conjunto CARNICOS, y
+        # la manteca no estaba ahí— y el sistema ofrecía 5 recetas con manteca de cerdo como
+        # vegetarianas.
+        _, _, veg, vegano, *_ = bd._params_semilla(nombre)  # noqa: SLF001
+        if (fila["apto_vegetariano"], fila["apto_vegano"]) != (veg, vegano):
+            p["aptitudes_a_corregir"].append(
+                (nombre, (fila["apto_vegetariano"], fila["apto_vegano"]), (veg, vegano)))
+        if fila["alergenos_estado"] == bd.ESTADO_SIN_DATO:
+            pass  # ya está en alergenos_a_completar
         elif (fila["alergenos"] or "") != semilla:
             # Alguien lo declaró a mano y no coincide con la semilla. NO se toca: se reporta.
             p["declarados_que_difieren"].append((nombre, fila["alergenos"] or "(ninguno)",
@@ -77,7 +90,7 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
     return p
 
 
-def _aplicar(db, p: dict, unir: bool = False) -> None:  # noqa: ANN001
+def _aplicar(db, p: dict, unir: bool = False, sin_aptitudes: bool = False) -> None:  # noqa: ANN001
     """Escribe el plan. Sólo agrega lo que falta y completa alérgenos donde el estado es sin_dato.
 
     Con `unir=True`, además **suma** a los ya declarados los alérgenos que la semilla conoce y a la
@@ -97,6 +110,10 @@ def _aplicar(db, p: dict, unir: bool = False) -> None:  # noqa: ANN001
         db.execute("UPDATE ingredientes SET alergenos=%s, alergenos_estado=%s, ficha_proveedor=%s "
                    "WHERE nombre=%s AND alergenos_estado=%s",
                    (alerg, estado, ficha, nombre, bd.ESTADO_SIN_DATO))
+    if not sin_aptitudes:
+        for nombre, _, (veg, vegano) in p["aptitudes_a_corregir"]:
+            db.execute("UPDATE ingredientes SET apto_vegetariano=%s, apto_vegano=%s WHERE nombre=%s",
+                       (veg, vegano, nombre))
     for nombre in p["recetas_nuevas"]:
         porciones, desc, items = bd.RECETAS[nombre]
         db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s)",
@@ -122,6 +139,10 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aplicar", action="store_true",
                     help="Escribe los cambios. Sin esto solo muestra el plan.")
+    ap.add_argument("--no-tocar-aptitudes", action="store_true",
+                    help="No corrige apto_vegetariano/apto_vegano de los ingredientes que ya "
+                         "existen. Por omisión SÍ se corrigen: una aptitud es un hecho sobre el "
+                         "origen del ingrediente, no una preferencia de quien administra.")
     ap.add_argument("--unir-alergenos", action="store_true",
                     help="En los ya declarados, SUMA los alérgenos que la semilla conoce y faltan. "
                          "Nunca quita ninguno. Es la dirección segura, pero toca filas que alguien "
@@ -146,6 +167,14 @@ def main() -> int:
         print(f"  recetas a agregar               : {len(p['recetas_nuevas'])}")
         print(f"  compuestos a declarar           : {len(p['componentes_nuevos'])}")
         print(f"  sinónimos a declarar            : {len(p['sinonimos_nuevos'])}")
+        if p["aptitudes_a_corregir"]:
+            print(f"\n  {len(p['aptitudes_a_corregir'])} aptitud(es) a corregir"
+                  + (" — NO se tocan por --no-tocar-aptitudes:" if args.no_tocar_aptitudes
+                     else " (una aptitud es un hecho sobre el ingrediente, no una preferencia):"))
+            for nombre, (v0, g0), (v1, g1) in p["aptitudes_a_corregir"]:
+                def _d(veg: int, vegano: int) -> str:
+                    return ("vegano" if vegano else ("vegetariano" if veg else "ni veg. ni vegano"))
+                print(f"      · {nombre:<20} {_d(v0, g0):<18} ->  {_d(v1, g1)}")
 
         if p["declarados_que_difieren"]:
             print(f"\n  ⚠ {len(p['declarados_que_difieren'])} ingrediente(s) los declaró una persona "
@@ -167,7 +196,8 @@ def main() -> int:
                   + ", ".join(p["ingredientes_del_administrador"][:8]))
 
         if args.aplicar:
-            _aplicar(db, p, unir=args.unir_alergenos)
+            _aplicar(db, p, unir=args.unir_alergenos,
+                     sin_aptitudes=args.no_tocar_aptitudes)
             print("\n✓ Aplicado.")
         else:
             print("\n(Nada se escribió. Agrega --aplicar para hacerlo.)")
