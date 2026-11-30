@@ -332,10 +332,18 @@ dejar registro hace que el resultado no se pueda explicar.
   en repositorios de **organización**, no en uno personal. En esta repo un colaborador tiene `write`
   o no está.
 
-  > **Estado real, y hay que asumirlo:** `hbkfabio` y `guswolf-007` están invitados con `write`. **No
-  > hay ningún control de servidor sobre `main`**: lo único que lo protege son los dos hooks locales,
-  > y solo en los clones donde se corrió `tools/instalar_hooks.sh`. Las tres salidas con su precio
-  > están en [`resultados/0013`](../../resultados/0013-barreras-locales.md) §7; la decisión es del PM.
+  **Decisión del PM (2026-11-29), con las tres salidas ya medidas: se deja `write`.** No se paga
+  GitHub Pro ni se transfiere la repo a una organización — mover la repo cambiaría su URL, y los
+  profesores pueden tener ya el enlace. **El PM hace los push a `main`**, según lo acordado con
+  Gustavo y Fabio.
+
+  > **Esto es un acuerdo entre personas, no un control técnico, y hay que leerlo así:** `hbkfabio` y
+  > `guswolf-007` tienen `write`, así que **técnicamente pueden empujar a `main`**. Nada del lado del
+  > servidor lo impide. Lo único que queda son los dos hooks locales, y **solo en los clones donde se
+  > corrió `tools/instalar_hooks.sh`** — de ahí que el instalador sea la sexta regla dura de
+  > `AGENTS.md` y no una recomendación. Las tres salidas con su precio están en
+  > [`resultados/0013`](../../resultados/0013-barreras-locales.md) §7, por si el acuerdo deja de
+  > alcanzar.
 
   > **El control de servidor no se puede tener hoy, y está medido.** La API de GitHub responde
   > *«Upgrade to GitHub Pro or make this repository public to enable this feature»* (403) tanto para

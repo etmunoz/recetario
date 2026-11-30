@@ -127,5 +127,16 @@ tienen todas un costo:
 | **GitHub Pro** | *branch protection* sobre `main` en esta misma repo, conservando `write` | ~US$4/mes |
 | **Dejar `write`** | nada del lado del servidor | `main` depende de que cada clon haya corrido `tools/instalar_hooks.sh` |
 
-Queda como **decision abierta del PM**, con los tres precios medidos. Mientras no se decida, las dos
-invitaciones siguen pendientes con `write`: si las aceptan, pueden empujar a `main` directo.
+### La decision, cerrada
+
+**El PM eligio dejar `write`** y hacer el los push a `main` segun lo acordado con Gustavo y Fabio. No
+se paga Pro ni se transfiere la repo: mover la repo cambiaria su URL y los profesores pueden tener ya
+el enlace, lo que en una entrega de universidad pesa mas que la barrera.
+
+**Lo que eso significa, dicho sin adornos:** la proteccion de `main` pasa a ser un **acuerdo entre
+personas**. Los tres pueden empujar; nada del lado del servidor lo impide. El unico control que
+queda es local, y **solo existe en los clones donde se corrio `tools/instalar_hooks.sh`**.
+
+Por eso el instalador quedo como **sexta regla dura** de `AGENTS.md` y no como una recomendacion: en
+esta configuracion es la unica cosa que impide que un secreto entre al historial. Un acuerdo no
+escanea claves.
