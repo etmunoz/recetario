@@ -1,0 +1,15 @@
+=== tres 401 seguidos (el usuario insiste en esos 2,5 s) ===
+  burbujas mostradas   : 1 -> ["🔒 Tu sesión expiró. Te llevo al inicio de sesión…"]
+  redirecciones        : 1 -> /logout (en 2500ms)
+  entradas al historial: 0 (el aviso NO se guarda)
+
+=== a donde va ===
+  /logout  -> limpia cookie + sesion del servidor y aterriza en /login
+  /login   -> dejaria la cookie invalida puesta (lo que repetiria el problema)
+
+=== sintaxis del JS servido ===
+  node --check sobre el bloque <script> de web.PAGINA: SINTAXIS OK
+........................................................................ [ 37%]
+.......................................................ssss............. [ 74%]
+...........................................ssssss                        [100%]
+183 passed, 10 skipped in 5.37s
