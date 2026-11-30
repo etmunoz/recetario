@@ -3,7 +3,7 @@
 # Objetivo: La herramienta que lleva un catálogo ya poblado a la semilla actual sin pisar lo humano.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1548
+# Última modificación: 20261130 1616
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de `tools/actualizar_catalogo.py`.
@@ -233,3 +233,26 @@ def test_quita_un_sinonimo_que_la_semilla_ya_no_declara():
     with bd._conn() as db:  # noqa: SLF001
         assert bd.resolver_ingrediente(db, "caldo de ave") == "caldo de pollo"
     assert bd.CATALOGO["caldo de pollo"][5] == 0, "el caldo de pollo no puede ser vegano"
+
+
+def test_redirige_un_sinonimo_que_cambio_de_destino():
+    """Tercer hueco real (2026-11-30): la herramienta miraba los sinónimos que FALTAN y los que
+    SOBRAN, pero no los que **cambiaron de destino**. Y un sinónimo redirigido no se nota, porque
+    sigue resolviendo a *algo*.
+
+    El caso: al separar `manjar` de `leche condensada` en dos ingredientes, «dulce de leche» pasó a
+    apuntar al manjar. En producción habría seguido apuntando a la leche condensada."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingrediente_sinonimos SET ingrediente='leche condensada' "
+                   "WHERE sinonimo='dulce de leche'")
+        p = _plan(db)
+        assert ("dulce de leche", "leche condensada", "manjar") in p["sinonimos_redirigidos"], \
+            p["sinonimos_redirigidos"]
+        # Y no se confunde con las otras dos categorías.
+        assert "dulce de leche" not in [s for s, _ in p["sinonimos_nuevos"]]
+        assert "dulce de leche" not in p["sinonimos_obsoletos"]
+        _aplicar(db, p)
+        r = db.execute("SELECT ingrediente FROM ingrediente_sinonimos "
+                       "WHERE sinonimo='dulce de leche'").fetchone()
+        assert r["ingrediente"] == "manjar", f"siguió apuntando a {r['ingrediente']!r}"

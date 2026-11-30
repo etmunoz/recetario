@@ -3,7 +3,7 @@
 # Objetivo: Llevar un catálogo YA POBLADO a la semilla actual sin pisar lo que editó quien administra.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1548
+# Última modificación: 20261130 1616
 # --8<-- fin-encabezado-grupo
 
 """Lleva un catálogo **ya poblado** a la semilla actual de ``bd_recetas.py``.
@@ -50,13 +50,13 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
     hay_rec = {f["nombre"] for f in db.execute("SELECT nombre FROM recetas").fetchall()}
     hay_comp = {(f["padre"], f["hijo"]) for f in db.execute(
         "SELECT padre, hijo FROM ingrediente_componentes").fetchall()}
-    hay_sin = {f["sinonimo"] for f in db.execute(
-        "SELECT sinonimo FROM ingrediente_sinonimos").fetchall()}
+    hay_sin = {f["sinonimo"]: f["ingrediente"] for f in db.execute(
+        "SELECT sinonimo, ingrediente FROM ingrediente_sinonimos").fetchall()}
 
     p: dict = {"ingredientes_nuevos": [], "alergenos_a_completar": [], "declarados_que_difieren": [],
                "recetas_nuevas": [], "componentes_nuevos": [], "sinonimos_nuevos": [],
                "ingredientes_del_administrador": [], "aptitudes_a_corregir": [],
-               "fichas_a_marcar": [], "sinonimos_obsoletos": []}
+               "fichas_a_marcar": [], "sinonimos_obsoletos": [], "sinonimos_redirigidos": []}
 
     for nombre in bd.CATALOGO:
         if nombre not in hay_ing:
@@ -102,6 +102,14 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
     # Hoy esta tabla no tiene otro escritor que la semilla; si algún día el administrador los edita,
     # esto necesita distinguirlos.
     p["sinonimos_obsoletos"] = sorted(s for s in hay_sin if s not in bd.SINONIMOS)
+    # Y el tercer caso, que es el que se escapa: el sinónimo EXISTE en los dos lados pero apunta a
+    # otra cosa. Mirar sólo los que faltan y los que sobran deja pasar a los que cambiaron de
+    # destino — y un sinónimo redirigido no se nota, porque sigue resolviendo a *algo*.
+    # Precedente (2026-11-30): «dulce de leche» pasó de `leche condensada` a `manjar` al separarlos
+    # en dos ingredientes, y la herramienta no lo veía.
+    p["sinonimos_redirigidos"] = sorted(
+        (s, hay_sin[s], bd.SINONIMOS[s]) for s in hay_sin
+        if s in bd.SINONIMOS and hay_sin[s] != bd.SINONIMOS[s])
     return p
 
 
@@ -129,6 +137,9 @@ def _aplicar(db, p: dict, unir: bool = False, sin_aptitudes: bool = False) -> No
         db.execute("UPDATE ingredientes SET ficha_proveedor=1 WHERE nombre=%s", (nombre,))
     for sinonimo in p["sinonimos_obsoletos"]:
         db.execute("DELETE FROM ingrediente_sinonimos WHERE sinonimo=%s", (sinonimo,))
+    for sinonimo, _, destino in p["sinonimos_redirigidos"]:
+        db.execute("UPDATE ingrediente_sinonimos SET ingrediente=%s WHERE sinonimo=%s",
+                   (destino, sinonimo))
     if not sin_aptitudes:
         for nombre, _, (veg, vegano) in p["aptitudes_a_corregir"]:
             db.execute("UPDATE ingredientes SET apto_vegetariano=%s, apto_vegano=%s WHERE nombre=%s",
@@ -188,6 +199,10 @@ def main() -> int:
         print(f"  sinónimos a declarar            : {len(p['sinonimos_nuevos'])}")
         print(f"  fichas de proveedor a marcar    : {len(p['fichas_a_marcar'])}")
         print(f"  sinónimos obsoletos a quitar    : {len(p['sinonimos_obsoletos'])}")
+        print(f"  sinónimos que cambian de destino: {len(p['sinonimos_redirigidos'])}")
+        if p["sinonimos_redirigidos"]:
+            for s, antes, ahora in p["sinonimos_redirigidos"]:
+                print(f"      · {s:<24} {antes}  ->  {ahora}")
         if p["fichas_a_marcar"]:
             print("    (sólo se marcan, nunca se desmarcan: agregar el aviso es la dirección segura)")
             print("      " + ", ".join(p["fichas_a_marcar"]))
@@ -204,11 +219,17 @@ def main() -> int:
                 print(f"      · {nombre:<20} {_d(v0, g0):<18} ->  {_d(v1, g1)}")
 
         if p["declarados_que_difieren"]:
-            print(f"\n  ⚠ {len(p['declarados_que_difieren'])} ingrediente(s) los declaró una persona "
-                  "y NO coinciden con la semilla.\n    NO se tocan — una declaración humana no se "
-                  "sobreescribe. Que alguien las mire:" if not args.unir_alergenos else
-                  "ya declarados con diferencias.\n    Con --unir-alergenos se les SUMA lo que falta "
-                  "(nunca se quita nada):")
+            # El ternario envolvía TODA la concatenación, así que con --unir-alergenos se perdían
+            # el conteo y el aviso y quedaba una línea suelta: «ya declarados con diferencias.».
+            # Se vio en la salida real de producción, no leyendo el código.
+            cuantos = len(p["declarados_que_difieren"])
+            if args.unir_alergenos:
+                print(f"\n  {cuantos} ingrediente(s) ya declarados con diferencias.\n"
+                      "    Con --unir-alergenos se les SUMA lo que falta (nunca se quita nada):")
+            else:
+                print(f"\n  ⚠ {cuantos} ingrediente(s) los declaró una persona y NO coinciden con "
+                      "la semilla.\n    NO se tocan — una declaración humana no se sobreescribe. "
+                      "Que alguien las mire:")
             for nombre, enbase, ensemilla in p["declarados_que_difieren"]:
                 actuales = {a for a in enbase.split(",") if a and a != "(ninguno)"}
                 union = sorted(actuales | {a for a in bd._alergenos_semilla(nombre).split(",") if a})  # noqa: SLF001
