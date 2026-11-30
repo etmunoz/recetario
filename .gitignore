@@ -59,3 +59,9 @@ docs/referencias/datos.md
 # exigir_salida_generada() se niega a borrar algo que no este gitignorado: es lo
 # unico que distingue una salida regenerable de trabajo que nadie commiteo.
 entrega/
+
+# Carpeta de trabajo: material que se saca del proyecto para revisarlo afuera (por ejemplo, las
+# declaraciones de alergenos enviadas a una revision independiente) y lo que vuelva de ahi.
+# Sin anclar a proposito: aqui excluir de mas es la direccion segura, igual que con .env. Lo que
+# entre a esta carpeta puede traer datos de terceros, y lo que salga todavia no esta revisado.
+work/
