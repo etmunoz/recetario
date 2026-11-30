@@ -348,5 +348,5 @@ estén resueltos o declarados.
 - [x] 5. `readme-proyecto` — *2026-11-29*
 - [x] 6. `manuales` — *2026-11-29*
 - [x] 7. `auditoria` — *2026-11-30*
-- [ ] 8. `seguridad`
+- [x] 8. `seguridad` — *2026-11-30*
 - [ ] 9. `cierre`

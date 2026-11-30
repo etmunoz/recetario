@@ -54,3 +54,8 @@ docs/referencias/modulos.md
 docs/referencias/api.md
 docs/referencias/documentos.md
 docs/referencias/datos.md
+
+# Salida generada por tools/empaquetar_entrega.py. Se declara aca porque
+# exigir_salida_generada() se niega a borrar algo que no este gitignorado: es lo
+# unico que distingue una salida regenerable de trabajo que nadie commiteo.
+entrega/

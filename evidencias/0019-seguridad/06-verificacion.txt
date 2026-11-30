@@ -1,0 +1,19 @@
+# Verificacion del paso
+11 auditorias: 10 corridas, 1 que no aplican a este proyecto
+AVISO: 2 auditoria(s) corrieron sobre universo 0: no miraron ningun manual.
+RESULTADO: los manuales estan dentro de la linea base
+
+# Los 8 manuales, cada uno con UNA pregunta
+  manual_administrador.md            ¿cómo configuro, opero y rescato el Recetario día a día?
+  manual_agentes.md                  ¿qué puede hacer el modelo en este sistema, qué no puede,
+  manual_despliegue.md               ¿cómo pongo el Recetario en producción desde cero?
+  manual_resolucion_problemas.md     algo falló, ¿qué hago?
+  manual_riesgos.md                  ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
+  manual_seguridad.md                ¿es seguro el Recetario, y cómo se sabe?
+  manual_tecnico.md                  ¿cómo está construido el Recetario y por qué de esta for
+  manual_usuario.md                  ¿cómo hago mi trabajo con esto?
+
+# Recuento de riesgos, contado mecanicamente
+  abiertos:8 mitigados:7 aceptados:2 total:17
+
+  suite: 152 passed, 10 skipped in 4.64s

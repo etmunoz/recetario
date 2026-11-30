@@ -1,0 +1,8 @@
+# Arnes de pentest: primera corrida vs. corrida con los chequeos arreglados
+  PRIMERA:  17 hallazgos (Alta: 15) | Controles OK: 42
+  FINAL:     3 hallazgos (Alta:  0) | Controles OK: 52
+
+# Los 3 que quedan:
+  [Media] Con la API_KEY se puede actuar como cualquier usuario (X-Usuario no se valida)
+  [Info] No se puede medir desde aca si los puertos internos estan cerrados
+  [Info] Intentos fallidos repetidos sobre un usuario inexistente

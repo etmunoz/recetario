@@ -1,0 +1,13 @@
+# R-16: el arnes borro el proyecto. Las cuatro capas, probadas.
+
+## La guarda rechaza las rutas peligrosas
+  ok rechazada: la raiz del repositorio (lo que paso)
+  ok rechazada: una subcarpeta del repo
+  ok rechazada: el home
+  ok rechazada: /
+  ok rechazada: el temporal completo
+  ok aceptada y borrada: recetario-ev-gq_77h5w
+
+## Y el protocolo aplicado antes de correr el arnes
+  la ruta que el arnes iba a borrar estaba bajo el temporal del sistema,
+  vacia, fuera del repositorio, y el repositorio quedo entero en las dos corridas.
