@@ -3,7 +3,7 @@
 # Objetivo: Frontend web (BFF): chat de texto y chat por VOZ (Etapa A); añade la API_KEY server-side.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1552
-# Última modificación: 20261117 1608
+# Última modificación: 20261130 1456
 # --8<-- fin-encabezado-grupo
 
 """Frontend web como BFF (Backend for Frontend), con la biblioteca estándar.
@@ -210,7 +210,11 @@ function pintarRuteo(d){ruteo.innerHTML="";const mt=meta(d.elegido);
  ruteo.appendChild(dec);
  if(d.origen){const det=document.createElement("div");det.style.cssText="padding:10px 12px;border:1px solid var(--panel-brd);border-radius:12px;background:var(--soft);font-size:12px";det.innerHTML="<div style=\"text-transform:uppercase;letter-spacing:.04em;opacity:.55;font-size:11px;margin-bottom:6px\">Antecedentes</div><div style=\"display:flex;justify-content:space-between\"><span style=\"opacity:.6\">Origen</span><code>"+d.origen+"</code></div>";ruteo.appendChild(det);}
  const steps=document.createElement("div");steps.className="steps";
- (d.ruta||[]).forEach((p,idx)=>{const info=PASOS[p]||{i:"•",t:p,c:"#9aa3b6"};const s=document.createElement("div");s.className="step";s.style.animationDelay=(idx*0.08)+"s";s.innerHTML="<span class=\"ic\" style=\"background:"+info.c+"22;border:1px solid "+info.c+"55\">"+info.i+"</span><div><div class=\"nm\">"+info.t+"</div><div class=\"tag\"><code>"+p+"</code></div></div>";steps.appendChild(s);if(idx<d.ruta.length-1){const l=document.createElement("div");l.className="line";steps.appendChild(l);}});
+ (d.ruta||[]).forEach((p,idx)=>{const info=PASOS[p]||{i:"•",t:p,c:"#9aa3b6"};
+ /* En los pasos que SON un agente, el titulo dice QUIEN respondio, no donde. El icono sigue
+    diciendo donde (local/remoto/replica) y la etiqueta tecnica de abajo conserva la clave. */
+ const nomAg=(d.elegido&&d.elegido!=="ninguno")?d.elegido:"";
+ const titulo=(nomAg&&(p==="agente_local"||p==="agente_remoto"||p==="fallback_local"))?nomAg:info.t;const s=document.createElement("div");s.className="step";s.style.animationDelay=(idx*0.08)+"s";s.innerHTML="<span class=\"ic\" style=\"background:"+info.c+"22;border:1px solid "+info.c+"55\">"+info.i+"</span><div><div class=\"nm\">"+titulo+"</div><div class=\"tag\"><code>"+p+"</code></div></div>";steps.appendChild(s);if(idx<d.ruta.length-1){const l=document.createElement("div");l.className="line";steps.appendChild(l);}});
  ruteo.appendChild(steps);}
 async function cargarChips(){try{const r=await fetch("api/agentes");if(!r.ok)return;const j=await r.json();const ags=j.agentes||[];document.getElementById("chips").innerHTML=ags.map(a=>{const mt=meta(a.nombre);return "<div class=\"chip\"><span class=\"dot\"></span>"+mt.e+" "+a.nombre+"</div>";}).join("");}catch(e){}}
 document.getElementById("form").addEventListener("submit",async(e)=>{e.preventDefault();const inp=document.getElementById("inp"),btn=document.getElementById("btn");const texto=inp.value.trim();if(!texto)return;inp.value="";btn.disabled=true;burbuja("me",texto);historial.push({rol:"me",texto});typing();
