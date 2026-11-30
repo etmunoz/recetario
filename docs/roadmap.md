@@ -137,3 +137,21 @@ convertida en plan —y queda enlazada acá— o descartada con motivo. No hay u
 *(Vacío. Nada se ha descartado todavía con motivo explícito. El «fuera de alcance» de la*
 *[especificación](requerimientos/especificacion.md) §10 también está vacío y espera al PM: es lo que*
 *evita que alguien complete en seis meses algo que se decidió no construir.)*
+
+## Linter, verificador de tipos y análisis de seguridad
+
+**Qué:** incorporar `ruff` (linter y formato), `mypy` (tipos) y `pip-audit` (dependencias con
+vulnerabilidades conocidas), y declararlos como comprobaciones del `pre-push` en
+`.githooks/comprobaciones`.
+
+**Por qué:** hoy no hay ninguno. Lo registró el diagnóstico del paso 0 y el **cierre de la adopción
+(2026-11-30) lo confirmó abierto**: ni `ruff`, ni `mypy`, ni `bandit`, ni `pip-audit` están
+declarados.
+
+**Quién lo pidió:** sale del diagnóstico, no de una petición del PM. **No está comprometido con
+fecha** — por eso vive acá y no en un plan.
+
+**Lo que hay que saber antes de empezar:** las reglas (§ comprobaciones) dicen que **no se declaran
+comprobaciones de herramientas que no existen**, porque devolverían `NO SÉ` y eso no protege, solo
+parece. Así que el orden es: instalar, calibrar sobre el código que ya hay —un linter recién puesto
+sobre un proyecto existente reporta cientos de avisos—, y **recién entonces** declararlo en el hook.

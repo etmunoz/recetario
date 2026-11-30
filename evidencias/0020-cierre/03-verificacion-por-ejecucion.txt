@@ -1,0 +1,19 @@
+# Enlaces, cifras, manuales y mapa
+$ referencias_cruzadas --config referencias_cruzadas.toml
+Objetos: 936 | Aristas: 5865 | Hallazgos nuevos: 5 | declarados: 24
+  (los 5 hallazgos que quedan son los de la auditoria del paso 7)
+
+$ verificar_cifras README.md
+5 cifras en 1 documentos: 5 verificadas, 0 discrepan, 0 mal formadas, 0 no verificables.
+Todas las cifras declaradas coinciden con su comando.
+
+$ auditoria_manuales
+AVISO: 2 auditoria(s) corrieron sobre universo 0: no miraron ningun manual.
+RESULTADO: los manuales estan dentro de la linea base
+
+$ mapa_aplicacion
+El mapa no cita nada inexistente.
+El mapa declara todas las superficies reales.
+
+# Enlaces relativos rotos en documentos vivos:
+  (sin salida = 0 rotos)
