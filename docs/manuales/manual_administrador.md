@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_administrador.md`  
 > **Objetivo:** Manual de administración — operar el Recetario día a día  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2345 · **Última modificación:** 20261129 2345
+> **Creación:** 20261129 2345 · **Última modificación:** 20261130 1345
 <!--/encabezado-grupo-->
 
 # Manual de administración — Recetario para Servicios de Catering
@@ -99,7 +99,7 @@ sin rol que pida `/config` o `/usuarios/...` recibe **403**, aunque arme el pedi
 | Pestaña | Qué administra |
 |---|---|
 | **Panel** | resumen del catálogo |
-| **Ingredientes** | alta, edición y baja; precio, kcal, grupo, alérgenos, apto vegetariano/vegano |
+| **Ingredientes** | alta, edición y baja; precio, kcal, grupo, alérgenos, **¿dato verificado?**, apto vegetariano/vegano |
 | **Recetas** | alta, edición y baja de recetas y de las cantidades de cada ingrediente |
 | **Usuarios** | crear, cambiar rol, resetear clave, borrar |
 | **Claves** (`/config`) | `GOOGLE_API_KEY`, `API_KEY`, `SMTP_PASS` y las de RAG/MCP, **sin tocar `/etc`** |
@@ -108,6 +108,64 @@ sin rol que pida `/config` o `/usuarios/...` recibe **403**, aunque arme el pedi
 
 **Un ingrediente no se puede borrar si alguna receta lo usa** — el sistema se niega en vez de dejar
 una receta apuntando al vacío.
+
+### La casilla «¿Dato verificado?», que es la más importante de esta pantalla
+
+**Marcarla es afirmar un hecho sobre un alimento.** Es la única casilla del sistema cuya consecuencia
+puede ser física, así que conviene saber exactamente qué significa:
+
+| La casilla | Qué dice el sistema | Qué ve quien consulta |
+|---|---|---|
+| **Sin marcar** (`sin dato`) | «no sabemos qué alérgenos tiene» | la receta aparece como **no confirmable**, con advertencia |
+| **Marcada** y el campo de alérgenos vacío | «verificamos que **no** tiene alérgenos» | la receta puede salir como **apta** |
+| **Marcada** con alérgenos | «verificamos que tiene **estos**» | la receta sale como **no apta** para esa restricción |
+
+La diferencia entre la primera fila y la segunda es la que importa: **un campo vacío sin marcar no es
+«no tiene alérgenos», es «no sabemos»**, y el sistema ya no las confunde. Hasta el 2026-11-30 sí lo
+hacía: 30 de los 37 ingredientes sembrados no tenían dato y los 30 se presentaban como seguros. Al
+**2026-11-30 el catálogo viene completo**: 88 de 88 ingredientes con el dato declarado, con el
+vocabulario del Reglamento Sanitario de los Alimentos (DS 977, art. 107).
+
+**Por eso la casilla arranca sin marcar en todo ingrediente nuevo**, y hay que marcarla a mano. No es
+un descuido de la interfaz: el valor por omisión de una afirmación sobre seguridad alimentaria tiene
+que ser «no lo sé».
+
+**Consecuencia práctica, para que no sorprenda:** si dejas un ingrediente sin marcar, **todas** las
+recetas que lo usan dejan de aparecer como aptas y pasan a «no confirmables». Eso es correcto: se
+arregla completando el dato —con la etiqueta del producto o la ficha del proveedor a la vista—, no
+cambiando el comportamiento.
+
+### La otra casilla: «¿Ficha del proveedor?»
+
+Contesta una pregunta **distinta** a la anterior, y conviene no mezclarlas:
+
+| | La pregunta | Qué cambia |
+|---|---|---|
+| **¿Dato verificado?** | ¿tenemos el dato? | sin marcar, el sistema **no afirma** nada |
+| **¿Ficha del proveedor?** | ¿quién es la autoridad sobre el resto? | marcada, el sistema afirma **y avisa** que hay que confirmar la ficha |
+
+Se marca en los **productos elaborados**, donde la fórmula la decide la marca: embutidos, salsas,
+cubos de caldo, premezclas, pan, aceites, conservas. Vienen 17 marcados de fábrica. Lo declarado ahí
+es lo que ese tipo de producto lleva *siempre*; la marca puede agregar más, y la contaminación cruzada
+sólo la conoce la planta. **Un alimento íntegro no se marca**: una papa es una papa.
+
+> **Advertencia que el administrador tiene que conocer.** Las 88 declaraciones que vienen sembradas
+> las escribió el agente desde la composición de cada alimento, **no un proveedor ni un
+> nutricionista**. Antes de usar esto para decidir qué se le sirve a una persona con alergia,
+> **revísalas una por una** con la etiqueta a la vista. Es el único paso del sistema que no se puede
+> delegar, y es el motivo de que R-11 siga abierto en
+> [`manual_riesgos.md`](manual_riesgos.md).
+
+**Lo que esta pantalla todavía no permite** (el mecanismo existe en la base, la pantalla no):
+declarar que un ingrediente **se compone** de otros —una salsa, un aderezo— ni editar sus **nombres
+comerciales o sinónimos**. Las dos tablas vienen sembradas (**16 relaciones de compuesto** y **73
+sinónimos**) y el agente ya las usa, pero hoy se agregan por código. Anotado en
+[`analisis.md`](../../analisis.md).
+
+**Lo que sí funciona sin que tengas que declarar nada:** las tildes y las mayúsculas. Quien pregunte
+por «charquican», «Charquican» o «CHARQUICAN» llega a «Charquicán», y una letra cambiada de lugar
+también resuelve. Los sinónimos son para los nombres **distintos** (salchicha, frijoles, manjar,
+cubito de caldo), no para las variantes de escritura.
 
 Cada cambio queda registrado en la tabla `eventos`, con quién lo hizo. Se ve en el monitor.
 

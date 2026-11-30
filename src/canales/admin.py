@@ -3,7 +3,7 @@
 # Objetivo: Sitio de administración (:8813): CRUD del catálogo paramétrico y claves por web, solo para admins.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261129 1700
-# Última modificación: 20261129 1700
+# Última modificación: 20261130 1345
 # --8<-- fin-encabezado-grupo
 
 """Sitio de administración — `administradorrecetario.etmk.cl` (proxy a 127.0.0.1:8813).
@@ -274,6 +274,21 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
             f'<td style="text-align:center"><input type=checkbox name=apto_vegano value=1'
             f'{" checked" if i["apto_vegano"] else ""}></td>'
             f'<td><input name=alergenos value="{_e(i["alergenos"])}" placeholder="gluten,lactosa"></td>'
+            # E1 · Esta casilla es lo que convierte «no se» en «no tiene». Sin marcarla, una
+            # lista vacia significa SIN DATO y el sistema no afirma ausencia de nada.
+            f'<td style="text-align:center" title="Marcar SOLO si el dato esta verificado. '
+            f'Sin marcar, la lista vacia significa SIN DATO, no sin alergenos.">'
+            f'<input type=checkbox name=dato_verificado value=1'
+            f'{" checked" if i.get("alergenos_estado") == bd_recetas.ESTADO_DECLARADO else ""}>'
+            '</td>'
+            # Producto elaborado: lo declarado es lo que la categoria lleva siempre, y la marca
+            # puede agregar mas. No apaga la afirmacion; agrega «confirmar la ficha».
+            f'<td style="text-align:center" title="Producto elaborado: su formula la decide la '
+            f'marca. Lo declarado es lo que ese tipo de producto lleva siempre; la ficha del '
+            f'proveedor puede agregar mas.">'
+            f'<input type=checkbox name=ficha_proveedor value=1'
+            f'{" checked" if i.get("ficha_proveedor") else ""}>'
+            '</td>'
             '<td style="white-space:nowrap"><button>Guardar</button></form> '
             '<form method=post action="/ingredientes/borrar" style="display:inline">'
             f'<input type=hidden name=csrf value="{_e(csrf)}">'
@@ -291,6 +306,13 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
         '<div><label>kcal por unidad</label><input name=kcal value="0"></div>'
         f'<div><label>Grupo</label><select name=grupo>{opts_nuevo}</select></div>'
         '<div><label>Alérgenos (coma)</label><input name=alergenos placeholder="gluten"></div>'
+        '<div><label title="Sin marcar, el ingrediente queda como SIN DATO y el sistema no '
+        'afirma ausencia de alérgenos en las recetas que lo usan.">¿Dato verificado?</label>'
+        '<input type=checkbox name=dato_verificado value=1></div>'
+        '<div><label title="Producto elaborado cuya fórmula decide la marca (embutido, salsa, '
+        'cubo de caldo, premezcla). Agrega el aviso de confirmar la ficha del proveedor.">'
+        '¿Ficha del proveedor?</label>'
+        '<input type=checkbox name=ficha_proveedor value=1></div>'
         '<div><label>Apto vegetariano</label><input type=checkbox name=apto_vegetariano value=1 checked></div>'
         '<div><label>Apto vegano</label><input type=checkbox name=apto_vegano value=1 checked></div>'
         '<div><button>Agregar</button></div></div></form></div>'
@@ -298,9 +320,30 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
         '<p style="color:var(--mut);margin:0 0 12px">El <b>precio es por una unidad</b> de las que usa la '
         'receta, sin conversiones. El nombre no se edita: es la clave con que las recetas lo referencian.</p>'
         '<div style="overflow-x:auto"><table><tr><th>Ingrediente</th><th>Unidad</th><th>Precio CLP</th>'
-        '<th>kcal</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th><th></th></tr>'
+        '<th>kcal</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th>'
+        '<th title="Marcar solo si el dato de alérgenos está verificado. Sin marcar, '
+        'la lista vacía significa SIN DATO, no «sin alérgenos».">¿Dato<br>verificado?</th>'
+        '<th title="Producto elaborado: su fórmula la decide la marca. Agrega el aviso de '
+        'confirmar la ficha del proveedor.">¿Ficha<br>proveedor?</th>'
+        '<th></th></tr>'
         + filas + '</table></div></div>')
     return _marco("Ingredientes", usuario, "/ingredientes", cuerpo, msg, admin)
+
+
+def _chip_gluten(c: dict) -> str:
+    """Objetivo: el chip de gluten con sus TRES estados, no dos.
+    Entradas: c (dict de bd_recetas.clasificar). Salida: HTML.
+
+    Con el valor de texto, un `if c.get("sin_gluten")` seria True tambien para "no" y "no_se",
+    y el administrador mostraria «sin gluten» en una receta que SI lo tiene. Por eso se compara
+    el valor, no su veracidad."""
+    v = c.get("sin_gluten")
+    if v == "si":
+        return '<span class=chip>sin gluten</span>'
+    if v == "no":
+        return '<span class=chip>CON gluten</span>'
+    return ('<span class=chip title="falta el dato de alergenos de algun ingrediente">'
+            'gluten: SIN DATO</span>')
 
 
 def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> bytes:
@@ -309,9 +352,9 @@ def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> byt
         c = bd_recetas.clasificar(r["nombre"])
         costo = bd_recetas.costear_receta(r["nombre"], 4)
         marcas = "".join(f'<span class=chip>{t}</span>' for k, t in
-                         (("vegetariano", "vegetariano"), ("vegano", "vegano"), ("sin_gluten", "sin gluten"))
-                         if c.get(k))
-        marcas += "".join(f'<span class=chip>{_e(a)}</span>' for a in c.get("alergenos", []))
+                         (("vegetariano", "vegetariano"), ("vegano", "vegano")) if c.get(k))
+        marcas += _chip_gluten(c)
+        marcas += "".join(f'<span class=chip>{_e(a)}</span>' for a in c.get("alergenos_declarados", []))
         filas += (f'<tr><td><a class=lnk href="/receta?nombre={quote(r["nombre"])}">'
                   f'<b>{_e(r["nombre"])}</b></a>'
                   f'<div style="color:var(--mut);font-size:12px">{_e(r["descripcion"])}</div></td>'
@@ -362,9 +405,9 @@ def _receta(usuario: str, csrf: str, nombre: str, msg: str = "", admin: bool = F
     usados = {i["ingrediente"] for i in det["ingredientes"]}
     opts = "".join(f'<option value="{_e(i["nombre"])}">{_e(i["nombre"])} ({_e(i["unidad"])})</option>'
                    for i in bd_recetas.listar_ingredientes() if i["nombre"] not in usados)
-    marcas = "".join(f'<span class=chip>{t}</span>' for k, t in
-                     (("vegetariano", "vegetariano"), ("vegano", "vegano"), ("sin_gluten", "sin gluten"))
-                     if clas.get(k)) or '<span class=chip>sin marcas</span>'
+    marcas = ("".join(f'<span class=chip>{t}</span>' for k, t in
+                      (("vegetariano", "vegetariano"), ("vegano", "vegano")) if clas.get(k))
+              + _chip_gluten(clas)) or '<span class=chip>sin marcas</span>'
     cuerpo = (
         f'<div class=card><h2 style="margin-top:0">{_e(nombre)}</h2>'
         '<form method=post action="/recetas/guardar"><div class=fila>'
@@ -548,7 +591,8 @@ class Handler(BaseHTTPRequestHandler):
             destino = "/ingredientes"
             res = bd_recetas.guardar_ingrediente(
                 f.get("nombre"), f.get("unidad"), f.get("precio_clp"), f.get("kcal"), f.get("grupo"),
-                f.get("apto_vegetariano", 0), f.get("apto_vegano", 0), f.get("alergenos", ""))
+                f.get("apto_vegetariano", 0), f.get("apto_vegano", 0), f.get("alergenos", ""),
+                f.get("dato_verificado", 0), f.get("ficha_proveedor", 0))
             if res["ok"]:
                 self._evento(u, f"catálogo: ingrediente «{f.get('nombre')}» guardado")
         elif ruta == "/ingredientes/borrar":

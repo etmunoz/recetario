@@ -3,7 +3,7 @@
 # Objetivo: Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261111 2049
+# Última modificación: 20261130 1345
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor."""
@@ -11,10 +11,11 @@ from src.agente_cocinachilena import bd_recetas
 from src.agente_cocinachilena.herramientas import costear_receta, listar_recetas, ver_receta
 
 
-def test_hay_unas_20_recetas():
-    """Prueba: hay unas 20 recetas."""
+def test_el_catalogo_trae_un_surtido():
+    """Prueba: el catalogo trae un surtido, no un puñado. Se afirma un minimo, no una cifra
+    exacta: una cifra exacta convierte agregar una receta en un test roto."""
     bd_recetas.asegurar_bd(forzar=True)
-    assert len(listar_recetas.invoke({})) >= 20
+    assert len(listar_recetas.invoke({})) >= 40
 
 
 def test_ver_receta_trae_ingredientes_con_unidad():
@@ -91,3 +92,289 @@ def test_buscar_receta_no_distingue_mayusculas():
         r = bd_recetas.ver_receta(variante)
         assert "nombre" in r, f"«{variante}» no encontro la receta: {r}"
         assert r["nombre"] == exacto["nombre"], f"«{variante}» encontro otra: {r['nombre']}"
+
+
+# ── E1/E2/E3/E4 · «sin dato» no es «sin alérgenos» ───────────────────────────────────────────────
+# Contexto (2026-11-30, requisitos E1-E4 de analisis.md, riesgo R-11): la columna `alergenos` era
+# un CSV donde la lista vacia significaba DOS cosas —no tiene, y no se sabe— y el sistema leia las
+# dos como «no tiene». Medido entonces: 30 de los 37 ingredientes del catalogo tenian el campo
+# vacio, o sea el 81% de lo DESCONOCIDO se presentaba como SEGURO. Es el unico riesgo del registro
+# cuyo daño es fisico.
+
+def _catalogo_limpio():
+    from src.agente_cocinachilena import bd_recetas as bd
+    bd.asegurar_bd(forzar=True)
+    return bd
+
+
+def test_e1_lo_que_no_esta_en_el_catalogo_arranca_sin_dato():
+    """Lo que el modulo no conoce queda en sin_dato, no en «sin alergenos».
+
+    OJO con como se prueba esto. La primera version afirmaba «algun ingrediente de la semilla esta
+    en sin_dato», y pasaba porque la semilla estaba incompleta. Al completarla —que era el objetivo—
+    el test fallo sin que nada se hubiera roto: media el estado del catalogo, no la propiedad. La
+    propiedad es que un ingrediente DESCONOCIDO arranca sin dato, y para probarla hay que traer uno."""
+    bd = _catalogo_limpio()
+    assert bd._estado_semilla("no existe este ingrediente") == bd.ESTADO_SIN_DATO  # noqa: SLF001
+    # Y el catalogo propio si esta declarado: se reviso ingrediente por ingrediente.
+    ing = bd.listar_ingredientes()
+    assert ing, "el catalogo quedo vacio"
+    sin_dato = [i["nombre"] for i in ing if i["alergenos_estado"] == bd.ESTADO_SIN_DATO]
+    assert not sin_dato, f"el catalogo sembrado deberia venir completo; sin dato: {sin_dato}"
+
+
+def test_e2_no_se_afirma_ausencia_cuando_falta_el_dato():
+    """clasificar() tiene TRES valores. Con UN SOLO ingrediente sin dato, no se afirma nada.
+
+    El dato se quita a proposito en el test en vez de depender de que el catalogo este incompleto:
+    asi la prueba sigue midiendo la propiedad cuando el catalogo este completo."""
+    bd = _catalogo_limpio()
+    assert bd.clasificar("Pastel de choclo")["sin_gluten"] == "si", "parte del catalogo completo"
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET alergenos_estado = %s WHERE nombre = %s",
+                   (bd.ESTADO_SIN_DATO, "choclo"))
+    c = bd.clasificar("Pastel de choclo")
+    assert c["sin_gluten"] == "no_se", f"un ingrediente sin dato debe bastar para no afirmar: {c}"
+    assert c["dato_de_alergenos_completo"] is False
+    assert c["ingredientes_sin_dato"] == ["choclo"], "deberia nombrar de cual falta el dato"
+    assert "advertencia" in c and "no es" in c["advertencia"].lower()
+
+
+def test_e2_con_gluten_declarado_dice_no():
+    """Si el alergeno esta declarado presente, la respuesta es «no», no «no_se»."""
+    bd = _catalogo_limpio()
+    c = bd.clasificar("Empanadas de pino")       # lleva harina
+    assert c["sin_gluten"] == "no", f"{c}"
+    assert "gluten" in c["alergenos_declarados"]
+
+
+def test_e2_con_todo_declarado_si_se_puede_afirmar():
+    """Declarado todo y sin gluten, la respuesta pasa a «si». El control no es un «no» perpetuo."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001 - la prueba prepara el estado del catalogo a proposito
+        nombres = [f["ingrediente"] for f in db.execute(
+            "SELECT ingrediente FROM receta_items WHERE receta = %s", ("Ensalada chilena",)).fetchall()]
+        for n in nombres:
+            db.execute("UPDATE ingredientes SET alergenos='', alergenos_estado=%s WHERE nombre=%s",
+                       (bd.ESTADO_DECLARADO, n))
+    assert bd.clasificar("Ensalada chilena")["sin_gluten"] == "si"
+
+
+def test_e2_una_receta_con_gluten_no_se_cuela_como_apta():
+    """La trampa concreta que esto evita: con el valor de TEXTO, `not c["sin_gluten"]` es False
+    tanto para «no_se» como para «no», asi que una receta CON gluten se habria colado en la lista
+    de aptas. Se compara el valor, no su veracidad."""
+    bd = _catalogo_limpio()
+    r = bd.recetas_por_restriccion("sin gluten", 4)
+    aptas = {x["receta"] for x in r.get("recetas", [])}
+    con_gluten = {n for n in bd.RECETAS if bd.clasificar(n)["sin_gluten"] == "no"}  # la semilla sirve de muestra
+    assert con_gluten, "la prueba no mide nada si ninguna receta tiene gluten declarado"
+    assert not (aptas & con_gluten), f"recetas CON gluten ofrecidas como aptas: {aptas & con_gluten}"
+
+
+def test_e2_las_no_confirmables_se_dicen_no_se_esconden():
+    """Omitirlas haria creer que no existen; presentarlas como aptas seria afirmar lo que no se sabe."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET alergenos_estado = %s WHERE nombre = %s",
+                   (bd.ESTADO_SIN_DATO, "papa"))
+    r = bd.recetas_por_restriccion("sin gluten", 4)
+    assert r.get("no_confirmables"), "una receta con un ingrediente sin dato no es confirmable"
+    assert "advertencia" in r
+    aptas = {x["receta"] for x in r.get("recetas", [])}
+    nc = {x["receta"] for x in r["no_confirmables"]}
+    assert not (aptas & nc), "una receta no puede estar a la vez como apta y como no confirmable"
+
+
+def test_e3_un_compuesto_hereda_los_alergenos_de_sus_componentes():
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                   "apto_vegetariano, apto_vegano, alergenos, alergenos_estado) "
+                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                   ("salsa compuesta", "ml", 5.0, 1.0, "otro", 1, 1, "", bd.ESTADO_DECLARADO))
+        db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)",
+                   ("salsa compuesta", "harina"))
+        alerg, estado = bd.alergenos_efectivos(db, "salsa compuesta")
+        assert "gluten" in alerg, f"no heredo el gluten de la harina: {alerg}"
+        assert estado == bd.ESTADO_DECLARADO
+
+
+def test_e3_la_incertidumbre_se_hereda_hacia_arriba():
+    """Un compuesto no puede saber mas que sus partes: si a un componente le falta el dato,
+    al compuesto tambien. Es la propiedad que hace que la herencia sea segura y no cosmetica."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                   "apto_vegetariano, apto_vegano, alergenos, alergenos_estado) "
+                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                   ("mezcla opaca", "g", 1.0, 1.0, "otro", 1, 1, "", bd.ESTADO_DECLARADO))
+        db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                   "apto_vegetariano, apto_vegano, alergenos, alergenos_estado) "
+                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                   ("componente sin dato", "g", 1.0, 1.0, "otro", 1, 1, "", bd.ESTADO_SIN_DATO))
+        db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)",
+                   ("mezcla opaca", "componente sin dato"))
+        _, estado = bd.alergenos_efectivos(db, "mezcla opaca")
+        assert estado == bd.ESTADO_SIN_DATO, \
+            "el compuesto se declaro conocido teniendo un componente sin dato"
+
+
+def test_e3_un_ciclo_no_cuelga_la_consulta():
+    """Un componente declarado dentro de si mismo no puede colgar el sistema."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        for n in ("ciclo a", "ciclo b"):
+            db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                       "apto_vegetariano, apto_vegano, alergenos, alergenos_estado) "
+                       "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                       (n, "g", 1.0, 1.0, "otro", 1, 1, "", bd.ESTADO_DECLARADO))
+        db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)", ("ciclo a", "ciclo b"))
+        db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)", ("ciclo b", "ciclo a"))
+        alerg, estado = bd.alergenos_efectivos(db, "ciclo a")   # no debe colgarse
+        assert isinstance(alerg, set) and estado in (bd.ESTADO_DECLARADO, bd.ESTADO_SIN_DATO)
+
+
+def test_e4_los_sinonimos_resuelven_al_ingrediente_del_catalogo():
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("INSERT INTO ingrediente_sinonimos (sinonimo, ingrediente) VALUES (%s,%s)",
+                   ("Maizena", "harina"))
+        assert bd.resolver_ingrediente(db, "Maizena") == "harina"
+        assert bd.resolver_ingrediente(db, "MAIZENA") == "harina", "deberia ignorar mayusculas"
+        assert bd.resolver_ingrediente(db, "harina") == "harina", "el exacto tiene prioridad"
+        assert bd.resolver_ingrediente(db, "no existe nada asi") is None
+
+
+def test_e1_guardar_sin_marcar_no_convierte_lo_desconocido_en_seguro():
+    """El valor por omision es sin_dato: guardar sin pensarlo no puede afirmar ausencia."""
+    bd = _catalogo_limpio()
+    bd.guardar_ingrediente("ingrediente nuevo x", "g", 10, 1, "otro", 1, 1, "")
+    i = [x for x in bd.listar_ingredientes() if x["nombre"] == "ingrediente nuevo x"][0]
+    assert i["alergenos_estado"] == bd.ESTADO_SIN_DATO
+    # Y marcando la casilla —incluido el "on" que manda un formulario HTML— pasa a declarado.
+    for valor in (1, "1", "on"):
+        bd.guardar_ingrediente("ingrediente nuevo x", "g", 10, 1, "otro", 1, 1, "", dato_verificado=valor)
+        i = [x for x in bd.listar_ingredientes() if x["nombre"] == "ingrediente nuevo x"][0]
+        assert i["alergenos_estado"] == bd.ESTADO_DECLARADO, f"con dato_verificado={valor!r}"
+
+
+# ── como escribe la gente ────────────────────────────────────────────────────────────────────────
+
+def test_el_nombre_se_encuentra_sin_tilde_y_mal_escrito():
+    """Quien pide no siempre pone la tilde, y a veces se equivoca tecleando.
+
+    Motivo (2026-11-30): al medir E1 se vio que «Charquican» sin tilde no encontraba «Charquicán»,
+    y el sistema contestaba que no tenia la receta. No es un caso de borde: es como se escribe."""
+    bd = _catalogo_limpio()
+    for pedido in ("Charquicán", "Charquican", "charquican", "CHARQUICAN", "charqicán",
+                   "  charquican  "):
+        assert bd.ver_receta(pedido).get("nombre") == "Charquicán", f"no resolvio «{pedido}»"
+    # Y tambien una letra cambiada de lugar, que es el error de tipeo mas comun.
+    assert bd.ver_receta("porotos granaods").get("nombre") == "Porotos granados"
+
+
+def test_resolver_ingrediente_no_adivina_por_parecido():
+    """El parecido NO se usa para ingredientes, y es a proposito.
+
+    Una receta mal resuelta devuelve el plato equivocado. Un INGREDIENTE mal resuelto devuelve una
+    afirmacion equivocada sobre un alergeno, porque el ingrediente es el que carga el dato. Asi que
+    para ingredientes: exacto, sinonimo declarado, parcial y sin tildes — nunca «se parece a»."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        assert bd.resolver_ingrediente(db, "leche") == "leche"
+        assert bd.resolver_ingrediente(db, "lechuga") == "lechuga"
+        # Un nombre que no existe no se resuelve a lo mas parecido: se devuelve None.
+        assert bd.resolver_ingrediente(db, "lechee") is None
+        assert bd.resolver_ingrediente(db, "zzzz") is None
+
+
+def test_los_sinonimos_sembrados_resuelven():
+    """E4 con datos reales, no solo con el mecanismo: nombres comerciales y regionales."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        for pedido, esperado in (("salchicha", "vienesa"), ("frijoles", "porotos"),
+                                 ("zucchini", "zapallo italiano"), ("cacahuate", "maní"),
+                                 ("MEJILLONES", "choritos"), ("cubito de caldo", "caldo de verduras"),
+                                 ("manjar", "leche condensada"), ("Royal", "polvos de hornear")):
+            assert bd.resolver_ingrediente(db, pedido) == esperado, f"«{pedido}» no resolvio"
+
+
+# ── integridad del catalogo ──────────────────────────────────────────────────────────────────────
+
+def test_toda_receta_usa_ingredientes_que_existen():
+    """Una receta que nombra un ingrediente inexistente no se puede costear ni clasificar, y el
+    JOIN de clasificar() la deja sin ese ingrediente EN SILENCIO — es decir, sin sus alergenos."""
+    usados = {i for _, _, items in bd_recetas.RECETAS.values() for i, _ in items}
+    faltan = sorted(usados - set(bd_recetas.CATALOGO))
+    assert not faltan, f"recetas que usan ingredientes que no estan en el catalogo: {faltan}"
+
+
+def test_los_sinonimos_no_chocan_ni_apuntan_a_nada():
+    sin_destino = sorted({v for v in bd_recetas.SINONIMOS.values()} - set(bd_recetas.CATALOGO))
+    assert not sin_destino, f"sinonimos que apuntan a un ingrediente inexistente: {sin_destino}"
+    choques = sorted(set(bd_recetas.SINONIMOS) & set(bd_recetas.CATALOGO))
+    assert not choques, f"un sinonimo no puede llamarse igual que un ingrediente real: {choques}"
+
+
+def test_los_componentes_apuntan_a_ingredientes_reales():
+    malos = sorted(
+        ({p for p in bd_recetas.COMPONENTES} | {h for hs in bd_recetas.COMPONENTES.values() for h in hs})
+        - set(bd_recetas.CATALOGO))
+    assert not malos, f"componentes que apuntan a un ingrediente inexistente: {malos}"
+
+
+def test_el_mote_lleva_gluten():
+    """El mote es de TRIGO. «Mote con huesillo» se ofrece en todas partes como si fuera inocuo, y
+    para una persona celiaca no lo es. Queda como prueba para que nadie lo «corrija» sin pensar."""
+    bd = _catalogo_limpio()
+    assert "gluten" in bd.clasificar("Mote con huesillo")["alergenos_declarados"]
+    assert bd.clasificar("Mote con huesillo")["sin_gluten"] == "no"
+
+
+def test_el_cubo_de_caldo_arrastra_gluten_apio_y_soya():
+    """La trampa clasica de una cocina «sin gluten»: nadie piensa el caldo concentrado como
+    ingrediente, y suele llevar gluten, apio y soya."""
+    bd = _catalogo_limpio()
+    c = bd.clasificar("Pollo al jugo con arvejas")
+    assert {"gluten", "apio", "soya"} <= set(c["alergenos_declarados"]), c["alergenos_declarados"]
+    assert c["sin_gluten"] == "no"
+
+
+# ── el surtido, que es lo que el cliente de catering compra ──────────────────────────────────────
+
+def test_hay_surtido_para_cada_tipo_de_comensal():
+    """Un recetario honesto que no puede ofrecerle nada a un comensal vegano no sirve de nada.
+    Estos minimos son del servicio, no del codigo: si una receta se borra y el surtido baja, el
+    test falla y obliga a decidirlo, en vez de que el menu se adelgace sin que nadie lo note."""
+    bd = _catalogo_limpio()
+    minimos = {"vegano": 15, "vegetariano": 25, "sin gluten": 30}
+    for restriccion, minimo in minimos.items():
+        r = bd.recetas_por_restriccion(restriccion, 4)
+        cuantas = len(r.get("recetas", []))
+        assert cuantas >= minimo, f"«{restriccion}»: {cuantas} recetas, se esperaban {minimo} o mas"
+        assert not r.get("no_confirmables"), \
+            f"«{restriccion}» tiene no confirmables: el catalogo sembrado deberia estar completo"
+
+
+def test_recomendar_lee_la_base_y_no_el_diccionario_del_modulo():
+    """Defecto real (2026-11-30): se iteraba RECETAS del modulo, asi que una receta creada desde el
+    sitio de administracion se podia costear pero el agente NUNCA la ofrecia."""
+    bd = _catalogo_limpio()
+    bd.guardar_receta("Ensalada de prueba", 4, "solo para la prueba")
+    bd.guardar_item("Ensalada de prueba", "lechuga", 1)
+    bd.guardar_item("Ensalada de prueba", "limón", 1)
+    assert "Ensalada de prueba" not in bd.RECETAS, "la prueba no mide nada si esta en el diccionario"
+    ofrecidas = {x["receta"] for x in bd.recetas_por_restriccion("vegano", 4).get("recetas", [])}
+    assert "Ensalada de prueba" in ofrecidas, "una receta administrada no llego a la recomendacion"
+
+
+def test_el_producto_elaborado_pide_confirmar_la_ficha():
+    """Declarar los alergenos de un embutido no es lo mismo que declararlos de una papa: la formula
+    la decide la marca. Eso viaja aparte y NO apaga la afirmacion."""
+    bd = _catalogo_limpio()
+    c = bd.clasificar("Completo italiano")
+    assert c["ingredientes_a_verificar_con_proveedor"], c
+    assert "ficha del proveedor" in c["nota_proveedor"]
+    # Y una receta de puro alimento integro no arrastra la nota.
+    assert "nota_proveedor" not in bd.clasificar("Ensalada surtida")

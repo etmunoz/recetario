@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261129 1609
+# Última modificación: 20261130 1345
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -29,18 +29,22 @@ CLP, aproximados/simulados.
 """
 from __future__ import annotations
 
+import difflib
+import unicodedata
+
 from dotenv import load_dotenv
 
 from src.memoria.almacen import Almacen
 
 load_dotenv()
 
-_TABLAS = ("recetas", "ingredientes", "receta_items")
+_TABLAS = ("recetas", "ingredientes", "receta_items",
+           "ingrediente_componentes", "ingrediente_sinonimos")
 
 
 # Grupos de ingrediente que ofrece el administrador (etiqueta informativa y de filtrado).
-GRUPOS = ("carne", "pescado", "lacteo", "huevo", "grasa_animal", "cereal", "verdura",
-          "fruta", "legumbre", "condimento", "bebida", "otro")
+GRUPOS = ("carne", "pescado", "marisco", "alga", "lacteo", "huevo", "grasa_animal", "cereal",
+          "verdura", "fruta", "legumbre", "condimento", "bebida", "otro")
 
 # Columnas paramétricas que se agregaron a `ingredientes` (antes eran diccionarios en este módulo):
 # kcal, grupo, apto_vegetariano, apto_vegano y alergenos. Se administran por el sitio de
@@ -51,7 +55,21 @@ _COLS_NUEVAS = (
     ("apto_vegetariano", "INTEGER NOT NULL DEFAULT 1"),
     ("apto_vegano", "INTEGER NOT NULL DEFAULT 1"),
     ("alergenos", "TEXT NOT NULL DEFAULT ''"),
+    # E1 · «sin dato» NO es «sin alergenos». Hasta el 2026-11-30 la lista vacia significaba las dos
+    # cosas, y el sistema presentaba lo DESCONOCIDO como SEGURO: 30 de los 37 ingredientes tenian el
+    # campo vacio. Con alergenos declarados y la lista vacia, el ingrediente NO tiene alergenos. Con
+    # 'sin_dato', no se sabe — y entonces no se puede afirmar ausencia de nada.
+    ("alergenos_estado", "TEXT NOT NULL DEFAULT 'sin_dato'"),
+    # La formula de un producto ELABORADO la decide la marca: lo declarado es lo que ese tipo de
+    # producto lleva siempre, y la ficha del proveedor puede agregar mas. No es un tercer estado del
+    # dato —el dato lo tenemos— sino quien es la autoridad sobre el resto.
+    ("ficha_proveedor", "INTEGER NOT NULL DEFAULT 0"),
 )
+
+# Los dos valores posibles de alergenos_estado. No hay un tercero a proposito: o el dato esta
+# declarado (y la lista, aunque este vacia, es la verdad) o no se sabe.
+ESTADO_DECLARADO = "declarado"
+ESTADO_SIN_DATO = "sin_dato"
 
 
 def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan id autoincremental
@@ -64,6 +82,13 @@ def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan
         f"precio_clp REAL, {cols_extra})",
         "CREATE TABLE IF NOT EXISTS receta_items (receta TEXT NOT NULL, ingrediente TEXT NOT NULL, "
         "cantidad REAL NOT NULL)",
+        # E3 · Un ingrediente puede contener otros y HEREDA sus alergenos. Y hereda tambien su
+        # incertidumbre: si un componente no tiene dato, el compuesto tampoco lo tiene.
+        "CREATE TABLE IF NOT EXISTS ingrediente_componentes (padre TEXT NOT NULL, "
+        "hijo TEXT NOT NULL)",
+        # E4 · Nombres comerciales y sinonimos -> el ingrediente del catalogo.
+        "CREATE TABLE IF NOT EXISTS ingrediente_sinonimos (sinonimo TEXT PRIMARY KEY, "
+        "ingrediente TEXT NOT NULL)",
     ]
 
 
@@ -73,113 +98,382 @@ _conn = _ALM.conn
 # Catálogo ya verificado/sembrado en este proceso, por backend ('pg' | 'mem'): evita un COUNT por lectura.
 _SEMBRADO: dict[str, bool] = {}
 
-# ingrediente -> (unidad usada en las recetas, precio CLP por 1 unidad)
-INGREDIENTES: dict[str, tuple[str, float]] = {
-    "harina": ("g", 1.1), "carne molida": ("g", 8.0), "posta de vacuno": ("g", 9.0),
-    "trutro de pollo": ("g", 4.5), "longaniza": ("g", 7.0), "congrio": ("g", 12.0),
-    "cebolla": ("unidad", 300.0), "ajo": ("diente", 50.0), "huevo": ("unidad", 200.0),
-    "aceite": ("ml", 3.0), "aceitunas": ("unidad", 80.0), "pasas": ("g", 6.0),
-    "choclo": ("unidad", 500.0), "albahaca": ("g", 20.0), "zapallo": ("g", 1.5),
-    "porotos": ("g", 3.0), "papa": ("g", 1.2), "zanahoria": ("unidad", 200.0),
-    "tomate": ("unidad", 350.0), "ají verde": ("unidad", 150.0), "cilantro": ("g", 15.0),
-    "pan de completo": ("unidad", 250.0), "vienesa": ("unidad", 300.0), "palta": ("unidad", 800.0),
-    "mayonesa": ("g", 5.0), "arroz": ("g", 1.5), "lentejas": ("g", 2.5),
-    "pancutras": ("g", 2.0), "leche": ("ml", 1.2), "azúcar": ("g", 1.3),
-    "huesillo": ("unidad", 120.0), "mote": ("g", 3.0), "comino": ("g", 30.0),
-    "vino tinto": ("ml", 2.0), "manteca": ("g", 4.0), "polvos de hornear": ("g", 20.0),
-    "poroto verde": ("g", 3.0),
+# nombre -> (unidad, precio_clp, kcal_por_unidad, grupo, veget., vegano, alergenos, ficha_proveedor)
+#
+# UNA tabla, no cinco diccionarios paralelos. Antes la unidad/precio, las kcal, lo carnico, lo animal
+# y el gluten vivian en cinco estructuras separadas sobre los MISMOS ingredientes, y agregar uno
+# obligaba a tocar las cinco: la forma exacta de los tres defectos de listas paralelas que ya costaron
+# tiempo en este proyecto. Al 2026-11-30 se consolidaron; los conjuntos siguen existiendo, derivados.
+#
+# SOBRE LOS ALERGENOS, que es el dato que puede dañar a una persona:
+#   · Vocabulario: el del Reglamento Sanitario de los Alimentos (DS 977, art. 107) mas sesamo y
+#     mostaza, habituales en catering -> gluten, lactosa, huevo, pescado, crustaceos, moluscos,
+#     soya, mani, frutos_secos, sesamo, mostaza, sulfitos, apio.
+#   · Lo que se declara es la composicion INHERENTE del alimento. En un alimento integro —una papa,
+#     una cebolla, un trozo de posta— eso es una propiedad del alimento y se puede afirmar.
+#   · En un producto ELABORADO la formula la decide la marca, y ahi `ficha_proveedor=True`: lo
+#     declarado es lo que ese tipo de producto lleva siempre, y la ficha del proveedor puede agregar
+#     mas. El flag no es un adorno: es lo que hace honesto declarar una lista corta.
+#   · Ante la duda en un elaborado, SE DECLARA el alergeno. Las dos equivocaciones no cuestan lo
+#     mismo: declarar de mas saca un plato de un menu; declarar de menos manda a alguien al hospital.
+CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
+    # --- cereales y masas ---
+    "harina":              ("g", 1.1, 3.6, "cereal", 1, 1, "gluten", False),
+    "harina sin gluten":   ("g", 4.5, 3.5, "cereal", 1, 1, "", True),
+    "sémola":              ("g", 2.5, 3.6, "cereal", 1, 1, "gluten", False),
+    "avena":               ("g", 3.0, 3.9, "cereal", 1, 1, "gluten", True),
+    "fideos":              ("g", 2.0, 3.6, "cereal", 1, 1, "gluten", True),
+    "pancutras":           ("g", 2.0, 2.8, "cereal", 1, 1, "gluten,huevo", True),
+    "pan de completo":     ("unidad", 250.0, 180.0, "cereal", 1, 1, "gluten", True),
+    "arroz":               ("g", 1.5, 3.6, "cereal", 1, 1, "", False),
+    "quinoa":              ("g", 6.0, 3.7, "cereal", 1, 1, "", False),
+    "mote":                ("g", 3.0, 3.6, "cereal", 1, 1, "gluten", False),
+    # --- carnes ---
+    "carne molida":        ("g", 8.0, 2.5, "carne", 0, 0, "", False),
+    "posta de vacuno":     ("g", 9.0, 1.4, "carne", 0, 0, "", False),
+    "costillar de cerdo":  ("g", 7.0, 2.9, "carne", 0, 0, "", False),
+    "trutro de pollo":     ("g", 4.5, 2.1, "carne", 0, 0, "", False),
+    "pechuga de pollo":    ("g", 6.0, 1.65, "carne", 0, 0, "", False),
+    "charqui":             ("g", 20.0, 4.1, "carne", 0, 0, "", True),
+    "longaniza":           ("g", 7.0, 3.0, "carne", 0, 0, "", True),
+    "vienesa":             ("unidad", 300.0, 150.0, "carne", 0, 0, "gluten,soya", True),
+    # --- pescados y mariscos ---
+    "congrio":             ("g", 12.0, 1.0, "pescado", 0, 0, "pescado", False),
+    "reineta":             ("g", 9.0, 0.9, "pescado", 0, 0, "pescado", False),
+    "merluza":             ("g", 7.0, 0.8, "pescado", 0, 0, "pescado", False),
+    "salmón":              ("g", 14.0, 2.0, "pescado", 0, 0, "pescado", False),
+    "jaiba":               ("g", 14.0, 0.9, "marisco", 0, 0, "crustaceos", False),
+    "camarón":             ("g", 18.0, 1.0, "marisco", 0, 0, "crustaceos", False),
+    "machas":              ("g", 16.0, 0.8, "marisco", 0, 0, "moluscos", False),
+    "choritos":            ("g", 7.0, 0.9, "marisco", 0, 0, "moluscos", False),
+    "almejas":             ("g", 10.0, 0.7, "marisco", 0, 0, "moluscos", False),
+    "locos":               ("g", 30.0, 1.0, "marisco", 0, 0, "moluscos", False),
+    "cochayuyo":           ("g", 8.0, 2.0, "alga", 1, 1, "", False),
+    # --- lacteos y huevo ---
+    "leche":               ("ml", 1.2, 0.6, "lacteo", 1, 0, "lactosa", False),
+    "queso":               ("g", 9.0, 3.5, "lacteo", 1, 0, "lactosa", False),
+    "queso parmesano":     ("g", 18.0, 4.3, "lacteo", 1, 0, "lactosa", False),
+    "mantequilla":         ("g", 8.0, 7.2, "lacteo", 1, 0, "lactosa", False),
+    "crema":               ("ml", 5.0, 3.4, "lacteo", 1, 0, "lactosa", False),
+    "leche condensada":    ("g", 6.0, 3.2, "lacteo", 1, 0, "lactosa", False),
+    "huevo":               ("unidad", 200.0, 78.0, "huevo", 1, 0, "huevo", False),
+    "mayonesa":            ("g", 5.0, 6.8, "huevo", 1, 0, "huevo,mostaza", True),
+    "manteca":             ("g", 4.0, 9.0, "grasa_animal", 0, 0, "", False),
+    # --- verduras ---
+    "cebolla":             ("unidad", 300.0, 40.0, "verdura", 1, 1, "", False),
+    "ajo":                 ("diente", 50.0, 4.0, "verdura", 1, 1, "", False),
+    "choclo":              ("unidad", 500.0, 120.0, "verdura", 1, 1, "", False),
+    "papa":                ("g", 1.2, 0.8, "verdura", 1, 1, "", False),
+    "zapallo":             ("g", 1.5, 0.4, "verdura", 1, 1, "", False),
+    "zapallo italiano":    ("unidad", 400.0, 30.0, "verdura", 1, 1, "", False),
+    "zanahoria":           ("unidad", 200.0, 40.0, "verdura", 1, 1, "", False),
+    "betarraga":           ("unidad", 250.0, 45.0, "verdura", 1, 1, "", False),
+    "repollo":             ("unidad", 600.0, 100.0, "verdura", 1, 1, "", False),
+    "lechuga":             ("unidad", 500.0, 30.0, "verdura", 1, 1, "", False),
+    "espinaca":            ("g", 4.0, 0.23, "verdura", 1, 1, "", False),
+    "pimentón":            ("unidad", 400.0, 30.0, "verdura", 1, 1, "", False),
+    "ají verde":           ("unidad", 150.0, 15.0, "verdura", 1, 1, "", False),
+    "poroto verde":        ("g", 3.0, 0.3, "verdura", 1, 1, "", False),
+    # El apio es alergeno declarable por el RSA, y es el que mas sorprende en una cocina.
+    "apio":                ("unidad", 400.0, 15.0, "verdura", 1, 1, "apio", False),
+    "albahaca":            ("g", 20.0, 0.2, "verdura", 1, 1, "", False),
+    "cilantro":            ("g", 15.0, 0.2, "verdura", 1, 1, "", False),
+    "perejil":             ("g", 15.0, 0.2, "verdura", 1, 1, "", False),
+    # --- legumbres ---
+    "porotos":             ("g", 3.0, 3.3, "legumbre", 1, 1, "", False),
+    "lentejas":            ("g", 2.5, 3.5, "legumbre", 1, 1, "", False),
+    "garbanzos":           ("g", 4.0, 3.6, "legumbre", 1, 1, "", False),
+    "arvejas":             ("g", 3.5, 0.8, "legumbre", 1, 1, "", False),
+    "maní":                ("g", 7.0, 5.7, "legumbre", 1, 1, "mani", False),
+    # --- frutas y frutos secos ---
+    "tomate":              ("unidad", 350.0, 20.0, "fruta", 1, 1, "", False),
+    "palta":               ("unidad", 800.0, 240.0, "fruta", 1, 1, "", False),
+    "limón":               ("unidad", 150.0, 20.0, "fruta", 1, 1, "", False),
+    "manzana":             ("unidad", 350.0, 95.0, "fruta", 1, 1, "", False),
+    "frambuesa":           ("g", 12.0, 0.52, "fruta", 1, 1, "", False),
+    "aceitunas":           ("unidad", 80.0, 5.0, "fruta", 1, 1, "sulfitos", True),
+    "pasas":               ("g", 6.0, 3.0, "fruta", 1, 1, "sulfitos", True),
+    "huesillo":            ("unidad", 120.0, 90.0, "fruta", 1, 1, "sulfitos", True),
+    "nueces":              ("g", 14.0, 6.5, "fruta", 1, 1, "frutos_secos", False),
+    "almendras":           ("g", 16.0, 5.8, "fruta", 1, 1, "frutos_secos", False),
+    # --- condimentos, grasas y bebidas ---
+    "aceite":              ("ml", 3.0, 8.8, "condimento", 1, 1, "", True),
+    "aceite de oliva":     ("ml", 8.0, 8.8, "condimento", 1, 1, "", False),
+    "azúcar":              ("g", 1.3, 4.0, "condimento", 1, 1, "", False),
+    "miel":                ("g", 12.0, 3.0, "condimento", 1, 0, "", False),
+    "sal":                 ("g", 1.0, 0.0, "condimento", 1, 1, "", False),
+    "pimienta":            ("g", 60.0, 2.5, "condimento", 1, 1, "", False),
+    "comino":              ("g", 30.0, 3.8, "condimento", 1, 1, "", False),
+    "orégano":             ("g", 25.0, 2.6, "condimento", 1, 1, "", False),
+    "canela":              ("g", 40.0, 2.5, "condimento", 1, 1, "", False),
+    "merkén":              ("g", 40.0, 3.0, "condimento", 1, 1, "", False),
+    "sésamo":              ("g", 15.0, 5.7, "condimento", 1, 1, "sesamo", False),
+    "vinagre":             ("ml", 2.5, 0.2, "condimento", 1, 1, "sulfitos", True),
+    "polvos de hornear":   ("g", 20.0, 0.5, "condimento", 1, 1, "", True),
+    # El cubo de caldo es la trampa clasica de una cocina «sin gluten»: suele llevar gluten, apio y
+    # soya, y nadie lo piensa como ingrediente. Se declara en la direccion segura.
+    "caldo de verduras":   ("g", 30.0, 2.5, "condimento", 1, 1, "gluten,apio,soya", True),
+    "vino tinto":          ("ml", 2.0, 0.85, "bebida", 1, 1, "sulfitos", False),
+    "vino blanco":         ("ml", 2.0, 0.82, "bebida", 1, 1, "sulfitos", False),
+    "bebida de almendras": ("ml", 3.5, 0.15, "bebida", 1, 1, "frutos_secos", True),
 }
 
 # nombre -> (porciones_base, descripcion, [(ingrediente, cantidad), ...])
+#
+# El surtido cubre a proposito los tipos de comensal que atiende un servicio de catering: vegano,
+# vegetariano, celiaco, sin lactosa, alergico a frutos secos/mani, quien no come pescado ni mariscos,
+# y quien si. Las cantidades y las descripciones son nuestras; los nombres de los platos son los
+# que se usan en Chile.
 RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
+    # ---------- fondos y guisos con carne ----------
     "Empanadas de pino": (6, "Empanadas al horno rellenas de pino (carne, cebolla, huevo, aceituna).",
         [("harina", 500), ("carne molida", 300), ("cebolla", 3), ("huevo", 3), ("aceitunas", 6), ("pasas", 30), ("comino", 5), ("aceite", 50)]),
+    "Empanadas de pino sin gluten": (6, "El mismo pino, con masa de premezcla sin gluten: la opción para comensales celíacos.",
+        [("harina sin gluten", 500), ("carne molida", 300), ("cebolla", 3), ("huevo", 3), ("aceitunas", 6), ("comino", 5), ("aceite", 60)]),
+    "Empanadas de queso": (6, "Empanadas fritas de queso.",
+        [("harina", 500), ("queso", 400), ("aceite", 400), ("sal", 8)]),
     "Pastel de choclo": (4, "Pastel de choclo con pino de carne y pollo.",
         [("choclo", 6), ("carne molida", 400), ("trutro de pollo", 300), ("cebolla", 2), ("huevo", 3), ("albahaca", 10), ("azúcar", 20)]),
     "Cazuela de vacuno": (4, "Cazuela con posta, papa, zapallo y choclo.",
         [("posta de vacuno", 500), ("papa", 600), ("zapallo", 400), ("choclo", 2), ("zanahoria", 2), ("arroz", 60), ("cilantro", 15)]),
-    "Porotos granados": (4, "Porotos con mazamorra de choclo y zapallo.",
-        [("porotos", 500), ("zapallo", 300), ("choclo", 2), ("cebolla", 1), ("albahaca", 10)]),
-    "Charquicán": (4, "Guiso de carne con papa y zapallo, con huevo frito.",
-        [("posta de vacuno", 300), ("papa", 500), ("zapallo", 400), ("cebolla", 1), ("choclo", 1), ("huevo", 4)]),
-    "Humitas": (6, "Humitas de choclo molido cocidas en sus hojas.",
-        [("choclo", 8), ("cebolla", 1), ("albahaca", 10), ("manteca", 50)]),
-    "Sopaipillas": (6, "Sopaipillas de zapallo fritas.",
-        [("harina", 500), ("zapallo", 300), ("manteca", 80), ("polvos de hornear", 10), ("aceite", 300)]),
-    "Completo italiano": (4, "Completo con palta, tomate y mayonesa (colores de la bandera italiana).",
-        [("pan de completo", 4), ("vienesa", 4), ("palta", 2), ("tomate", 2), ("mayonesa", 100)]),
-    "Chorrillana": (4, "Papas fritas con carne, cebolla y huevo.",
-        [("papa", 800), ("posta de vacuno", 400), ("cebolla", 2), ("huevo", 4), ("aceite", 200)]),
-    "Pebre": (8, "Salsa fresca de tomate, cebolla, cilantro y ají.",
-        [("tomate", 2), ("cebolla", 1), ("cilantro", 20), ("ají verde", 2), ("aceite", 30)]),
-    "Ensalada chilena": (4, "Tomate y cebolla pluma con cilantro.",
-        [("tomate", 4), ("cebolla", 2), ("cilantro", 15), ("aceite", 20)]),
-    "Caldillo de congrio": (4, "Caldillo de congrio con papa y verduras.",
-        [("congrio", 600), ("papa", 400), ("cebolla", 2), ("zanahoria", 1), ("tomate", 2), ("vino tinto", 100)]),
-    "Lentejas": (4, "Guiso de lentejas con longaniza.",
-        [("lentejas", 400), ("longaniza", 200), ("cebolla", 1), ("zanahoria", 1), ("papa", 300)]),
+    "Cazuela de ave": (4, "Cazuela de pollo con papa, zapallo y choclo. Sin gluten y sin lácteos.",
+        [("trutro de pollo", 600), ("papa", 600), ("zapallo", 400), ("choclo", 2), ("zanahoria", 2), ("arroz", 60), ("cilantro", 15)]),
     "Carbonada": (4, "Sopa-guiso de carne en cubos con verduras y arroz.",
         [("posta de vacuno", 300), ("papa", 400), ("zapallo", 300), ("choclo", 1), ("zanahoria", 1), ("arroz", 50), ("poroto verde", 150)]),
-    "Pantrucas": (4, "Sopa con láminas de masa (pancutras) y carne.",
-        [("pancutras", 300), ("posta de vacuno", 200), ("cebolla", 1), ("zanahoria", 1), ("huevo", 2), ("cilantro", 10)]),
-    "Ajiaco": (4, "Sopa de carne con papas en rodajas y huevo.",
-        [("posta de vacuno", 300), ("papa", 500), ("cebolla", 2), ("huevo", 4), ("ají verde", 1), ("comino", 5)]),
-    "Mote con huesillo": (6, "Bebida de mote de trigo con huesillos y jugo dulce.",
-        [("mote", 200), ("huesillo", 12), ("azúcar", 150)]),
-    "Leche asada": (6, "Postre horneado de leche, huevo y azúcar.",
-        [("leche", 1000), ("huevo", 6), ("azúcar", 200)]),
-    "Arroz graneado": (4, "Arroz graneado a la chilena con cebolla y zanahoria.",
-        [("arroz", 400), ("cebolla", 1), ("aceite", 30), ("zanahoria", 1)]),
+    "Charquicán": (4, "Guiso de carne con papa y zapallo, con huevo frito.",
+        [("posta de vacuno", 300), ("papa", 500), ("zapallo", 400), ("cebolla", 1), ("choclo", 1), ("huevo", 4)]),
+    "Carne mechada": (6, "Posta mechada al jugo con zanahoria, cocida lento en vino tinto.",
+        [("posta de vacuno", 900), ("zanahoria", 3), ("cebolla", 2), ("ajo", 4), ("vino tinto", 200), ("comino", 5), ("aceite", 40)]),
+    "Valdiviano": (4, "Sopa sureña de charqui con cebolla y huevo escalfado.",
+        [("charqui", 300), ("cebolla", 3), ("papa", 400), ("huevo", 4), ("orégano", 5), ("aceite", 30)]),
     "Tomaticán": (4, "Guiso de carne con tomate, cebolla y choclo.",
         [("posta de vacuno", 300), ("tomate", 4), ("cebolla", 2), ("choclo", 1), ("huevo", 2)]),
+    "Chorrillana": (4, "Papas fritas con carne, cebolla y huevo.",
+        [("papa", 800), ("posta de vacuno", 400), ("cebolla", 2), ("huevo", 4), ("aceite", 200)]),
+    "Ajiaco": (4, "Sopa de carne con papas en rodajas y huevo.",
+        [("posta de vacuno", 300), ("papa", 500), ("cebolla", 2), ("huevo", 4), ("ají verde", 1), ("comino", 5)]),
+    "Pantrucas": (4, "Sopa con láminas de masa (pancutras) y carne.",
+        [("pancutras", 300), ("posta de vacuno", 200), ("cebolla", 1), ("zanahoria", 1), ("huevo", 2), ("cilantro", 10)]),
+    "Lentejas": (4, "Guiso de lentejas con longaniza.",
+        [("lentejas", 400), ("longaniza", 200), ("cebolla", 1), ("zanahoria", 1), ("papa", 300)]),
+    "Porotos con riendas": (4, "Porotos con fideos, zapallo y longaniza.",
+        [("porotos", 500), ("fideos", 200), ("zapallo", 300), ("cebolla", 1), ("longaniza", 200), ("aceite", 30)]),
+    "Completo italiano": (4, "Completo con palta, tomate y mayonesa (colores de la bandera italiana).",
+        [("pan de completo", 4), ("vienesa", 4), ("palta", 2), ("tomate", 2), ("mayonesa", 100)]),
+    # ---------- pescados y mariscos ----------
+    "Caldillo de congrio": (4, "Caldillo de congrio con papa y verduras.",
+        [("congrio", 600), ("papa", 400), ("cebolla", 2), ("zanahoria", 1), ("tomate", 2), ("vino tinto", 100)]),
+    "Caldillo de reineta": (4, "Caldillo de reineta con papa, tomate y cilantro.",
+        [("reineta", 600), ("papa", 400), ("cebolla", 2), ("zanahoria", 1), ("tomate", 2), ("cilantro", 15), ("vino blanco", 100)]),
+    "Paila marina": (4, "Paila de pescado y mariscos surtidos en caldo caliente.",
+        [("merluza", 300), ("choritos", 300), ("almejas", 200), ("camarón", 150), ("cebolla", 1), ("zanahoria", 1), ("vino blanco", 150), ("cilantro", 15)]),
+    "Chupe de jaiba": (4, "Chupe gratinado de jaiba con pan remojado en leche y queso.",
+        [("jaiba", 500), ("pan de completo", 2), ("leche", 400), ("queso", 150), ("cebolla", 1), ("mantequilla", 60)]),
+    "Machas a la parmesana": (4, "Machas gratinadas con queso parmesano y vino blanco.",
+        [("machas", 500), ("queso parmesano", 150), ("mantequilla", 60), ("vino blanco", 100), ("limón", 1)]),
+    "Pulmay": (6, "Mariscos, carnes y papas cocidos juntos al vapor, el curanto en olla.",
+        [("choritos", 600), ("almejas", 400), ("papa", 800), ("longaniza", 300), ("costillar de cerdo", 600), ("cebolla", 2), ("vino blanco", 200)]),
+    "Mariscal": (4, "Mariscos crudos surtidos con cebolla, limón y cilantro.",
+        [("machas", 300), ("almejas", 300), ("choritos", 300), ("cebolla", 2), ("limón", 4), ("cilantro", 20)]),
+    "Salmón al horno con quinoa": (4, "Salmón al horno con limón, sobre quinoa graneada. Sin gluten ni lácteos.",
+        [("salmón", 600), ("quinoa", 300), ("limón", 2), ("aceite de oliva", 40), ("perejil", 15), ("sal", 8)]),
+    # ---------- veganos y vegetarianos ----------
+    "Charquicán de cochayuyo": (4, "Charquicán vegano: cochayuyo en vez de carne, con papa y zapallo.",
+        [("cochayuyo", 300), ("papa", 500), ("zapallo", 400), ("cebolla", 1), ("choclo", 1), ("ajo", 3), ("merkén", 5), ("aceite", 40)]),
+    "Porotos granados": (4, "Porotos con mazamorra de choclo y zapallo.",
+        [("porotos", 500), ("zapallo", 300), ("choclo", 2), ("cebolla", 1), ("albahaca", 10)]),
+    "Porotos hallados veganos": (4, "Porotos con zapallo y choclo, sin nada de origen animal.",
+        [("porotos", 500), ("zapallo", 300), ("choclo", 2), ("cebolla", 1), ("albahaca", 10), ("aceite", 40)]),
+    "Quinoa guisada con porotos": (4, "Guiso de quinoa con porotos y pimentón. Vegano y sin gluten.",
+        [("quinoa", 300), ("porotos", 300), ("pimentón", 1), ("cebolla", 1), ("ajo", 3), ("tomate", 2), ("aceite de oliva", 40)]),
+    "Tomaticán vegetariano": (4, "Tomaticán sin carne, con choclo y papa.",
+        [("tomate", 5), ("choclo", 2), ("cebolla", 2), ("papa", 400), ("albahaca", 10), ("aceite", 40)]),
+    "Lentejas vegetarianas": (4, "Guiso de lentejas con verduras, sin carne.",
+        [("lentejas", 400), ("zanahoria", 2), ("cebolla", 1), ("papa", 300), ("pimentón", 1), ("aceite", 40)]),
+    "Sopa de lentejas con espinaca": (4, "Sopa de lentejas con espinaca y apio. Vegana y sin gluten.",
+        [("lentejas", 300), ("espinaca", 200), ("zanahoria", 2), ("cebolla", 1), ("apio", 1), ("aceite de oliva", 30)]),
+    "Garbanzos guisados": (4, "Garbanzos con zapallo y pimentón, guiso vegano.",
+        [("garbanzos", 400), ("zapallo", 300), ("pimentón", 1), ("cebolla", 1), ("ajo", 3), ("aceite de oliva", 40)]),
+    "Porotos verdes con pimentón y almendras": (4, "Porotos verdes salteados con pimentón y almendras tostadas.",
+        [("poroto verde", 500), ("pimentón", 1), ("almendras", 80), ("ajo", 2), ("aceite de oliva", 40)]),
+    "Tortilla de zapallo italiano": (4, "Tortilla de zapallo italiano al sartén, con queso.",
+        [("zapallo italiano", 3), ("huevo", 6), ("cebolla", 1), ("queso", 100), ("aceite", 30)]),
+    "Humitas": (6, "Humitas de choclo molido cocidas en sus hojas.",
+        [("choclo", 8), ("cebolla", 1), ("albahaca", 10), ("manteca", 50)]),
+    "Ensalada de quinoa con palta": (4, "Ensalada fría de quinoa con palta y tomate. Vegana y sin gluten.",
+        [("quinoa", 300), ("palta", 2), ("tomate", 3), ("limón", 2), ("aceite de oliva", 40), ("cilantro", 15)]),
+    "Ensalada chilena": (4, "Tomate y cebolla pluma con cilantro.",
+        [("tomate", 4), ("cebolla", 2), ("cilantro", 15), ("aceite", 20)]),
+    "Ensalada de betarraga": (4, "Betarraga cocida con cebolla y perejil.",
+        [("betarraga", 3), ("cebolla", 1), ("perejil", 15), ("aceite de oliva", 30), ("vinagre", 20)]),
+    "Ensalada a la chilena de repollo": (4, "Repollo y zanahoria rallados con limón.",
+        [("repollo", 1), ("zanahoria", 2), ("limón", 2), ("aceite de oliva", 30)]),
+    "Pebre": (8, "Salsa fresca de tomate, cebolla, cilantro y ají.",
+        [("tomate", 2), ("cebolla", 1), ("cilantro", 20), ("ají verde", 2), ("aceite", 30)]),
+    "Chancho en piedra": (6, "Salsa de tomate molido con ajo y ají, en mortero.",
+        [("tomate", 5), ("ajo", 4), ("ají verde", 2), ("cebolla", 1), ("aceite de oliva", 40), ("sal", 5)]),
+    "Arroz graneado": (4, "Arroz graneado a la chilena con cebolla y zanahoria.",
+        [("arroz", 400), ("cebolla", 1), ("aceite", 30), ("zanahoria", 1)]),
+    "Puré de papas": (4, "Puré de papas con leche y mantequilla.",
+        [("papa", 1000), ("leche", 200), ("mantequilla", 60), ("sal", 8)]),
+    # ---------- panadería y frituras ----------
+    "Sopaipillas": (6, "Sopaipillas de zapallo fritas.",
+        [("harina", 500), ("zapallo", 300), ("manteca", 80), ("polvos de hornear", 10), ("aceite", 300)]),
+    "Pan amasado": (8, "Pan amasado de greda, con manteca.",
+        [("harina", 1000), ("manteca", 150), ("polvos de hornear", 20), ("sal", 15)]),
+    "Milcao": (6, "Milcao chilote de papa cruda y cocida.",
+        [("papa", 1200), ("harina", 150), ("manteca", 80), ("sal", 10)]),
+    "Picarones": (8, "Picarones de zapallo fritos, bañados en almíbar. Sin lácteos ni huevo.",
+        [("harina", 600), ("zapallo", 400), ("polvos de hornear", 15), ("azúcar", 200), ("aceite", 400)]),
+    # ---------- postres y bebidas ----------
+    "Leche asada": (6, "Postre horneado de leche, huevo y azúcar.",
+        [("leche", 1000), ("huevo", 6), ("azúcar", 200)]),
+    "Arroz con leche": (6, "Arroz cocido en leche con canela. Sin gluten.",
+        [("arroz", 250), ("leche", 1000), ("azúcar", 150), ("canela", 5)]),
+    "Sémola con leche": (6, "Sémola cocida en leche con canela.",
+        [("sémola", 200), ("leche", 1000), ("azúcar", 150), ("canela", 5)]),
+    "Calzones rotos": (8, "Masa frita espolvoreada con azúcar flor.",
+        [("harina", 500), ("huevo", 3), ("azúcar", 150), ("manteca", 80), ("polvos de hornear", 10), ("aceite", 400)]),
+    "Kuchen de frambuesa": (8, "Kuchen del sur con frambuesas.",
+        [("harina", 400), ("mantequilla", 200), ("huevo", 3), ("azúcar", 200), ("frambuesa", 500), ("leche", 100)]),
+    "Torta de tres leches": (10, "Bizcocho empapado en tres leches.",
+        [("harina", 300), ("huevo", 6), ("leche", 400), ("leche condensada", 400), ("crema", 300), ("azúcar", 200)]),
+    "Alfajores": (12, "Alfajores rellenos con manjar y nueces.",
+        [("harina", 500), ("huevo", 4), ("mantequilla", 150), ("leche condensada", 400), ("nueces", 150)]),
+    "Pie de limón": (8, "Pie de limón con base de masa y merengue.",
+        [("harina", 300), ("mantequilla", 150), ("huevo", 5), ("limón", 6), ("leche condensada", 400), ("azúcar", 150)]),
+    "Mote con huesillo": (6, "Bebida de mote de trigo con huesillos y jugo dulce.",
+        [("mote", 200), ("huesillo", 12), ("azúcar", 150)]),
+    "Vino navegado": (6, "Vino tinto caliente con azúcar, canela y naranja o manzana.",
+        [("vino tinto", 1000), ("azúcar", 120), ("canela", 10), ("manzana", 2)]),
+    # ---------- los que cierran la cobertura de alergenos y de comensal ----------
+    "Pollo al jugo con arvejas": (4, "Pechuga al jugo con arvejas y zanahoria. OJO: el caldo concentrado lleva gluten, apio y soya.",
+        [("pechuga de pollo", 700), ("arvejas", 300), ("zanahoria", 2), ("cebolla", 1), ("caldo de verduras", 20), ("aceite", 30), ("pimienta", 3)]),
+    "Ensalada surtida": (4, "Lechuga, tomate y zanahoria con aliño de oliva y limón. Vegana y sin gluten.",
+        [("lechuga", 1), ("tomate", 3), ("zanahoria", 2), ("aceite de oliva", 40), ("limón", 2), ("sal", 5)]),
+    "Locos mayo": (4, "Locos cocidos con mayonesa, sobre hojas de lechuga.",
+        [("locos", 400), ("mayonesa", 150), ("lechuga", 1), ("limón", 2)]),
+    "Mazamorra de avena con miel": (4, "Avena cocida en leche con miel y canela.",
+        [("avena", 250), ("leche", 800), ("miel", 100), ("canela", 5)]),
+    "Barritas de maní y sésamo": (10, "Barritas de maní, sésamo y avena con miel. Tres alérgenos a la vez: etiquetar bien.",
+        [("maní", 250), ("sésamo", 100), ("avena", 200), ("miel", 150)]),
+    "Arroz con leche de almendras": (6, "Arroz con leche en versión vegana, con bebida de almendras.",
+        [("arroz", 250), ("bebida de almendras", 1000), ("azúcar", 150), ("canela", 5)]),
 }
+
+# E3 · compuesto -> de que esta hecho. El compuesto HEREDA los alergenos de sus componentes, y
+# hereda tambien su incertidumbre: si a un componente le falta el dato, al compuesto le falta.
+# Lo propio del compuesto se declara igual en CATALOGO (la vienesa aporta su gluten; la carne, nada).
+COMPONENTES: dict[str, tuple[str, ...]] = {
+    "mayonesa":            ("huevo", "aceite"),
+    "vienesa":             ("carne molida",),
+    "longaniza":           ("carne molida",),
+    "charqui":             ("posta de vacuno",),
+    "pan de completo":     ("harina",),
+    "pancutras":           ("harina", "huevo"),
+    "fideos":              ("harina",),
+    "queso":               ("leche",),
+    "queso parmesano":     ("leche",),
+    "mantequilla":         ("leche",),
+    "crema":               ("leche",),
+    "leche condensada":    ("leche", "azúcar"),
+    "bebida de almendras": ("almendras",),
+}
+
+# E4 · como lo escribe la gente -> el ingrediente del catalogo. Nombres comerciales, regionales y
+# las variantes que usa quien pide. Las tildes y las mayusculas NO necesitan entrada aca: de eso se
+# encarga la normalizacion de `_comparable()`.
+SINONIMOS: dict[str, str] = {
+    "salchicha": "vienesa", "hot dog": "vienesa",
+    "chorizo": "longaniza",
+    "carne picada": "carne molida", "carne para pino": "carne molida",
+    "pollo": "trutro de pollo", "presa de pollo": "trutro de pollo",
+    "filete de pollo": "pechuga de pollo", "pechuga": "pechuga de pollo",
+    "asiento de vacuno": "posta de vacuno", "carne de vacuno": "posta de vacuno",
+    "frijoles": "porotos", "alubias": "porotos", "porotos burros": "porotos",
+    "habichuelas": "poroto verde", "judías verdes": "poroto verde", "chauchas": "poroto verde",
+    "guisantes": "arvejas", "petit pois": "arvejas",
+    "remolacha": "betarraga",
+    "calabacín": "zapallo italiano", "zucchini": "zapallo italiano", "zapallito italiano": "zapallo italiano",
+    "calabaza": "zapallo", "zapallo camote": "zapallo",
+    "culantro": "cilantro",
+    "mejillones": "choritos", "cholgas": "choritos",
+    "cangrejo": "jaiba", "jaiba mora": "jaiba",
+    "camarones": "camarón", "gambas": "camarón",
+    "nata": "crema", "crema de leche": "crema",
+    "queso rallado": "queso parmesano", "parmesano": "queso parmesano",
+    "mantequilla sin sal": "mantequilla",
+    "manjar": "leche condensada", "dulce de leche": "leche condensada",
+    "durazno deshidratado": "huesillo", "huesillos": "huesillo",
+    "mote de trigo": "mote",
+    "cacahuate": "maní", "cacahuete": "maní",
+    "ajonjolí": "sésamo", "semillas de sésamo": "sésamo",
+    "aceite de maravilla": "aceite", "aceite vegetal": "aceite",
+    "premezcla sin gluten": "harina sin gluten", "harina de arroz": "harina sin gluten",
+    "harina libre de gluten": "harina sin gluten",
+    "ají cacho de cabra": "merkén", "ají ahumado": "merkén",
+    "pimiento": "pimentón", "morrón": "pimentón", "pimiento rojo": "pimentón",
+    "manteca de cerdo": "manteca",
+    "palta hass": "palta", "aguacate": "palta",
+    "leche entera": "leche", "leche de vaca": "leche",
+    "leche de almendras": "bebida de almendras",
+    "azúcar flor": "azúcar", "azúcar granulada": "azúcar",
+    "polvo de hornear": "polvos de hornear", "royal": "polvos de hornear",
+    "caldo concentrado": "caldo de verduras", "cubito de caldo": "caldo de verduras",
+    "caldo de pollo": "caldo de verduras",
+    "choclo desgranado": "choclo", "maíz": "choclo",
+    "pescado blanco": "merluza",
+    "algas": "cochayuyo",
+}
+
+# Nombres derivados del CATALOGO, para no mantener listas paralelas. Existian como conjuntos
+# escritos a mano; ahora se calculan, que es la unica forma de que no se desincronicen.
+INGREDIENTES: dict[str, tuple[str, float]] = {n: (v[0], v[1]) for n, v in CATALOGO.items()}
+KCAL: dict[str, float] = {n: v[2] for n, v in CATALOGO.items()}
+CARNICOS = {n for n, v in CATALOGO.items() if not v[4]}
+ANIMALES = {n for n, v in CATALOGO.items() if not v[5]}
+CON_GLUTEN = {n for n, v in CATALOGO.items() if "gluten" in v[6].split(",")}
+REQUIERE_FICHA = {n for n, v in CATALOGO.items() if v[7]}
 
 
 def _grupo_semilla(nombre: str) -> str:
-    """Grupo inicial de un ingrediente, derivado de los conjuntos históricos de este módulo."""
-    if nombre in ("carne molida", "posta de vacuno", "trutro de pollo", "longaniza", "vienesa"):
-        return "carne"
-    if nombre == "congrio":
-        return "pescado"
-    if nombre == "leche":
-        return "lacteo"
-    if nombre in ("huevo", "mayonesa"):
-        return "huevo"
-    if nombre == "manteca":
-        return "grasa_animal"
-    if nombre in ("harina", "pan de completo", "pancutras", "arroz", "mote"):
-        return "cereal"
-    if nombre in ("porotos", "lentejas"):
-        return "legumbre"
-    if nombre in ("palta", "huesillo", "pasas", "aceitunas", "tomate"):
-        return "fruta"
-    if nombre in ("aceite", "azúcar", "comino", "polvos de hornear"):
-        return "condimento"
-    if nombre == "vino tinto":
-        return "bebida"
-    if nombre in ("cebolla", "ajo", "choclo", "albahaca", "zapallo", "papa", "zanahoria",
-                  "ají verde", "cilantro", "poroto verde"):
-        return "verdura"
-    return "otro"
+    """Grupo del ingrediente, leído del CATALOGO."""
+    v = CATALOGO.get(nombre)
+    return v[3] if v else "otro"
 
 
 def _alergenos_semilla(nombre: str) -> str:
-    """Alérgenos iniciales (CSV), derivados de los conjuntos históricos de este módulo."""
-    a = []
-    if nombre in CON_GLUTEN:
-        a.append("gluten")
-    if nombre == "leche":
-        a.append("lactosa")
-    if nombre in ("huevo", "mayonesa"):
-        a.append("huevo")
-    return ",".join(a)
+    """Alérgenos declarados del ingrediente (CSV), leídos del CATALOGO."""
+    v = CATALOGO.get(nombre)
+    return v[6] if v else ""
+
+
+def _estado_semilla(nombre: str) -> str:
+    """Objetivo: el estado inicial del dato de alérgenos de un ingrediente.
+    Entradas: nombre (str). Salida: ESTADO_DECLARADO | ESTADO_SIN_DATO.
+
+    Lo que está en el CATALOGO está **declarado**: se revisó ingrediente por ingrediente contra el
+    vocabulario del RSA, y la lista vacía de una cebolla significa «no tiene», no «no sé». Un
+    ingrediente que NO está en el CATALOGO —uno que alguien agregó por el administrador— arranca en
+    `sin_dato`, porque de ese no sabemos nada y afirmar ausencia sería inventar.
+
+    Hasta el 2026-11-30 esto era al revés: se declaraba solo lo que derivaba de un conjunto `CON_GLUTEN`
+    escrito a mano, y los otros 30 de 37 ingredientes quedaban sin dato presentándose como seguros."""
+    return ESTADO_DECLARADO if nombre in CATALOGO else ESTADO_SIN_DATO
+
+
+def _ficha_semilla(nombre: str) -> int:
+    """1 si la fórmula del ingrediente la decide la marca y hay que leer la ficha del proveedor."""
+    v = CATALOGO.get(nombre)
+    return 1 if (v and v[7]) else 0
 
 
 def _params_semilla(nombre: str) -> tuple:
-    """Valores paramétricos iniciales de un ingrediente: (kcal, grupo, apto_veg, apto_vegano, alergenos)."""
-    return (float(KCAL.get(nombre, 0)), _grupo_semilla(nombre),
-            0 if nombre in CARNICOS else 1, 0 if nombre in ANIMALES else 1,
-            _alergenos_semilla(nombre))
+    """Valores paramétricos iniciales: (kcal, grupo, apto_veg, apto_vegano, alergenos, estado, ficha)."""
+    v = CATALOGO.get(nombre)
+    if not v:
+        return (0.0, "otro", 1, 1, "", ESTADO_SIN_DATO, 0)
+    return (v[2], v[3], v[4], v[5], v[6], _estado_semilla(nombre), _ficha_semilla(nombre))
 
 
 def _actualizar_esquema(db) -> None:  # noqa: ANN001
@@ -229,8 +523,16 @@ def asegurar_bd(forzar: bool = False) -> str:
                 db.execute(f"DELETE FROM {t}")
             for nombre, (unidad, precio) in INGREDIENTES.items():
                 db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
-                           "apto_vegetariano, apto_vegano, alergenos) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                           "apto_vegetariano, apto_vegano, alergenos, alergenos_estado, ficha_proveedor) "
+                           "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                            (nombre, unidad, precio, *_params_semilla(nombre)))
+            for padre, hijos in COMPONENTES.items():
+                for hijo in hijos:
+                    db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)",
+                               (padre, hijo))
+            for sinonimo, ingrediente in SINONIMOS.items():
+                db.execute("INSERT INTO ingrediente_sinonimos (sinonimo, ingrediente) VALUES (%s,%s)",
+                           (sinonimo, ingrediente))
             for nombre, (porciones, desc, items) in RECETAS.items():
                 db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s)",
                            (nombre, porciones, desc))
@@ -258,6 +560,19 @@ def listar_recetas() -> list[dict]:
             "SELECT nombre, porciones_base, descripcion FROM recetas").fetchall()]
 
 
+def _comparable(texto: str) -> str:
+    """Objetivo: la forma comparable de un nombre — sin tildes, sin mayúsculas, sin espacios de más.
+    Entradas: texto (str). Salida: str.
+
+    Existe porque quien escribe no siempre pone la tilde, y a veces la pone donde no va: «Charquican»,
+    «charquicán» y «CHARQUICAN» son el mismo plato. No se resuelve en SQL: `unaccent` es una extensión
+    de PostgreSQL que **no** está instalada —y no se instala, porque esa instancia es compartida y está
+    en producción— y en SQLite, que es el motor del fallback, no existe. Así que se normaliza en
+    Python, que además da el mismo resultado en los dos motores."""
+    base = unicodedata.normalize("NFKD", (texto or "").strip().lower())
+    return " ".join("".join(c for c in base if not unicodedata.combining(c)).split())
+
+
 def _buscar_receta(db, nombre: str):  # noqa: ANN001
     """Objetivo: buscar una receta por nombre exacto o parcial.
     Entradas: db (conexión activa), nombre (str). Salida: fila | None."""
@@ -269,8 +584,28 @@ def _buscar_receta(db, nombre: str):  # noqa: ANN001
     # PostgreSQL SI, asi que al migrar se perdio en silencio la busqueda insensible: preguntar
     # "pastel de choclo" en minusculas no encontraba «Pastel de choclo», que es el ejemplo del
     # propio README. La funcion muerta _resolver() si comparaba en minusculas; su reemplazo no.
-    return db.execute("SELECT * FROM recetas WHERE lower(nombre) LIKE lower(%s)",
-                      (f"%{nombre}%",)).fetchone()
+    row = db.execute("SELECT * FROM recetas WHERE lower(nombre) LIKE lower(%s)",
+                     (f"%{nombre}%",)).fetchone()
+    if row:
+        return row
+    # Sin tildes, y despues por parecido. El catalogo tiene decenas de recetas, no millones: un
+    # recorrido completo en Python es gratis y funciona igual en PostgreSQL y en SQLite.
+    pedido = _comparable(nombre)
+    if not pedido:
+        return None
+    todas = db.execute("SELECT * FROM recetas").fetchall()
+    porNombre = {_comparable(f["nombre"]): f for f in todas}
+    if pedido in porNombre:
+        return porNombre[pedido]
+    for clave, fila in porNombre.items():
+        if pedido in clave or clave in pedido:
+            return fila
+    # Ultimo recurso: el nombre mal escrito. Un corte alto (0.82) para no confundir dos platos
+    # distintos; aqui se puede porque una receta no carga alergenos por si misma —los carga cada
+    # ingrediente— asi que errar el plato devuelve el plato equivocado, no una afirmacion de
+    # seguridad equivocada. En `resolver_ingrediente` NO se hace, justamente por eso.
+    cerca = difflib.get_close_matches(pedido, list(porNombre), n=1, cutoff=0.82)
+    return porNombre[cerca[0]] if cerca else None
 
 
 def ver_receta(nombre: str) -> dict:
@@ -285,8 +620,20 @@ def ver_receta(nombre: str) -> dict:
         items = db.execute(
             "SELECT i.ingrediente, i.cantidad, g.unidad FROM receta_items i "
             "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
-        return {"nombre": r["nombre"], "porciones_base": r["porciones_base"], "descripcion": r["descripcion"],
-                "ingredientes": [{"ingrediente": it["ingrediente"], "cantidad": it["cantidad"], "unidad": it["unidad"]} for it in items]}
+        salida = {"nombre": r["nombre"], "porciones_base": r["porciones_base"],
+                  "descripcion": r["descripcion"],
+                  "ingredientes": [{"ingrediente": it["ingrediente"], "cantidad": it["cantidad"],
+                                    "unidad": it["unidad"]} for it in items]}
+    # Los alergenos viajan CON la receta. Antes solo los devolvia `clasificar`, asi que quien pedia
+    # una receta directamente —en vez de pedir recomendaciones— no veia ni los alergenos ni la
+    # advertencia: la via mas natural de consulta era la unica sin el dato de seguridad.
+    c = clasificar(r["nombre"])
+    for clave in ("alergenos_declarados", "sin_gluten", "vegetariano", "vegano",
+                  "dato_de_alergenos_completo", "ingredientes_sin_dato", "advertencia",
+                  "ingredientes_a_verificar_con_proveedor", "nota_proveedor"):
+        if clave in c:
+            salida[clave] = c[clave]
+    return salida
 
 
 def costear_receta(nombre: str, personas: int = 4) -> dict:
@@ -315,21 +662,13 @@ def costear_receta(nombre: str, personas: int = 4) -> dict:
 
 # ── restricciones y nutrición ───────────────────────────────────────────────────────────────────
 # IMPORTANTE: desde que el catálogo es administrable, la FUENTE DE VERDAD de estos parámetros es la
-# tabla `ingredientes` (columnas kcal, grupo, apto_vegetariano, apto_vegano, alergenos). Lo que sigue
-# es solo la SEMILLA con la que se puebla un catálogo nuevo (o se completa uno migrado).
-CARNICOS = {"carne molida", "posta de vacuno", "trutro de pollo", "longaniza", "congrio", "vienesa"}
-ANIMALES = CARNICOS | {"huevo", "leche", "mayonesa", "manteca"}
-CON_GLUTEN = {"harina", "pan de completo", "pancutras", "vienesa"}
-# kcal aproximadas por 1 unidad del ingrediente (según su unidad: g, ml, unidad, diente). Estimación.
-KCAL: dict[str, float] = {
-    "harina": 3.6, "carne molida": 2.5, "posta de vacuno": 1.4, "trutro de pollo": 2.1,
-    "longaniza": 3.0, "congrio": 1.0, "cebolla": 40, "ajo": 4, "huevo": 78, "aceite": 8.8,
-    "aceitunas": 5, "pasas": 3.0, "choclo": 120, "albahaca": 0.2, "zapallo": 0.4, "porotos": 3.3,
-    "papa": 0.8, "zanahoria": 40, "tomate": 20, "ají verde": 15, "cilantro": 0.2,
-    "pan de completo": 180, "vienesa": 150, "palta": 240, "mayonesa": 6.8, "arroz": 3.6,
-    "lentejas": 3.5, "pancutras": 2.8, "leche": 0.6, "azúcar": 4.0, "huesillo": 90, "mote": 3.6,
-    "comino": 3.8, "vino tinto": 0.85, "manteca": 9.0, "polvos de hornear": 0.5, "poroto verde": 0.3,
-}
+# tabla `ingredientes` (kcal, grupo, apto_vegetariano, apto_vegano, alergenos, alergenos_estado,
+# ficha_proveedor). El CATALOGO de arriba es solo la SEMILLA con la que se puebla un catálogo nuevo.
+#
+# Aquí vivían CARNICOS, ANIMALES, CON_GLUTEN y KCAL escritos a mano, y **redefinían** a los que se
+# derivan del CATALOGO porque este bloque venía después. Se midió al consolidar (2026-11-30): los
+# derivados daban 19/28/9 y estos los dejaban en 6/10/4. Es el mismo defecto de listas paralelas
+# que ya costó tiempo tres veces en este proyecto; esta vez la lista simplemente dejó de existir.
 
 
 def _resolver(nombre: str) -> str | None:
@@ -338,6 +677,71 @@ def _resolver(nombre: str) -> str | None:
         return nombre
     n = nombre.lower().strip()
     return next((k for k in RECETAS if n in k.lower()), None)
+
+
+def resolver_ingrediente(db, nombre: str) -> str | None:  # noqa: ANN001
+    """Objetivo (E4): resolver un nombre comercial o un sinónimo al ingrediente del catálogo.
+    Entradas: db (conexión activa), nombre (str). Salida: el nombre canónico, o None.
+
+    Orden: exacto → sinónimo declarado → coincidencia parcial sin distinguir mayúsculas. El último
+    es una ayuda, no una garantía: por eso va al final y no reemplaza a declarar el sinónimo."""
+    n = (nombre or "").strip()
+    if not n:
+        return None
+    r = db.execute("SELECT nombre FROM ingredientes WHERE lower(nombre) = lower(%s)", (n,)).fetchone()
+    if r:
+        return r["nombre"]
+    r = db.execute("SELECT ingrediente FROM ingrediente_sinonimos WHERE lower(sinonimo) = lower(%s)",
+                   (n,)).fetchone()
+    if r:
+        return r["ingrediente"]
+    r = db.execute("SELECT nombre FROM ingredientes WHERE lower(nombre) LIKE lower(%s)",
+                   (f"%{n}%",)).fetchone()
+    if r:
+        return r["nombre"]
+    # Sin tildes, sobre los nombres y sobre los sinonimos.
+    pedido = _comparable(n)
+    for fila in db.execute("SELECT nombre FROM ingredientes").fetchall():
+        if _comparable(fila["nombre"]) == pedido:
+            return fila["nombre"]
+    for fila in db.execute("SELECT sinonimo, ingrediente FROM ingrediente_sinonimos").fetchall():
+        if _comparable(fila["sinonimo"]) == pedido:
+            return fila["ingrediente"]
+    # Y aqui se detiene. NO hay coincidencia por parecido: un ingrediente ES el portador del dato de
+    # alergenos, y resolver «leche» a «lechuga» no devolveria el ingrediente equivocado, devolveria
+    # una afirmacion equivocada sobre un alergeno. Lo que falta se declara como sinonimo.
+    return None
+
+
+def alergenos_efectivos(db, ingrediente: str, _vistos: set | None = None) -> tuple[set, str]:  # noqa: ANN001
+    """Objetivo (E3): los alérgenos de un ingrediente MÁS los de sus componentes, y el estado del dato.
+    Entradas: db (conexión activa), ingrediente (str). Salida: (set de alérgenos, estado).
+
+    **La incertidumbre se hereda hacia arriba:** si el ingrediente o CUALQUIERA de sus componentes
+    está en `sin_dato`, el resultado es `sin_dato`. Un compuesto no puede saber más que sus partes.
+    Protegido contra ciclos: un componente que se declare dentro de sí mismo no cuelga la consulta."""
+    vistos = _vistos if _vistos is not None else set()
+    clave = (ingrediente or "").lower()
+    if not clave or clave in vistos:
+        return set(), ESTADO_DECLARADO          # ya contado: no aporta ni resta
+    vistos.add(clave)
+
+    fila = db.execute("SELECT alergenos, alergenos_estado FROM ingredientes WHERE nombre = %s",
+                      (ingrediente,)).fetchone()
+    if not fila:
+        return set(), ESTADO_SIN_DATO           # un ingrediente que no está, no se puede afirmar
+
+    propios = {a.strip().lower() for a in (fila["alergenos"] or "").split(",") if a.strip()}
+    estado = fila["alergenos_estado"] or ESTADO_SIN_DATO
+
+    hijos = db.execute("SELECT hijo FROM ingrediente_componentes WHERE padre = %s",
+                       (ingrediente,)).fetchall()
+    for h in hijos:
+        sub, sub_estado = alergenos_efectivos(db, h["hijo"], vistos)
+        propios |= sub
+        if sub_estado == ESTADO_SIN_DATO:
+            estado = ESTADO_SIN_DATO
+    return propios, estado
 
 
 def clasificar(nombre: str) -> dict:
@@ -350,15 +754,56 @@ def clasificar(nombre: str) -> dict:
         if not r:
             return {"nota": f"No tengo la receta «{nombre}»."}
         filas = db.execute(
-            "SELECT g.apto_vegetariano, g.apto_vegano, g.alergenos FROM receta_items i "
-            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
-    return {
+            "SELECT i.ingrediente, g.apto_vegetariano, g.apto_vegano, g.ficha_proveedor "
+            "FROM receta_items i "
+            "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s",
+            (r["nombre"],)).fetchall()
+        alergenos: set = set()
+        sin_dato: list[str] = []
+        con_ficha: list[str] = []
+        for f in filas:
+            a, estado = alergenos_efectivos(db, f["ingrediente"])
+            alergenos |= a
+            if estado == ESTADO_SIN_DATO:
+                sin_dato.append(f["ingrediente"])
+            if f["ficha_proveedor"]:
+                con_ficha.append(f["ingrediente"])
+
+    # E1/E2 · Tres valores, no dos. «no_se» no es «si»: si falta el dato de un solo ingrediente,
+    # no se puede afirmar que la receta esté libre de nada.
+    if "gluten" in alergenos:
+        sin_gluten = "no"
+    elif sin_dato:
+        sin_gluten = "no_se"
+    else:
+        sin_gluten = "si"
+
+    out = {
         "receta": r["nombre"],
         "vegetariano": all(f["apto_vegetariano"] for f in filas),
         "vegano": all(f["apto_vegano"] for f in filas),
-        "sin_gluten": not any("gluten" in (f["alergenos"] or "") for f in filas),
-        "alergenos": sorted({a.strip() for f in filas for a in (f["alergenos"] or "").split(",") if a.strip()}),
+        "sin_gluten": sin_gluten,
+        "alergenos_declarados": sorted(alergenos),
+        "dato_de_alergenos_completo": not sin_dato,
     }
+    # No es lo mismo «no sabemos» que «lo sabemos, y la marca puede agregar mas». Lo segundo no
+    # impide afirmar: impide afirmar SIN leer la ficha, y por eso viaja aparte y no apaga el «si».
+    if con_ficha:
+        out["ingredientes_a_verificar_con_proveedor"] = sorted(set(con_ficha))
+        out["nota_proveedor"] = (
+            f"{len(set(con_ficha))} ingrediente(s) son productos elaborados y su fórmula la decide la "
+            f"marca ({', '.join(sorted(set(con_ficha))[:4])}"
+            f"{' y otros' if len(set(con_ficha)) > 4 else ''}). Lo declarado es lo que ese tipo de "
+            f"producto lleva siempre; confirmar la ficha del proveedor antes de servir a alguien con "
+            f"alergia.")
+    if sin_dato:
+        out["ingredientes_sin_dato"] = sorted(sin_dato)
+        out["advertencia"] = (
+            f"NO se puede afirmar que esta receta esté libre de alérgenos: falta el dato de "
+            f"{len(sin_dato)} ingrediente(s) ({', '.join(sorted(sin_dato)[:5])}"
+            f"{' y otros' if len(sin_dato) > 5 else ''}). «Sin dato» no es «sin alérgenos». "
+            f"Para una persona con alergia, consultar con el proveedor antes de servir.")
+    return out
 
 
 def info_nutricional(nombre: str, personas: int = 4) -> dict:
@@ -391,22 +836,48 @@ def recetas_por_restriccion(restriccion: str, personas: int = 4, umbral_clp: int
     if not (es_veg or es_vegano or es_sg or es_eco):
         return {"nota": "Restricciones que manejo: vegetariano, vegano, sin gluten, económica."}
     salida = []
-    for nombre in RECETAS:
+    no_confirmables = []
+    # Las recetas se leen de la BASE, no del diccionario RECETAS del modulo: ese es solo la semilla.
+    # Hasta el 2026-11-30 se iteraba el diccionario, asi que una receta creada desde el sitio de
+    # administracion NUNCA aparecia en una recomendacion — se podia crear y costear, pero el agente
+    # no la ofrecia. El catalogo es administrable; recomendar tiene que leer lo administrado.
+    asegurar_bd()
+    with _conn() as db:
+        nombres = [f["nombre"] for f in db.execute("SELECT nombre FROM recetas ORDER BY nombre").fetchall()]
+    for nombre in nombres:
         c = clasificar(nombre)
         if es_vegano and not c["vegano"]:
             continue
         if es_veg and not c["vegetariano"]:
             continue
-        if es_sg and not c["sin_gluten"]:
-            continue
+        if es_sg:
+            # E2 · «no_se» NO cuenta como que cumple. Y OJO con el bug que esto evita: con el valor
+            # de texto, `not c["sin_gluten"]` es False para "no_se" Y para "no", asi que una receta
+            # CON gluten se habria colado como apta. Se compara contra "si" explicitamente.
+            if c["sin_gluten"] == "no":
+                continue
+            if c["sin_gluten"] == "no_se":
+                no_confirmables.append({"receta": nombre,
+                                        "falta_dato_de": c.get("ingredientes_sin_dato", [])})
+                continue
         por_persona = costear_receta(nombre, personas)["por_persona_clp"]
         if es_eco and por_persona > umbral_clp:
             continue
         salida.append({"receta": nombre, "por_persona_clp": por_persona})
     salida.sort(key=lambda x: x["por_persona_clp"])
+
+    out: dict = {"restriccion": r, "personas": personas, "recetas": salida}
     if not salida:
-        return {"restriccion": r, "recetas": [], "nota": "No encontré recetas que cumplan esa restricción."}
-    return {"restriccion": r, "personas": personas, "recetas": salida}
+        out["nota"] = "No encontré recetas que cumplan esa restricción."
+    if no_confirmables:
+        # No se esconden: se dicen. Omitirlas haria creer que no existen; presentarlas como aptas
+        # seria afirmar lo que no se sabe. La tercera via es nombrarlas por lo que son.
+        out["no_confirmables"] = no_confirmables
+        out["advertencia"] = (
+            f"Hay {len(no_confirmables)} receta(s) que NO puedo confirmar como libres de ese "
+            "alérgeno porque falta el dato de alguno de sus ingredientes. No están en la lista de "
+            "arriba a propósito: «sin dato» no es «sin alérgenos».")
+    return out
 
 
 # ── administración del catálogo (CRUD del sitio de administración) ───────────────────────────────
@@ -437,7 +908,8 @@ def listar_ingredientes() -> list[dict]:
     asegurar_bd()
     with _conn() as db:
         return [dict(r) for r in db.execute(
-            "SELECT nombre, unidad, precio_clp, kcal, grupo, apto_vegetariano, apto_vegano, alergenos "
+            "SELECT nombre, unidad, precio_clp, kcal, grupo, apto_vegetariano, apto_vegano, alergenos, "
+            "alergenos_estado, ficha_proveedor "
             "FROM ingredientes ORDER BY nombre").fetchall()]
 
 
@@ -451,11 +923,19 @@ def usos_de_ingrediente(nombre: str) -> list[str]:
 
 
 def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str = "otro",
-                        apto_vegetariano=1, apto_vegano=1, alergenos: str = "") -> dict:
+                        apto_vegetariano=1, apto_vegano=1, alergenos: str = "",
+                        dato_verificado=0, ficha_proveedor=0) -> dict:
     """Objetivo: crear o actualizar un ingrediente con todos sus parámetros.
     Entradas: nombre y unidad (texto), precio_clp y kcal (número ≥ 0), grupo (de GRUPOS),
-    apto_vegetariano/apto_vegano (0|1), alergenos (CSV libre, p. ej. 'gluten,lactosa').
-    Salida: dict — {ok: True, nombre} o {ok: False, error}."""
+    apto_vegetariano/apto_vegano (0|1), alergenos (CSV libre, p. ej. 'gluten,lactosa'),
+    dato_verificado (0|1), ficha_proveedor (0|1).
+    Salida: dict — {ok: True, nombre} o {ok: False, error}.
+
+    **`dato_verificado` es lo que distingue «sin alérgenos» de «sin dato» (E1).** Con 0, el
+    ingrediente queda en `sin_dato` y el sistema NO afirma ausencia de nada en las recetas que lo
+    usan, aunque la lista esté vacía. Con 1, quien administra se hace responsable de que la lista
+    —vacía o no— sea la verdad. El valor por omisión es 0 a propósito: guardar sin pensarlo no
+    puede convertir lo desconocido en seguro."""
     nombre, unidad = _texto(nombre), _texto(unidad, 20)
     precio, kc = _numero(precio_clp), _numero(kcal)
     grupo = _texto(grupo, 20) or "otro"
@@ -475,15 +955,19 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
     if vegano and not veg:
         return {"ok": False, "error": "Si no es apto vegetariano, no puede ser apto vegano."}
     alerg = ",".join(sorted({a.strip().lower() for a in (alergenos or "").split(",") if a.strip()}))
+    estado = ESTADO_DECLARADO if str(dato_verificado) in ("1", "True", "true", "on") else ESTADO_SIN_DATO
+    ficha = 1 if str(ficha_proveedor) in ("1", "True", "true", "on") else 0
     asegurar_bd()
     with _conn() as db:
         db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
-                   "apto_vegetariano, apto_vegano, alergenos) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "
+                   "apto_vegetariano, apto_vegano, alergenos, alergenos_estado, ficha_proveedor) "
+                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                    "ON CONFLICT (nombre) DO UPDATE SET unidad=EXCLUDED.unidad, "
                    "precio_clp=EXCLUDED.precio_clp, kcal=EXCLUDED.kcal, grupo=EXCLUDED.grupo, "
                    "apto_vegetariano=EXCLUDED.apto_vegetariano, apto_vegano=EXCLUDED.apto_vegano, "
-                   "alergenos=EXCLUDED.alergenos",
-                   (nombre, unidad, precio, kc, grupo, veg, vegano, alerg))
+                   "alergenos=EXCLUDED.alergenos, alergenos_estado=EXCLUDED.alergenos_estado, "
+                   "ficha_proveedor=EXCLUDED.ficha_proveedor",
+                   (nombre, unidad, precio, kc, grupo, veg, vegano, alerg, estado, ficha))
     return {"ok": True, "nombre": nombre}
 
 
