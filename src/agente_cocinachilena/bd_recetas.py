@@ -488,17 +488,32 @@ def _actualizar_esquema(db) -> None:  # noqa: ANN001
 def _rellenar_parametros(db) -> int:
     """Completa los parámetros de los ingredientes que siguen con los valores por defecto (grupo
     'otro' y kcal 0), es decir los de un catálogo migrado antes de que estas columnas existieran.
-    No pisa nada que se haya editado en el administrador. Salida: filas completadas."""
+    No pisa nada que se haya editado en el administrador. Salida: filas completadas.
+
+    **Se decide por pertenencia al CATALOGO, no desempacando la semilla.** Hasta el 2026-11-30 la
+    primera línea del bucle era `kcal, grupo, veg, vegano, alerg = _params_semilla(nombre)`, con
+    cinco nombres para una tupla que ya devolvía seis valores: **cualquier** fila con grupo 'otro' y
+    kcal 0 reventaba el catálogo entero con `ValueError` en el arranque del servicio, para todos los
+    usuarios y en toda consulta. Y se alcanzaba con los valores por omisión del formulario de alta
+    del administrador: grupo 'otro' está en `GRUPOS` y el campo kcal viene en 0.
+
+    No lo vio nadie porque **la suite siembra siempre con `forzar=True`**, y por ese camino esta
+    función no corre nunca: era código que sólo se ejecuta contra una base ya poblada, es decir sólo
+    en producción. Ahora tiene prueba propia."""
     filas = db.execute("SELECT nombre FROM ingredientes WHERE grupo = 'otro' AND kcal = 0").fetchall()
     n = 0
     for f in filas:
         nombre = f["nombre"]
-        kcal, grupo, veg, vegano, alerg = _params_semilla(nombre)
-        if grupo == "otro" and kcal == 0 and not alerg and veg and vegano:
-            continue  # nada que aportar desde la semilla
+        # Un ingrediente que no está en el CATALOGO lo creó quien administra: no hay semilla que
+        # aportarle, y sobre todo NO se le toca `alergenos_estado` — convertir su «sin dato» en
+        # cualquier otra cosa desde un relleno automático es exactamente lo que E1 prohíbe.
+        if nombre not in CATALOGO:
+            continue
+        kcal, grupo, veg, vegano, alerg, estado, ficha = _params_semilla(nombre)
         db.execute("UPDATE ingredientes SET kcal=%s, grupo=%s, apto_vegetariano=%s, "
-                   "apto_vegano=%s, alergenos=%s WHERE nombre=%s",
-                   (kcal, grupo, veg, vegano, alerg, nombre))
+                   "apto_vegano=%s, alergenos=%s, alergenos_estado=%s, ficha_proveedor=%s "
+                   "WHERE nombre=%s",
+                   (kcal, grupo, veg, vegano, alerg, estado, ficha, nombre))
         n += 1
     return n
 

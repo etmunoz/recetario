@@ -2,7 +2,7 @@
 > **Archivo:** `docs/roadmap.md`
 > **Objetivo:** Hoja de ruta del Recetario — hacia dónde va el sistema, con el motivo y quién lo pidió
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261130 0030 · **Última modificación:** 20261130 1358
+> **Creación:** 20261130 0030 · **Última modificación:** 20261130 1428
 <!--/encabezado-grupo-->
 
 # Hoja de ruta — `Recetario para Servicios de Catering`
@@ -182,3 +182,30 @@ los controles.
 **Candidata a subir al manual central:** la forma general —*una regla documental que no tiene
 comprobación se incumple, y el control barato es atar los dos archivos por el diff*— es
 independiente de este dominio. Va con la plantilla `propuesta_al_manual.md`.
+
+## Pruebas de los caminos que sólo existen contra una base poblada
+
+**Qué:** un puñado de pruebas que siembren el catálogo y **vuelvan a arrancar sin `forzar`**, para
+cubrir el código que corre únicamente cuando la base ya tiene datos: `_rellenar_parametros()`,
+`_actualizar_esquema()` y los `ON CONFLICT` del CRUD.
+
+**Por qué:** la suite siembra siempre con `forzar=True`, que vacía y repuebla. Todo lo que sólo corre
+contra una base poblada **no se ejecuta nunca en las pruebas**, y 180 en verde no dicen nada sobre
+él. Es código que sólo corre en producción.
+
+Ya costó dos veces:
+
+1. **2026-11-30** — `_rellenar_parametros()` desempacaba 5 nombres de una tupla de 6: cualquier fila
+   con `grupo='otro'` y `kcal=0` reventaba el catálogo entero en el arranque del servicio, y se
+   alcanzaba con los valores por omisión del formulario de alta del administrador. Latente desde el
+   cambio de E1. Lo encontró preguntarse qué pasaría al arrancar contra la base real, no una prueba.
+2. **2026-11-30** — el `LIKE` sensible a mayúsculas: en SQLite (el fallback) `LIKE` no distingue
+   mayúsculas y en PostgreSQL sí, así que la búsqueda insensible se perdió en silencio al migrar y la
+   suite, hermética sobre SQLite, seguía en verde.
+
+**Quién lo pidió:** sale de los dos defectos, no de una petición del PM.
+
+**Lo que hay que saber antes de empezar:** la regla 2 de `AGENTS.md` es dura —*ningún test toca un
+PostgreSQL real*— y no se negocia. Estas pruebas van sobre el fallback InMem igual que el resto; lo
+que cambia no es el motor, es **dejar de vaciar la base antes de cada una**. La diferencia de dialecto
+entre los dos motores es otro problema y no se arregla con esto.

@@ -378,3 +378,40 @@ def test_el_producto_elaborado_pide_confirmar_la_ficha():
     assert "ficha del proveedor" in c["nota_proveedor"]
     # Y una receta de puro alimento integro no arrastra la nota.
     assert "nota_proveedor" not in bd.clasificar("Ensalada surtida")
+
+
+# ── el camino que solo corre en produccion ───────────────────────────────────────────────────────
+
+def test_arrancar_contra_un_catalogo_ya_poblado_no_revienta():
+    """`_rellenar_parametros` solo corre cuando el catalogo YA tiene filas, y la suite siembra
+    siempre con forzar=True: era codigo que se ejecutaba unicamente en produccion.
+
+    Defecto real (2026-11-30): desempacaba 5 nombres de una tupla de 6, asi que CUALQUIER fila con
+    grupo 'otro' y kcal 0 reventaba el catalogo entero con ValueError en el arranque del servicio
+    —para todos los usuarios y en toda consulta—. Y se alcanzaba con los valores por omision del
+    formulario de alta del administrador: 'otro' esta en GRUPOS y el campo kcal viene en 0."""
+    bd = _catalogo_limpio()
+    assert bd.guardar_ingrediente("salsa de la casa", "ml", 5, kcal=0, grupo="otro")["ok"]
+    bd._SEMBRADO.clear()  # noqa: SLF001 - simula el arranque de un proceso nuevo
+    bd.asegurar_bd()      # <- aqui reventaba
+    # Y lo que el administrador creo no se toca: su «sin dato» sigue siendo «sin dato».
+    fila = {i["nombre"]: i for i in bd.listar_ingredientes()}["salsa de la casa"]
+    assert fila["alergenos_estado"] == bd.ESTADO_SIN_DATO, \
+        "un relleno automatico convirtio en conocido un dato que nadie verifico"
+    assert fila["ficha_proveedor"] == 0
+
+
+def test_rellenar_parametros_completa_un_catalogo_migrado():
+    """El otro lado: un ingrediente del CATALOGO que quedo con los valores por defecto (una base
+    migrada de antes de que existieran estas columnas) SI se completa desde la semilla."""
+    bd = _catalogo_limpio()
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET grupo='otro', kcal=0, alergenos='', "
+                   "alergenos_estado=%s, ficha_proveedor=0 WHERE nombre='harina'",
+                   (bd.ESTADO_SIN_DATO,))
+    bd._SEMBRADO.clear()  # noqa: SLF001
+    bd.asegurar_bd()
+    fila = {i["nombre"]: i for i in bd.listar_ingredientes()}["harina"]
+    assert fila["grupo"] == "cereal", fila
+    assert "gluten" in fila["alergenos"]
+    assert fila["alergenos_estado"] == bd.ESTADO_DECLARADO
