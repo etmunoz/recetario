@@ -1,0 +1,7 @@
+=== pantalla de ingredientes del sitio de administracion ===
+  casillas «dato verificado»        : 89  (88 ingredientes + el alta)
+  casillas «ficha proveedor»        : 89
+  marcadas como dato verificado     : 88
+  marcadas con ficha de proveedor   : 17
+  encabezado '¿Dato<br>verificado?'    : presente
+  encabezado '¿Ficha<br>proveedor?'    : presente

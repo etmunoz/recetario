@@ -2,7 +2,7 @@
 > **Archivo:** `analisis.md`
 > **Objetivo:** Brecha entre el recetario actual y el punto 6 de la arquitectura del Agente Auditor (qué hay, qué falta)
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 1900 · **Última modificación:** 20261129 1900
+> **Creación:** 20261129 1900 · **Última modificación:** 20261130 1345
 <!--/encabezado-grupo-->
 
 # Qué nos falta para cumplir el punto 6 del Agente Auditor
@@ -20,10 +20,10 @@ recetario debe entregar**. Este documento contrasta ese requerimiento con lo que
 
 | | Requerimientos | Detalle |
 |---|---|---|
-| ✅ Cumplidos | **6** | El núcleo de costeo y las restricciones vegetariana/vegana |
-| 🟡 Parciales | **8** | Existe la pieza, falta el contrato con el cliente o un dato |
-| ❌ Ausentes | **25** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
-| | **39 en total** | Derivados del punto 6 y de la arquitectura que lo rodea |
+| ✅ Cumplidos | **9** | El núcleo de costeo, las restricciones, y **E1/E3/E4**: el dato de alérgenos, la herencia de los compuestos y los nombres comerciales |
+| 🟡 Parciales | **9** | Existe la pieza, falta el contrato con el cliente o el objeto que falta. **E2** entra acá el 2026-11-30 |
+| ❌ Ausentes | **21** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
+| | **39 en total** | Derivados del punto 6 y de la arquitectura que lo rodea. *Recuento al 2026-11-30* |
 
 **El hallazgo de fondo:** hoy el recetario es un **catálogo que responde consultas**. El punto 6 exige
 un sistema que **entrega recetas contra el requerimiento de un cliente concreto**, y que esa entrega
@@ -138,14 +138,14 @@ catálogo actual:
 
 | Dato de salud | Estado real del catálogo |
 |---|---|
-| Alérgenos | **30 de 37 ingredientes tienen el campo vacío**, y el modelo no distingue «no tiene alérgenos» de «no lo sabemos» |
+| Alérgenos | ~~30 de 37 ingredientes tienen el campo vacío~~ → **resuelto el 2026-11-30**: 88 de 88 declarados, con el vocabulario del RSA |
 | Caducidad | **0 de 37.** La columna no existe |
 | Azúcares / carbohidratos (diabéticos) | **0 de 37.** No existen |
 
 | # | Requerimiento que impone el criterio | Hoy | Brecha |
 |---|---|---|---|
-| E1 | Distinguir **«sin alérgenos» de «sin dato»**: el vacío es una omisión, no una ausencia | ❌ | `alergenos` es un CSV que por defecto queda en `''`. Ambos casos son indistinguibles |
-| E2 | **No entregar** una receta con datos de salud incompletos | ❌ | No hay validación de completitud previa a la entrega |
+| E1 | Distinguir **«sin alérgenos» de «sin dato»**: el vacío es una omisión, no una ausencia | ✅ | `alergenos` es un CSV que por defecto queda en `''`. Ambos casos son indistinguibles |
+| E2 | **No entregar** una receta con datos de salud incompletos | 🟡 | No hay validación de completitud previa a la entrega |
 
 **La consecuencia, dicha sin rodeos:** bajo esta regla, hoy **toda receta que entreguemos sería un
 hallazgo crítico**, porque el dato de caducidad falta en el 100 % de los ingredientes. No por entregar
@@ -162,15 +162,64 @@ tiene que adivinar.
 
 | # | Requerimiento | Hoy | Brecha |
 |---|---|---|---|
-| E3 | Un ingrediente puede **contener otros**, y hereda sus alérgenos y aptitudes | ❌ | El modelo es plano: una fila por ingrediente, con un CSV de alérgenos escrito a mano. **10 de 37 ingredientes son en realidad compuestos** tratados como átomos: aceite, longaniza, manteca, mayonesa, mote, pan de completo, pancutras, polvos de hornear, vienesa, vino tinto |
-| E4 | Resolver **nombres comerciales y sinónimos** al ingrediente del catálogo | ❌ | `_resolver()` hace coincidencia por subcadena sobre el nombre de la receta, no sobre marcas ni sinónimos de ingredientes |
+| E3 | Un ingrediente puede **contener otros**, y hereda sus alérgenos y aptitudes | ✅ | El modelo es plano: una fila por ingrediente, con un CSV de alérgenos escrito a mano. ~~10 de 37 ingredientes son compuestos tratados como átomos~~ → **resuelto el 2026-11-30**: 16 relaciones declaradas en `ingrediente_componentes`, con la incertidumbre heredándose hacia arriba |
+| E4 | Resolver **nombres comerciales y sinónimos** al ingrediente del catálogo | ✅ | `_resolver()` hace coincidencia por subcadena sobre el nombre de la receta, no sobre marcas ni sinónimos de ingredientes |
 
 **Ejemplo concreto.** En «Completo italiano» detectamos `gluten` y `huevo`, por la vienesa, el pan y la
 mayonesa. Pero nada en el modelo dice que una mayonesa comercial puede traer **mostaza**, ni que una
 vienesa puede traer **soya** o **lactosa**. Para un menú de alérgicos, eso es exactamente el fallo
 crítico que el auditor busca.
 
-### 7.3 La frontera del 5 % y el scorecard
+#> **Avance del 2026-11-30 (E1-E4).** Se implementó el modelo de datos, el comportamiento **y se
+> completó el catálogo**, que era la mitad que faltaba: un sistema que contesta «no sé» a todo es
+> honesto e inútil.
+>
+> - **E1 ✅** — `alergenos_estado` distingue `declarado` de `sin_dato`. Se declararon los alérgenos
+>   **ingrediente por ingrediente** con el vocabulario del **RSA (DS 977, art. 107)**: los 13
+>   alérgenos quedaron cubiertos. **88 de 88 ingredientes con el dato declarado** (antes: 7 de 37).
+>   Un ingrediente nuevo, creado desde el administrador, sigue arrancando en `sin_dato`.
+> - **E2 🟡** — `clasificar()` tiene **tres valores** (`si`/`no`/`no_se`) y `recomendar_recetas` no
+>   devuelve como aptas las que no puede confirmar: las reporta en `no_confirmables`. `ver_receta`
+>   ahora **también** lleva los alérgenos y la advertencia — antes la vía más natural de consulta era
+>   la única sin el dato de seguridad. **Falta para cerrarlo:** no existe el objeto `entrega` que se
+>   pueda *retener* (fase 4), así que el sistema no afirma, pero no puede *impedir formalmente* nada.
+> - **E3 ✅** — `ingrediente_componentes` con **16 relaciones reales** (la mayonesa de huevo y aceite,
+>   el queso de leche, la vienesa de carne…), y la propiedad que la hace segura: **la incertidumbre se
+>   hereda hacia arriba**. Pendiente menor: la pantalla del administrador para editarlas.
+> - **E4 ✅** — `ingrediente_sinonimos` con **73 nombres** comerciales y regionales (salchicha→vienesa,
+>   frijoles→porotos, manjar→leche condensada, cubito de caldo→caldo de verduras…), más **resiliencia
+>   a cómo escribe la gente**: «Charquican» sin tilde, en mayúsculas o con una letra cambiada resuelve
+>   a «Charquicán». En ingredientes **no** hay coincidencia por parecido, a propósito: resolver mal un
+>   plato devuelve el plato equivocado, resolver mal un ingrediente devuelve una afirmación equivocada
+>   sobre un alérgeno.
+>
+> **El surtido, que es lo que compra el cliente de catering.** El catálogo pasó de **20 a 64 recetas**
+> y de **37 a 88 ingredientes**, elegidas para cubrir a quien se atiende:
+>
+> | Comensal | Recetas aptas (de 64) |
+> |---|---|
+> | Sin gluten (celíaco) | **44** |
+> | Sin lactosa | **51** |
+> | Vegetariano | **33** |
+> | Vegano | **21** |
+> | Sin huevo | **46** |
+> | Sin frutos secos ni maní | **60** |
+> | Sin pescado ni mariscos | **55** |
+>
+> **Lo que el dato completo destapó**, y es la mitad del valor del ejercicio: el **mote con huesillo
+> lleva gluten** (el mote es de trigo) y se ofrece en todas partes como si fuera inocuo; el **cubo de
+> caldo arrastra gluten, apio y soya** y nadie lo piensa como ingrediente. Las dos quedaron con prueba
+> propia para que nadie las «corrija» sin pensar.
+>
+> **El límite honesto de esto, que el PM tiene que conocer:** las 88 declaraciones las escribió el
+> agente desde la composición de cada alimento, no un proveedor ni un nutricionista. Para un alimento
+> íntegro —una papa, una cebolla— eso es una propiedad del alimento y se sostiene. Para un **producto
+> elaborado** la fórmula la decide la marca: esos **17 ingredientes** quedaron marcados con
+> `ficha_proveedor`, y el sistema pide confirmar la ficha antes de servir a alguien con alergia.
+> **Antes de usar esto con un cliente real, una persona tiene que revisar las 88 declaraciones.**
+> Por eso R-11 sigue abierto y no mitigado.
+
+## 7.3 La frontera del 5 % y el scorecard
 
 > *"El umbral es el 5 % del presupuesto por persona definido por el catering."*
 

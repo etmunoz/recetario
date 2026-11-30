@@ -1,0 +1,63 @@
+backend: mem  (InMem; no se toca ningun PostgreSQL)
+
+============================================================================
+1. EL CATALOGO
+============================================================================
+  ingredientes            : 88   (antes del 2026-11-30: 37)
+  recetas                 : 64   (antes: 20)
+  con dato declarado      : 88 de 88
+  SIN dato                : 0   <- ninguno
+  productos elaborados    : 17 (piden ficha del proveedor)
+  compuestos declarados   : 16 relaciones (E3)
+  sinonimos declarados    : 73 (E4)
+
+  alergenos del RSA cubiertos (13):
+    gluten         en  9 ingrediente(s)
+    lactosa        en  6 ingrediente(s)
+    sulfitos       en  6 ingrediente(s)
+    pescado        en  4 ingrediente(s)
+    moluscos       en  4 ingrediente(s)
+    huevo          en  3 ingrediente(s)
+    frutos_secos   en  3 ingrediente(s)
+    soya           en  2 ingrediente(s)
+    crustaceos     en  2 ingrediente(s)
+    apio           en  2 ingrediente(s)
+    mostaza        en  1 ingrediente(s)
+    mani           en  1 ingrediente(s)
+    sesamo         en  1 ingrediente(s)
+
+============================================================================
+2. SURTIDO POR TIPO DE COMENSAL
+============================================================================
+  vegano          21 aptas     0 no confirmables
+  vegetariano     33 aptas     0 no confirmables
+  sin gluten      44 aptas     0 no confirmables
+  sin lactosa                 51 de 64
+  sin frutos secos ni mani    60 de 64
+  sin pescado ni mariscos     55 de 64
+  sin huevo                   46 de 64
+
+============================================================================
+3. LO QUE EL DATO COMPLETO DESTAPO
+============================================================================
+  Mote con huesillo            ['gluten', 'sulfitos']
+      el mote es de TRIGO
+  Pollo al jugo con arvejas    ['apio', 'gluten', 'soya']
+      el cubo de caldo lleva gluten, apio y soya
+  Barritas de maní y sésamo    ['gluten', 'mani', 'sesamo']
+      tres alergenos a la vez
+
+============================================================================
+4. RESILIENCIA A COMO ESCRIBE LA GENTE
+============================================================================
+  'Charquicán'         -> Charquicán
+  'Charquican'         -> Charquicán
+  'charquican'         -> Charquicán
+  'CHARQUICAN'         -> Charquicán
+  'charqicán'          -> Charquicán
+  'porotos granaods'   -> Porotos granados
+
+  y lo que NO se adivina, porque el ingrediente carga el alergeno:
+    resolver_ingrediente('leche') -> 'leche'
+    resolver_ingrediente('lechuga') -> 'lechuga'
+    resolver_ingrediente('lechee') -> None

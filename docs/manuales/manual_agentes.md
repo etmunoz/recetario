@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_agentes.md`  
 > **Objetivo:** Manual de agentes — qué puede disparar el modelo y qué no  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2350 · **Última modificación:** 20261129 2350
+> **Creación:** 20261129 2350 · **Última modificación:** 20261130 1345
 <!--/encabezado-grupo-->
 
 # Manual de agentes — Recetario para Servicios de Catering
@@ -54,9 +54,9 @@ escribe.
 | Herramienta | Qué hace | Efecto |
 |---|---|---|
 | `listar_recetas()` | lista el catálogo | **lee** |
-| `ver_receta(nombre)` | una receta con sus ingredientes | **lee** |
+| `ver_receta(nombre)` | una receta con sus ingredientes **y sus alérgenos** (desde 2026-11-30) | **lee** |
 | `costear_receta(nombre, personas)` | costo por ingrediente, total y por persona en CLP | **lee** |
-| `recomendar_recetas(restriccion, personas)` | filtra por vegetariano, vegano, sin gluten, económica | **lee** |
+| `recomendar_recetas(restriccion, personas)` | filtra por vegetariano, vegano, sin gluten, económica. Devuelve `recetas` **y `no_confirmables` aparte** | **lee** |
 | `info_nutricional(nombre, personas)` | estimación en kcal | **lee** |
 
 ### `administrador` — cinco herramientas

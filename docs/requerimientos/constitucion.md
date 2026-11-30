@@ -2,7 +2,7 @@
 > **Archivo:** `docs/requerimientos/constitucion.md`
 > **Objetivo:** Los principios del Recetario — lo que nada de lo que venga después puede contradecir
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 2320 · **Última modificación:** 20261130 0005
+> **Creación:** 20261129 2320 · **Última modificación:** 20261130 1345
 <!--/encabezado-grupo-->
 
 # Constitución de `Recetario para Servicios de Catering`
@@ -75,8 +75,10 @@ Fabio o Ezequiel. No inventa y no adivina.
 - **Se rompe cuando** inventa una receta, un precio o una caloría — y también **cuando afirma que algo
   *no tiene* un alérgeno si lo que pasa es que el dato falta**.
 - **Se nota** comparando la respuesta contra la base: si afirma lo que no está ahí, se rompió.
-- **Hoy está roto y medido:** 30 de 37 ingredientes tienen el campo de alérgenos vacío, y el modelo no
-  distingue «no tiene» de «no sabemos» (ver [`analisis.md`](../../analisis.md) §7.1). Cerrarlo es la
+- **Estaba roto y medido (2026-11-27):** 30 de 37 ingredientes tenían el campo de alérgenos vacío,
+  y el modelo no distinguía «no tiene» de «no lo sabemos». **Resuelto el 2026-11-30**: el dato tiene
+  tres valores, el catálogo quedó completo (88 de 88) y el sistema no afirma lo que no sabe. Queda
+  pendiente que **una persona revise las 88 declaraciones**: las escribió el agente (ver R-11).
   fase 2 de esa hoja de ruta.
 
 ## 7. El agente no hace nada fuera de lo que se le pidió
