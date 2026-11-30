@@ -1,0 +1,10 @@
+=== work/ queda ignorada ===
+.gitignore:67:work/	work/declaraciones_alergenos_para_revision.md
+
+=== y NO se despliega: el script sube solo archivos versionados ===
+  archivos versionados bajo work/: 0
+
+=== el documento cubre el catalogo completo ===
+  ingredientes en CATALOGO : 88
+  ausentes del documento   : 0 -> ''
+  compuestos documentados  : 13
