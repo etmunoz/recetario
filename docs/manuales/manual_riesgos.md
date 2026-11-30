@@ -165,6 +165,31 @@ como «no tiene alérgenos»**, y eso puede dañar a una persona.
 
 ---
 
+### R-18 · `tools/aplicar_encabezados.py` daña archivos y nada lo impide
+
+**Impacto: medio · Probabilidad: media · Estado: ABIERTO**
+
+El script reescribe los encabezados de los archivos del proyecto, y al hacerlo **reemplaza el
+`Objetivo:` escrito a mano por uno genérico** y **descarta las líneas `Proyecto:` y `Origen:`**. Ya
+pasó: dañó **58 archivos** en una corrida y hubo que revertirlos; algunos se restauraron a mano.
+
+**Cómo se midió:** el diagnóstico del paso 0 lo registró como hallazgo 8. En el cierre (2026-11-30)
+se comprobó que **sigue en el repositorio, con 313 líneas y sin una sola advertencia dentro del
+archivo**.
+
+**Por qué sigue abierto:** lo único que impide que alguien lo corra es recordar que no hay que
+correrlo. **Eso no es un mecanismo** — es la misma propiedad que convirtió R-16 en un incidente.
+
+**Qué lo arregla, y es barato:** el patrón ya existe en este proyecto.
+`tools/migrar_sqlite_a_postgres.py` es **dry-run por omisión** y exige `--aplicar` para escribir.
+Aplicarle lo mismo a `aplicar_encabezados.py` —que no escriba nada sin un `--aplicar` explícito, y que
+muestre el diff de lo que haría— convierte «acordarse» en «el script se niega».
+
+> **No se arregló en el cierre a propósito:** el paso 9 clasifica y enruta, no repara. Va por un plan
+> con su prueba.
+
+---
+
 ## Mitigados, con la evidencia
 
 ### R-08 · Se escribieron cuatro tablas en la base de otro proyecto en producción
@@ -349,11 +374,11 @@ mensaje de cada hook.
 
 | Estado | Cuántos | Cuáles |
 |---|---|---|
-| **Abiertos** | 8 | R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-11 |
+| **Abiertos** | 9 | R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-11, R-18 |
 | **Mitigados** | 7 | R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
 | **Aceptados** | 2 | R-13, R-14 |
 
-**Total: 17 riesgos.**
+**Total: 18 riesgos.**
 
 **El más grave abierto es R-01**, es el único que se puede cerrar hoy, y necesita `sudo`.
 **El único con daño físico posible es R-11.**

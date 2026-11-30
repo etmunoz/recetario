@@ -349,4 +349,113 @@ estén resueltos o declarados.
 - [x] 6. `manuales` — *2026-11-29*
 - [x] 7. `auditoria` — *2026-11-30*
 - [x] 8. `seguridad` — *2026-11-30*
-- [ ] 9. `cierre`
+- [x] 9. `cierre` — *2026-11-30*
+
+---
+
+# Cierre de la adopción — 2026-11-30
+
+> **Desde acá, este documento está CONGELADO.** Es el registro de qué se decidió y con qué
+> información. Lo que quedó abierto **no vive acá**: vive en el registro de riesgos, en el roadmap o
+> en un plan, y la tabla de la §3 dice dónde está cada cosa. *Un hallazgo anotado no es un pendiente
+> gestionado.*
+
+## 1. Verificación cruzada contra lo que pidió el diagnóstico
+
+Releído **desde el paso 0**, no desde el último paso. Las 13 áreas de la brecha medida:
+
+| Área | Paso 0 | Hoy | Evidencia |
+|---|---|---|---|
+| Puerta de entrada | parcial | **resuelto** | `AGENTS.md` abre con el orden de lectura numerado y la sección «Reglas de ingeniería»; `CLAUDE.md` existe con una línea |
+| Reglas | falta | **resuelto** | `docs/reglas/reglas_desarrollo.md`, con §8.1 (flujo de 10 pasos en 3 ciclos) y §11.2; constitución y especificación en `docs/requerimientos/` |
+| Documentación | parcial | **resuelto** | estructura estándar; `README.md` con índice ruteado por *usar / modificar / operar / registro* |
+| Hoja de ruta | parcial, en tres | **resuelto** | `docs/roadmap.md` es la fuente única |
+| Manuales | falta, 0 de 8 | **resuelto** | **8 manuales**, uno por pregunta; `manual_integracion` queda como **hueco declarado** con motivo |
+| Higiene · hooks | falta | **resuelto** | `core.hooksPath=.githooks`, 5 hooks, `rutas-prohibidas` declarada, y **probados** (§2) |
+| Higiene · secretos | cumple | **sigue cumpliendo** | 0 credenciales versionadas; `credenciales/` ignorada y excluida del despliegue |
+| Pruebas | cumple | **sigue cumpliendo** | **152 pasan, 10 se saltan** (`uv run pytest -q`, 2026-11-30) — una más que en el paso 0: la regresión de R-17 |
+| CI | falta | **ABIERTO** | sigue sin existir `.github/workflows/`. Vive en **R-06** |
+| Linter / tipos / seguridad | falta | **ABIERTO** | ni `ruff`, ni `mypy`, ni `bandit`, ni `pip-audit`. Vive en **`docs/roadmap.md`** |
+| Seguridad · documentos | falta | **resuelto** | `manual_seguridad.md` (modelo de amenaza, 12 superficies) y `manual_riesgos.md` (17 riesgos) |
+| Seguridad · autorización | parcial | **resuelto** | matriz de roles en `manual_seguridad.md` §1.3 y `manual_administrador.md` §4, con el 403 verificado |
+| Seguridad · qué dispara el LLM | parcial | **resuelto** | `manual_agentes.md`: las **10 herramientas** inventariadas, **una sola escribe** |
+
+Y los 9 hallazgos numerados:
+
+| # | Hallazgo del paso 0 | Hoy | Dónde vive si sigue abierto |
+|---|---|---|---|
+| 1 | Sin hooks, nada impide que un secreto entre al historial | **resuelto** | — |
+| 2 | Sin CI, los tests solo corren si alguien se acuerda | **ABIERTO** | **R-06** |
+| 3 | `ingenieria.rutas-prohibidas` sin declarar | **resuelto** | — |
+| 4 | La puerta de entrada no lleva a las reglas | **resuelto** | — |
+| 5 | Las reglas están a medias | **resuelto** | — |
+| 6 | La hoja de ruta está en tres documentos | **resuelto** | — |
+| 7 | El `README.md` no indexa la documentación | **resuelto** | — |
+| 8 | `tools/aplicar_encabezados.py` daña archivos | **ABIERTO** | **R-18**, nuevo (ver §3) |
+| 9 | 0 de 8 manuales del núcleo | **resuelto** | — |
+
+**Ningún hallazgo quedó sin una de las tres respuestas.** Los dos abiertos del paso 0 —CI y el script
+que daña archivos— más el linter, tienen su lugar declarado en la §3.
+
+## 2. Lo que se comprobó ejecutando, no leyendo
+
+| Qué | Resultado |
+|---|---|
+| **El hook de secretos, con los tres señuelos** del manual | **los tres FRENADOS**: nombre sensible · prefijo de proveedor con nombre neutro en código · clave **suelta en un documento** |
+| El control de codificación | **FRENADO** con un archivo en Latin-1 |
+| El hook de rama protegida | **FRENADO**, probado con un commit real en `main` (bitácora 0014) |
+| Los comandos del `README.md` | `uv` y `uv.lock` presentes · `instalar_hooks.sh` ejecutable · `uv run pytest -q` → **152 / 10** · las 6 rutas que promete existen |
+| Enlaces | `referencias_cruzadas` **medido el 2026-11-30**: 934 objetos, **5 hallazgos nuevos** y **24 declarados**, 0 declaraciones sin hallazgo. **0 enlaces rotos** en los documentos vivos. *(El conteo de objetos crece con cada documento: la cifra que no envejece son los 5 hallazgos, que son los de la auditoría.)* |
+| Las cifras del `README.md` | **5 de 5 verificadas**, 0 discrepan (`verificar_cifras`) |
+| `auditoria_manuales` | **dentro de la línea base** |
+| El mapa del sistema | verifica en **las dos direcciones**: no cita nada inexistente **y** declara todas las superficies reales |
+
+> **Un error propio de este paso, y vale contarlo porque es el cuarto igual.** El primer intento del
+> señuelo 3 **pasó**, y lo reporté como hallazgo real. Era falso: mi clave de juguete tenía **34**
+> caracteres después del prefijo y el patrón exige **35**. No medí el hook, medí mi señuelo — que es
+> exactamente la trampa que el paso 2 advierte. Con el largo correcto, frena.
+
+## 3. Dónde vive cada pendiente desde hoy
+
+| Pendiente | Vive en |
+|---|---|
+| 8 riesgos abiertos (R-01 a R-07, R-11) | [`manual_riesgos.md`](manuales/manual_riesgos.md) |
+| **R-18 · `tools/aplicar_encabezados.py` daña archivos y no tiene guarda** | [`manual_riesgos.md`](manuales/manual_riesgos.md) *(nuevo en el cierre)* |
+| 5 hallazgos de código sin decidir (F1–F6 menos los resueltos) | [`revisiones/auditoria_codigo_20261130_0030.md`](revisiones/auditoria_codigo_20261130_0030.md), y los cinco siguen reportados por `referencias_cruzadas` |
+| CI | **R-06**, y la consecuencia asumida está escrita en reglas §8 |
+| Linter, verificador de tipos, análisis de seguridad | [`roadmap.md`](roadmap.md) |
+| La comprobación `!referencias cruzadas` del `pre-push`, apagada | su propio comentario en `.githooks/comprobaciones` dice qué la enciende |
+| Los 39 requerimientos del punto 6 | [`analisis.md`](../analisis.md) — **ninguno es todavía un requisito *decidido***: es la decisión de alcance que el PM tiene pendiente |
+
+## 4. Propuestas al manual central — entregadas
+
+Las cinco que salieron de esta adopción **ya viajaron**: el PM las llevó al central en
+[`etmunoz/ingenieria` PR #12](https://github.com/etmunoz/ingenieria/pull/12), como
+`docs/revisiones/propuestas_de_recetario_20261130_1130.md`.
+
+| # | Qué | Tipo |
+|---|---|---|
+| **P-01** | `Contexto.root` del arnés de pentest **se borra** y se llama «root» | defecto de herramienta |
+| **P-02** | el chequeo de puertos no distingue «no hay servicio» de «la red acepta todo» | defecto de herramienta |
+| **P-03** | detectar «pide sesión» por la palabra «login» detecta el idioma, no el control | defecto de herramienta |
+| **P-04** | una mención en un documento cuenta como referencia: el reporte del paso 7 borra sus propios hallazgos | práctica incompleta |
+| **P-05** | el `\|` que una tabla de Markdown exige rompe la expresión regular declarada en ella | práctica incompleta |
+
+El documento incluye **lo que no sube**, con su motivo: tres casos que son del dominio de este
+proyecto o de una convención local.
+
+## 5. Lo que cambió, en una línea
+
+De **0 hooks, 0 manuales, sin reglas, sin modelo de amenaza y sin registro de riesgos**, a 5 hooks
+probados, 8 manuales, un documento de reglas con el flujo de trabajo que el PM fijó, 17 riesgos
+registrados con su evidencia, y un arnés de pentest ejecutado con **0 hallazgos de severidad Alta**.
+
+**Y tres defectos que la adopción encontró en el sistema, no en la documentación:** el coordinador le
+hablaba al langgraph de otro proyecto (R-15), la búsqueda de recetas había dejado de ignorar
+mayúsculas al migrar a PostgreSQL (R-17), y los secretos del proyecto los puede leer el servidor web
+de los otros 15 sitios del host (R-01, **el único abierto que se puede cerrar hoy**).
+
+> **Lo que más se repitió, y queda como la lección de la adopción:** cuatro veces afirmé algo sobre la
+> base de una medición que había hecho mal —un filtro sin el puerto que importaba, dos comillas de SQL,
+> un patrón sin dígitos, un señuelo un carácter corto—. Las cuatro se destaparon igual: **probando el
+> instrumento contra un control** en vez de confiar en su salida. No fue leer con más cuidado.

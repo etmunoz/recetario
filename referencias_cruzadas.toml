@@ -165,3 +165,18 @@ tipo = "ref_rota"
 objeto = "resultados/0001-scaffold-recetario.md"
 referencia = "../PLAN.md"
 motivo = "Bitacora congelada: PLAN.md estaba en la raiz cuando se escribio este resultado."
+
+# ---------------------------------------------------------------------------
+# El arnes de pentest (paso 8). Dos falsos positivos de las MISMAS clases ya
+# declaradas arriba para otros archivos, verificados en el codigo del arnes.
+# ---------------------------------------------------------------------------
+
+[[declarados]]
+tipo = "constante_sin_uso"
+objeto = "scripts/pentest_suite.py::CHECKS"
+motivo = "Lo lee el runner del arnes por nombre (suite.CHECKS en nucleo.py): es el registro de chequeos que de verdad corren. Borrarlo deja el arnes sin nada que ejecutar."
+
+[[declarados]]
+tipo = "funcion_muerta"
+objeto = "scripts/pentest_suite.py::_NoRedir.redirect_request"
+motivo = "Lo llama urllib.request a traves de build_opener(); sobrescribirlo es como se desactiva el seguimiento de redirecciones, que es lo que el chequeo necesita para ver el 301."

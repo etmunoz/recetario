@@ -1,0 +1,21 @@
+# Los 10 pasos de la adopcion, cerrados
+- [x] 0. Diagnóstico — *2026-11-29*
+- [x] 1. `puntero` — *2026-11-29*
+- [x] 2. `higiene` — *2026-11-29*
+- [x] 3. `reglas` — *2026-11-29*
+- [x] 4. `estructura` — *2026-11-30*
+- [x] 5. `readme-proyecto` — *2026-11-29*
+- [x] 6. `manuales` — *2026-11-29*
+- [x] 7. `auditoria` — *2026-11-30*
+- [x] 8. `seguridad` — *2026-11-30*
+- [x] 9. `cierre` — *2026-11-30*
+
+# Recuento de riesgos, contado mecanicamente (no leido)
+  secciones reales: abiertos=9 mitigados=7 aceptados=2 total=18
+| **Abiertos** | 9 | R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-11, R-18 |
+| **Mitigados** | 7 | R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
+| **Aceptados** | 2 | R-13, R-14 |
+**Total: 18 riesgos.**
+
+# Los 8 manuales
+  archivos: 8
