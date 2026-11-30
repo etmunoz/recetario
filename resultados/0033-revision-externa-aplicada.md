@@ -1,7 +1,7 @@
 > **Archivo:** `resultados/0033-revision-externa-aplicada.md`
 > **Objetivo:** Resultado — 14 correcciones aplicadas, 2 contradicciones internas y 2 huecos en la herramienta de migración
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261130 1548 · **Última modificación:** 20261130 1548
+> **Creación:** 20261130 1548 · **Última modificación:** 20261130 1608
 
 # 0033 · Resultado
 
@@ -63,10 +63,10 @@ elaborado, se declara el alérgeno. Queda dicho que es así y no una verificaci�
 
 | | Antes | Después |
 |---|---|---|
-| Recetas **sin gluten** | 44 | **42** |
+| Recetas **sin gluten** | 44 | **42** (46 tras ampliar el surtido) |
 | Veganas | 21 | 21 |
 | Vegetarianas | 33 | 33 |
-| Ingredientes con `ficha_proveedor` | 17 | **27** |
+| Ingredientes con `ficha_proveedor` | 17 | **27** (39 tras ampliar) |
 
 `Lentejas` y `Pulmay` dejaron de ser sin gluten, por la longaniza. **Es el resultado correcto**: un
 embutido comercial chileno lleva ligantes con gluten, y ofrecerlas a un celíaco era el error.
@@ -113,12 +113,51 @@ heurística sin excepciones declaradas se afina hasta que calza con los casos de
    siendo la marca.
 3. **R-11 sigue abierto.** Lo que falta es una revisión **humana**, con la etiqueta a la vista.
 
-## Lo que quedó fuera de alcance, para que lo decida el PM
+## Los 14 ingredientes, agregados con sus recetas
 
-El revisor propuso **14 ingredientes** habituales en catering chileno que faltan: `manjar` separado de
-leche condensada, `marraqueta`/`hallulla`, masa de empanada comercial, `prieta`, `arrollado de huaso`,
-`maicena`, `chuchoca`, `piure`, `ostión`, `mostaza` (salsa), `salsa de soya`, `chancaca`,
-`coco rallado`. **Es ampliación, no corrección**, y varios necesitarían recetas que los usen.
+El PM los aprobó con una condición: **«debes agregar recetas que los contengan de inmediato en el
+mismo PR»**. Es la condición correcta — un ingrediente sin receta es peso muerto en el catálogo y
+nadie lo descubre hasta que estorba.
+
+Entraron **14 ingredientes y 12 recetas**:
+
+| Receta nueva | Trae al catálogo |
+|---|---|
+| Choripán | `marraqueta` |
+| Sándwich de arrollado en hallulla | `hallulla`, `arrollado de huaso` |
+| Prietas con puré | `prieta` |
+| Cazuela de cerdo con chuchoca | `chuchoca` |
+| Empanadas de mariscos | `masa de empanada` |
+| Ostiones a la parmesana | `ostión` |
+| Arroz con mariscos | `piure` |
+| Salmón marinado en soya y merkén | `salsa de soya` |
+| Ensalada con aderezo de mostaza y miel | `mostaza` |
+| Alfajores de maicena | `maicena`, `manjar`, `coco rallado` |
+| Sopaipillas pasadas | `chancaca` |
+| Arroz a la valenciana chilena | `caldo de pollo` |
+
+**Ningún ingrediente quedó sin receta y ninguna receta nombra un ingrediente inexistente** — las dos
+direcciones comprobadas.
+
+**El `manjar` dejó de ser un sinónimo de `leche condensada`** y pasó a ser su propio ingrediente: son
+dos productos distintos, y los `Alfajores` clásicos pasaron a usar manjar, que es lo que llevan de
+verdad. El sinónimo viejo habría chocado con el ingrediente nuevo, y eso lo detectó la prueba que ya
+existía (`test_los_sinonimos_no_chocan_ni_apuntan_a_nada`).
+
+**Otra trampa que entra documentada:** la **salsa de soya** corriente se fermenta **con trigo**, así
+que lleva gluten. El nombre no lo sugiere, y es de las que se cuelan en una cocina «sin gluten».
+
+### El catálogo, después de todo
+
+| | Antes de hoy | Ahora |
+|---|---|---|
+| Ingredientes | 37 | **103** |
+| Recetas | 20 | **76** |
+| Con `ficha_proveedor` | 0 (no existía) | **39** |
+| Sinónimos | 0 | **82** |
+| Sin gluten | ~16 «aptas» que no se podían confirmar | **46** |
+| Vegetarianas | — | **35** |
+| Veganas | — | **21** |
 
 ## Verificación
 

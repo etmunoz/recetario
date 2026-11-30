@@ -3,7 +3,7 @@
 # Objetivo: Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1548
+# Última modificación: 20261130 1608
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de la BD de recetas chilenas y el costeo. Sin API key ni servidor."""
@@ -296,7 +296,12 @@ def test_los_sinonimos_sembrados_resuelven():
         for pedido, esperado in (("salchicha", "vienesa"), ("frijoles", "porotos"),
                                  ("zucchini", "zapallo italiano"), ("cacahuate", "maní"),
                                  ("MEJILLONES", "choritos"), ("cubito de caldo", "caldo de verduras"),
-                                 ("manjar", "leche condensada"), ("Royal", "polvos de hornear")):
+                                 # El manjar dejó de ser alias de la leche condensada el
+                                 # 2026-11-30: son dos productos distintos y ahora cada uno es
+                                 # un ingrediente. «dulce de leche» sí es otro nombre del manjar.
+                                 ("dulce de leche", "manjar"), ("Royal", "polvos de hornear"),
+                                 ("pan batido", "marraqueta"), ("morcilla", "prieta"),
+                                 ("sillao", "salsa de soya"), ("vieira", "ostión")):
             assert bd.resolver_ingrediente(db, pedido) == esperado, f"«{pedido}» no resolvio"
 
 

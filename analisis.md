@@ -2,7 +2,7 @@
 > **Archivo:** `analisis.md`
 > **Objetivo:** Brecha entre el recetario actual y el punto 6 de la arquitectura del Agente Auditor (qué hay, qué falta)
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 1900 · **Última modificación:** 20261130 1548
+> **Creación:** 20261129 1900 · **Última modificación:** 20261130 1608
 <!--/encabezado-grupo-->
 
 # Qué nos falta para cumplir el punto 6 del Agente Auditor
@@ -138,7 +138,7 @@ catálogo actual:
 
 | Dato de salud | Estado real del catálogo |
 |---|---|
-| Alérgenos | ~~30 de 37 ingredientes tienen el campo vacío~~ → **resuelto el 2026-11-30**: 89 de 89 declarados, con el vocabulario del RSA, y **revisados por un segundo modelo** |
+| Alérgenos | ~~30 de 37 ingredientes tienen el campo vacío~~ → **resuelto el 2026-11-30**: 103 de 103 declarados, con el vocabulario del RSA, y **revisados por un segundo modelo** |
 | Caducidad | **0 de 37.** La columna no existe |
 | Azúcares / carbohidratos (diabéticos) | **0 de 37.** No existen |
 
@@ -176,7 +176,7 @@ crítico que el auditor busca.
 >
 > - **E1 ✅** — `alergenos_estado` distingue `declarado` de `sin_dato`. Se declararon los alérgenos
 >   **ingrediente por ingrediente** con el vocabulario del **RSA (DS 977, art. 107)**: los 13
->   alérgenos quedaron cubiertos. **89 de 89 ingredientes con el dato declarado** (antes: 7 de 37).
+>   alérgenos quedaron cubiertos. **103 de 103 ingredientes con el dato declarado** (antes: 7 de 37).
 >   Un ingrediente nuevo, creado desde el administrador, sigue arrancando en `sin_dato`.
 > - **E2 🟡** — `clasificar()` tiene **tres valores** (`si`/`no`/`no_se`) y `recomendar_recetas` no
 >   devuelve como aptas las que no puede confirmar: las reporta en `no_confirmables`. `ver_receta`
@@ -186,21 +186,21 @@ crítico que el auditor busca.
 > - **E3 ✅** — `ingrediente_componentes` con **20 relaciones reales** (15 compuestos) (la mayonesa de huevo y aceite,
 >   el queso de leche, la vienesa de carne…), y la propiedad que la hace segura: **la incertidumbre se
 >   hereda hacia arriba**. Pendiente menor: la pantalla del administrador para editarlas.
-> - **E4 ✅** — `ingrediente_sinonimos` con **73 nombres** comerciales y regionales (salchicha→vienesa,
+> - **E4 ✅** — `ingrediente_sinonimos` con **82 nombres** comerciales y regionales (salchicha→vienesa,
 >   frijoles→porotos, manjar→leche condensada, cubito de caldo→caldo de verduras…), más **resiliencia
 >   a cómo escribe la gente**: «Charquican» sin tilde, en mayúsculas o con una letra cambiada resuelve
 >   a «Charquicán». En ingredientes **no** hay coincidencia por parecido, a propósito: resolver mal un
 >   plato devuelve el plato equivocado, resolver mal un ingrediente devuelve una afirmación equivocada
 >   sobre un alérgeno.
 >
-> **El surtido, que es lo que compra el cliente de catering.** El catálogo pasó de **20 a 64 recetas**
-> y de **37 a 89 ingredientes**, elegidas para cubrir a quien se atiende:
+> **El surtido, que es lo que compra el cliente de catering.** El catálogo pasó de **20 a 76 recetas**
+> y de **37 a 103 ingredientes**, elegidas para cubrir a quien se atiende:
 >
-> | Comensal | Recetas aptas (de 64) |
+> | Comensal | Recetas aptas (de 76) |
 > |---|---|
-> | Sin gluten (celíaco) | **42** |
-> | Sin lactosa | **51** |
-> | Vegetariano | **33** |
+> | Sin gluten (celíaco) | **46** |
+> | Sin lactosa | **57** |
+> | Vegetariano | **35** |
 > | Vegano | **21** |
 > | Sin huevo | **46** |
 > | Sin frutos secos ni maní | **60** |
@@ -219,12 +219,12 @@ crítico que el auditor busca.
 > prueba de invariante. **Lo que esto no cierra:** que dos modelos coincidan no prueba que algo esté
 > bien —pueden compartir el mismo error—, y una segunda opinión **no es la ficha de un proveedor**.
 >
-> **El límite honesto de esto, que el PM tiene que conocer:** las 89 declaraciones las escribió el
+> **El límite honesto de esto, que el PM tiene que conocer:** las 103 declaraciones las escribió el
 > agente desde la composición de cada alimento, no un proveedor ni un nutricionista. Para un alimento
 > íntegro —una papa, una cebolla— eso es una propiedad del alimento y se sostiene. Para un **producto
-> elaborado** la fórmula la decide la marca: esos **27 ingredientes** quedaron marcados con
+> elaborado** la fórmula la decide la marca: esos **39 ingredientes** quedaron marcados con
 > `ficha_proveedor`, y el sistema pide confirmar la ficha antes de servir a alguien con alergia.
-> **Antes de usar esto con un cliente real, una persona tiene que revisar las 89 declaraciones.**
+> **Antes de usar esto con un cliente real, una persona tiene que revisar las 103 declaraciones.**
 > Por eso R-11 sigue abierto y no mitigado.
 
 ## 7.3 La frontera del 5 % y el scorecard

@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_administrador.md`  
 > **Objetivo:** Manual de administración — operar el Recetario día a día  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2345 · **Última modificación:** 20261130 1548
+> **Creación:** 20261129 2345 · **Última modificación:** 20261130 1608
 <!--/encabezado-grupo-->
 
 # Manual de administración — Recetario para Servicios de Catering
@@ -123,7 +123,7 @@ puede ser física, así que conviene saber exactamente qué significa:
 La diferencia entre la primera fila y la segunda es la que importa: **un campo vacío sin marcar no es
 «no tiene alérgenos», es «no sabemos»**, y el sistema ya no las confunde. Hasta el 2026-11-30 sí lo
 hacía: 30 de los 37 ingredientes sembrados no tenían dato y los 30 se presentaban como seguros. Al
-**2026-11-30 el catálogo viene completo**: 89 de 89 ingredientes con el dato declarado, con el
+**2026-11-30 el catálogo viene completo**: 103 de 103 ingredientes con el dato declarado, con el
 vocabulario del Reglamento Sanitario de los Alimentos (DS 977, art. 107).
 
 **Por eso la casilla arranca sin marcar en todo ingrediente nuevo**, y hay que marcarla a mano. No es
@@ -145,11 +145,11 @@ Contesta una pregunta **distinta** a la anterior, y conviene no mezclarlas:
 | **¿Ficha del proveedor?** | ¿quién es la autoridad sobre el resto? | marcada, el sistema afirma **y avisa** que hay que confirmar la ficha |
 
 Se marca en los **productos elaborados**, donde la fórmula la decide la marca: embutidos, salsas,
-cubos de caldo, premezclas, pan, aceites, conservas, quesos, vinos. Vienen **27** marcados de fábrica. Lo declarado ahí
+cubos de caldo, premezclas, pan, aceites, conservas, quesos, vinos. Vienen **39** marcados de fábrica. Lo declarado ahí
 es lo que ese tipo de producto lleva *siempre*; la marca puede agregar más, y la contaminación cruzada
 sólo la conoce la planta. **Un alimento íntegro no se marca**: una papa es una papa.
 
-> **Advertencia que el administrador tiene que conocer.** Las 89 declaraciones que vienen sembradas
+> **Advertencia que el administrador tiene que conocer.** Las 103 declaraciones que vienen sembradas
 > las escribió el agente desde la composición de cada alimento y las revisó un segundo modelo, **no un
 > proveedor ni un nutricionista**. Antes de usar esto para decidir qué se le sirve a una persona con alergia,
 > **revísalas una por una** con la etiqueta a la vista. Es el único paso del sistema que no se puede
@@ -158,7 +158,7 @@ sólo la conoce la planta. **Un alimento íntegro no se marca**: una papa es una
 
 **Lo que esta pantalla todavía no permite** (el mecanismo existe en la base, la pantalla no):
 declarar que un ingrediente **se compone** de otros —una salsa, un aderezo— ni editar sus **nombres
-comerciales o sinónimos**. Las dos tablas vienen sembradas (**20 relaciones de compuesto** y **73
+comerciales o sinónimos**. Las dos tablas vienen sembradas (**20 relaciones de compuesto** y **82
 sinónimos**) y el agente ya las usa, pero hoy se agregan por código. Anotado en
 [`analisis.md`](../../analisis.md).
 
