@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1345
+# Última modificación: 20261130 1608
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -123,11 +123,19 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "sémola":              ("g", 2.5, 3.6, "cereal", 1, 1, "gluten", False),
     "avena":               ("g", 3.0, 3.9, "cereal", 1, 1, "gluten", True),
     "fideos":              ("g", 2.0, 3.6, "cereal", 1, 1, "gluten", True),
-    "pancutras":           ("g", 2.0, 2.8, "cereal", 1, 1, "gluten,huevo", True),
-    "pan de completo":     ("unidad", 250.0, 180.0, "cereal", 1, 1, "gluten", True),
+    "pancutras":           ("g", 2.0, 2.8, "cereal", 1, 0, "gluten,huevo", True),
+    "pan de completo":     ("unidad", 250.0, 180.0, "cereal", 1, 0, "gluten,soya,lactosa", True),
     "arroz":               ("g", 1.5, 3.6, "cereal", 1, 1, "", False),
     "quinoa":              ("g", 6.0, 3.7, "cereal", 1, 1, "", False),
     "mote":                ("g", 3.0, 3.6, "cereal", 1, 1, "gluten", False),
+    "marraqueta":          ("unidad", 350.0, 200.0, "cereal", 1, 1, "gluten,soya", True),
+    # La hallulla lleva materia grasa y, en la industrial, suero de leche. Queda vegetariana pero
+    # no vegana, y con ficha: si la grasa es manteca de cerdo, tampoco es vegetariana.
+    "hallulla":            ("unidad", 300.0, 230.0, "cereal", 1, 0, "gluten,soya,lactosa", True),
+    # Los discos de empanada comprados suelen llevar manteca y suero: ni veganos ni vegetarianos.
+    "masa de empanada":    ("unidad", 220.0, 150.0, "cereal", 0, 0, "gluten,soya,lactosa", True),
+    "maicena":             ("g", 3.0, 3.8, "cereal", 1, 1, "", True),
+    "chuchoca":            ("g", 4.0, 3.6, "cereal", 1, 1, "", True),
     # --- carnes ---
     "carne molida":        ("g", 8.0, 2.5, "carne", 0, 0, "", False),
     "posta de vacuno":     ("g", 9.0, 1.4, "carne", 0, 0, "", False),
@@ -135,8 +143,12 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "trutro de pollo":     ("g", 4.5, 2.1, "carne", 0, 0, "", False),
     "pechuga de pollo":    ("g", 6.0, 1.65, "carne", 0, 0, "", False),
     "charqui":             ("g", 20.0, 4.1, "carne", 0, 0, "", True),
-    "longaniza":           ("g", 7.0, 3.0, "carne", 0, 0, "", True),
-    "vienesa":             ("unidad", 300.0, 150.0, "carne", 0, 0, "gluten,soya", True),
+    "longaniza":           ("g", 7.0, 3.0, "carne", 0, 0, "gluten,soya,lactosa", True),
+    "vienesa":             ("unidad", 300.0, 150.0, "carne", 0, 0, "gluten,soya,lactosa", True),
+    # La prieta chilena suele llevar miga de pan o arroz (gluten), proteina de soya y, en varias
+    # recetas del sur, nuez.
+    "prieta":              ("unidad", 900.0, 310.0, "carne", 0, 0, "gluten,soya,frutos_secos", True),
+    "arrollado de huaso":  ("g", 11.0, 2.6, "carne", 0, 0, "sulfitos,soya", True),
     # --- pescados y mariscos ---
     "congrio":             ("g", 12.0, 1.0, "pescado", 0, 0, "pescado", False),
     "reineta":             ("g", 9.0, 0.9, "pescado", 0, 0, "pescado", False),
@@ -148,17 +160,22 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "choritos":            ("g", 7.0, 0.9, "marisco", 0, 0, "moluscos", False),
     "almejas":             ("g", 10.0, 0.7, "marisco", 0, 0, "moluscos", False),
     "locos":               ("g", 30.0, 1.0, "marisco", 0, 0, "moluscos", False),
+    "ostión":              ("g", 22.0, 0.9, "marisco", 0, 0, "moluscos", False),
+    # El piure no es molusco ni crustaceo —es un tunicado— y el vocabulario del RSA no lo nombra.
+    # Se declara `moluscos`, que es la aproximacion segura: quien evita mariscos lo evita igual.
+    "piure":               ("g", 9.0, 0.9, "marisco", 0, 0, "moluscos", False),
     "cochayuyo":           ("g", 8.0, 2.0, "alga", 1, 1, "", False),
     # --- lacteos y huevo ---
     "leche":               ("ml", 1.2, 0.6, "lacteo", 1, 0, "lactosa", False),
-    "queso":               ("g", 9.0, 3.5, "lacteo", 1, 0, "lactosa", False),
-    "queso parmesano":     ("g", 18.0, 4.3, "lacteo", 1, 0, "lactosa", False),
-    "mantequilla":         ("g", 8.0, 7.2, "lacteo", 1, 0, "lactosa", False),
-    "crema":               ("ml", 5.0, 3.4, "lacteo", 1, 0, "lactosa", False),
-    "leche condensada":    ("g", 6.0, 3.2, "lacteo", 1, 0, "lactosa", False),
+    "queso":               ("g", 9.0, 3.5, "lacteo", 1, 0, "lactosa", True),
+    "queso parmesano":     ("g", 18.0, 4.3, "lacteo", 1, 0, "lactosa,huevo", True),
+    "mantequilla":         ("g", 8.0, 7.2, "lacteo", 1, 0, "lactosa", True),
+    "crema":               ("ml", 5.0, 3.4, "lacteo", 1, 0, "lactosa", True),
+    "leche condensada":    ("g", 6.0, 3.2, "lacteo", 1, 0, "lactosa", True),
+    "manjar":              ("g", 7.0, 3.1, "lacteo", 1, 0, "lactosa", True),
     "huevo":               ("unidad", 200.0, 78.0, "huevo", 1, 0, "huevo", False),
-    "mayonesa":            ("g", 5.0, 6.8, "huevo", 1, 0, "huevo,mostaza", True),
-    "manteca":             ("g", 4.0, 9.0, "grasa_animal", 0, 0, "", False),
+    "mayonesa":            ("g", 5.0, 6.8, "huevo", 1, 0, "huevo,mostaza,soya", True),
+    "manteca":             ("g", 4.0, 9.0, "grasa_animal", 0, 0, "", True),
     # --- verduras ---
     "cebolla":             ("unidad", 300.0, 40.0, "verdura", 1, 1, "", False),
     "ajo":                 ("diente", 50.0, 4.0, "verdura", 1, 1, "", False),
@@ -196,6 +213,7 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "huesillo":            ("unidad", 120.0, 90.0, "fruta", 1, 1, "sulfitos", True),
     "nueces":              ("g", 14.0, 6.5, "fruta", 1, 1, "frutos_secos", False),
     "almendras":           ("g", 16.0, 5.8, "fruta", 1, 1, "frutos_secos", False),
+    "coco rallado":        ("g", 13.0, 6.6, "fruta", 1, 1, "sulfitos", True),
     # --- condimentos, grasas y bebidas ---
     "aceite":              ("ml", 3.0, 8.8, "condimento", 1, 1, "", True),
     "aceite de oliva":     ("ml", 8.0, 8.8, "condimento", 1, 1, "", False),
@@ -206,15 +224,24 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     "comino":              ("g", 30.0, 3.8, "condimento", 1, 1, "", False),
     "orégano":             ("g", 25.0, 2.6, "condimento", 1, 1, "", False),
     "canela":              ("g", 40.0, 2.5, "condimento", 1, 1, "", False),
-    "merkén":              ("g", 40.0, 3.0, "condimento", 1, 1, "", False),
+    "merkén":              ("g", 40.0, 3.0, "condimento", 1, 1, "", True),
     "sésamo":              ("g", 15.0, 5.7, "condimento", 1, 1, "sesamo", False),
     "vinagre":             ("ml", 2.5, 0.2, "condimento", 1, 1, "sulfitos", True),
+    "mostaza":             ("g", 8.0, 0.7, "condimento", 1, 1, "mostaza,sulfitos", True),
+    # La salsa de soya corriente se fermenta CON TRIGO: es una de las trampas de una cocina sin
+    # gluten, porque el nombre no lo sugiere.
+    "salsa de soya":       ("ml", 9.0, 0.6, "condimento", 1, 1, "soya,gluten", True),
+    "chancaca":            ("g", 5.0, 3.5, "condimento", 1, 1, "sulfitos", True),
     "polvos de hornear":   ("g", 20.0, 0.5, "condimento", 1, 1, "", True),
     # El cubo de caldo es la trampa clasica de una cocina «sin gluten»: suele llevar gluten, apio y
     # soya, y nadie lo piensa como ingrediente. Se declara en la direccion segura.
     "caldo de verduras":   ("g", 30.0, 2.5, "condimento", 1, 1, "gluten,apio,soya", True),
-    "vino tinto":          ("ml", 2.0, 0.85, "bebida", 1, 1, "sulfitos", False),
-    "vino blanco":         ("ml", 2.0, 0.82, "bebida", 1, 1, "sulfitos", False),
+    # Separado del de verduras: «caldo de pollo» era un SINONIMO del vegano, asi que una consulta
+    # por caldo de pollo resolvia a un ingrediente marcado apto vegano. Lo encontro la revision
+    # externa del 2026-11-30; es el tipo de error que un sinonimo mal puesto produce en silencio.
+    "caldo de pollo":      ("g", 30.0, 2.5, "condimento", 0, 0, "gluten,apio,soya", True),
+    "vino tinto":          ("ml", 2.0, 0.85, "bebida", 1, 1, "sulfitos", True),
+    "vino blanco":         ("ml", 2.0, 0.82, "bebida", 1, 1, "sulfitos", True),
     "bebida de almendras": ("ml", 3.5, 0.15, "bebida", 1, 1, "frutos_secos", True),
 }
 
@@ -339,7 +366,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
     "Torta de tres leches": (10, "Bizcocho empapado en tres leches.",
         [("harina", 300), ("huevo", 6), ("leche", 400), ("leche condensada", 400), ("crema", 300), ("azúcar", 200)]),
     "Alfajores": (12, "Alfajores rellenos con manjar y nueces.",
-        [("harina", 500), ("huevo", 4), ("mantequilla", 150), ("leche condensada", 400), ("nueces", 150)]),
+        [("harina", 500), ("huevo", 4), ("mantequilla", 150), ("manjar", 400), ("nueces", 150)]),
     "Pie de limón": (8, "Pie de limón con base de masa y merengue.",
         [("harina", 300), ("mantequilla", 150), ("huevo", 5), ("limón", 6), ("leche condensada", 400), ("azúcar", 150)]),
     "Mote con huesillo": (6, "Bebida de mote de trigo con huesillos y jugo dulce.",
@@ -359,6 +386,31 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("maní", 250), ("sésamo", 100), ("avena", 200), ("miel", 150)]),
     "Arroz con leche de almendras": (6, "Arroz con leche en versión vegana, con bebida de almendras.",
         [("arroz", 250), ("bebida de almendras", 1000), ("azúcar", 150), ("canela", 5)]),
+    # ---------- las que usan los ingredientes que pidió la revisión externa ----------
+    "Choripán": (4, "Longaniza a la parrilla en marraqueta, con pebre.",
+        [("marraqueta", 4), ("longaniza", 400), ("tomate", 1), ("cebolla", 1), ("cilantro", 10), ("ají verde", 1)]),
+    "Sándwich de arrollado en hallulla": (4, "Arrollado de huaso en hallulla, con tomate y palta.",
+        [("hallulla", 4), ("arrollado de huaso", 400), ("tomate", 2), ("palta", 1), ("mayonesa", 60)]),
+    "Prietas con puré": (4, "Prietas a la parrilla con puré de papas.",
+        [("prieta", 4), ("papa", 800), ("leche", 200), ("mantequilla", 50)]),
+    "Cazuela de cerdo con chuchoca": (4, "Cazuela de costillar espesada con chuchoca.",
+        [("costillar de cerdo", 600), ("chuchoca", 150), ("papa", 400), ("zapallo", 300), ("choclo", 1), ("cilantro", 10)]),
+    "Empanadas de mariscos": (6, "Empanadas fritas de camarón y queso, con discos de masa comprados.",
+        [("masa de empanada", 12), ("camarón", 300), ("queso", 200), ("cebolla", 1), ("vino blanco", 50), ("aceite", 300)]),
+    "Ostiones a la parmesana": (4, "Ostiones gratinados con queso parmesano y vino blanco.",
+        [("ostión", 500), ("queso parmesano", 150), ("mantequilla", 60), ("vino blanco", 80), ("limón", 1)]),
+    "Arroz con mariscos": (4, "Arroz con piure, choritos y camarón.",
+        [("arroz", 400), ("piure", 150), ("choritos", 300), ("camarón", 200), ("cebolla", 1), ("pimentón", 1), ("vino blanco", 100)]),
+    "Salmón marinado en soya y merkén": (4, "Salmón marinado en salsa de soya con merkén. OJO: la salsa de soya lleva trigo.",
+        [("salmón", 600), ("salsa de soya", 60), ("merkén", 5), ("limón", 2), ("aceite de oliva", 30)]),
+    "Ensalada con aderezo de mostaza y miel": (4, "Ensalada verde con aderezo de mostaza y miel.",
+        [("lechuga", 1), ("tomate", 2), ("zanahoria", 2), ("mostaza", 30), ("miel", 30), ("aceite de oliva", 40), ("vinagre", 20)]),
+    "Alfajores de maicena": (12, "Alfajores de maicena rellenos con manjar y orillados en coco.",
+        [("maicena", 300), ("harina", 150), ("mantequilla", 150), ("huevo", 3), ("manjar", 400), ("coco rallado", 100)]),
+    "Sopaipillas pasadas": (6, "Sopaipillas en almíbar de chancaca con canela.",
+        [("harina", 500), ("zapallo", 300), ("manteca", 80), ("chancaca", 300), ("canela", 5), ("aceite", 300)]),
+    "Arroz a la valenciana chilena": (4, "Arroz con pollo y verduras, con caldo de ave.",
+        [("arroz", 400), ("pechuga de pollo", 500), ("caldo de pollo", 20), ("arvejas", 200), ("pimentón", 1), ("cebolla", 1), ("aceite", 40)]),
 }
 
 # E3 · compuesto -> de que esta hecho. El compuesto HEREDA los alergenos de sus componentes, y
@@ -378,6 +430,8 @@ COMPONENTES: dict[str, tuple[str, ...]] = {
     "crema":               ("leche",),
     "leche condensada":    ("leche", "azúcar"),
     "bebida de almendras": ("almendras",),
+    "merkén":              ("ají verde", "cilantro", "sal"),
+    "vinagre":             ("vino tinto",),
 }
 
 # E4 · como lo escribe la gente -> el ingrediente del catalogo. Nombres comerciales, regionales y
@@ -403,7 +457,11 @@ SINONIMOS: dict[str, str] = {
     "nata": "crema", "crema de leche": "crema",
     "queso rallado": "queso parmesano", "parmesano": "queso parmesano",
     "mantequilla sin sal": "mantequilla",
-    "manjar": "leche condensada", "dulce de leche": "leche condensada",
+    "dulce de leche": "manjar", "manjar blanco": "manjar",
+    "pan batido": "marraqueta", "pan francés": "marraqueta",
+    "morcilla": "prieta", "vieira": "ostión", "ostiones": "ostión",
+    "sillao": "salsa de soya", "almidón de maíz": "maicena",
+    "disco de empanada": "masa de empanada", "panela": "chancaca",
     "durazno deshidratado": "huesillo", "huesillos": "huesillo",
     "mote de trigo": "mote",
     "cacahuate": "maní", "cacahuete": "maní",
@@ -420,7 +478,7 @@ SINONIMOS: dict[str, str] = {
     "azúcar flor": "azúcar", "azúcar granulada": "azúcar",
     "polvo de hornear": "polvos de hornear", "royal": "polvos de hornear",
     "caldo concentrado": "caldo de verduras", "cubito de caldo": "caldo de verduras",
-    "caldo de pollo": "caldo de verduras",
+    "caldo de ave": "caldo de pollo",
     "choclo desgranado": "choclo", "maíz": "choclo",
     "pescado blanco": "merluza",
     "algas": "cochayuyo",

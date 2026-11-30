@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_riesgos.md`  
 > **Objetivo:** Registro de riesgos — qué puede salir mal, qué se hizo y qué sigue abierto  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261130 1045 · **Última modificación:** 20261130 1345
+> **Creación:** 20261130 1045 · **Última modificación:** 20261130 1608
 <!--/encabezado-grupo-->
 
 # Registro de riesgos — Recetario para Servicios de Catering
@@ -141,15 +141,15 @@ y los 30 se presentaban como si no tuvieran: el **81 % de lo desconocido se afir
   representar «no sé», y ahí estaba el defecto: no en el código que lo leía, sino en el tipo.*
 - **La recomendación ya no cuela lo no confirmable**, y `ver_receta` **también** lleva los alérgenos
   y la advertencia — antes la vía más natural de consulta era la única sin el dato de seguridad.
-- **La incertidumbre se hereda hacia arriba** en los compuestos (16 relaciones declaradas). Lo
+- **La incertidumbre se hereda hacia arriba** en los compuestos (20 relaciones, 15 compuestos). Lo
   contrario —heredar sólo lo declarado— habría vuelto a convertir el desconocimiento en seguridad,
   un nivel más abajo y más difícil de ver.
-- **El catálogo se completó**, que era la mitad que faltaba: **88 de 88 ingredientes con el dato
+- **El catálogo se completó**, que era la mitad que faltaba: **103 de 103 ingredientes con el dato
   declarado**, con el vocabulario del **RSA (DS 977, art. 107)** y sus 13 alérgenos cubiertos.
-- **22 pruebas de regresión** sobre estas propiedades. Suite completa: **174 en verde, 10 saltadas**
+- **40 pruebas de regresión** sobre estas propiedades. Suite completa: **189 en verde, 10 saltadas**
   (`.venv/bin/python -m pytest -q`, 2026-11-30).
 
-**El surtido quedó, además, en condiciones de servir a cada comensal** — 64 recetas: 44 sin gluten,
+**El surtido quedó, además, en condiciones de servir a cada comensal** — 76 recetas: 46 sin gluten,
 51 sin lactosa, 33 vegetarianas, 21 veganas, 46 sin huevo, 60 sin frutos secos ni maní.
 
 **Lo que el dato completo destapó:** el **mote con huesillo lleva gluten** —el mote es de trigo— y se
@@ -158,11 +158,29 @@ trampa clásica de una cocina «sin gluten». Las dos tienen prueba propia.
 
 **Por qué sigue ABIERTO, y esto es lo que hay que leer antes de usarlo con un cliente real:**
 
-1. **Las 88 declaraciones las escribió el agente**, desde la composición de cada alimento — no un
+0. **Hecho el 2026-11-30: la revisión independiente.** Las declaraciones se pasaron a **otro modelo
+   de lenguaje**, porque el que las escribió no puede ser el que las valide. Devolvió **14
+   correcciones**, todas aplicadas, y encontró **dos contradicciones internas** que las pruebas de
+   este proyecto no veían:
+
+   - `pancutras` declaraba `huevo` —en alérgenos **y** como componente— y estaba marcada **apta para
+     veganos**. La prueba que existía cruzaba el *grupo* con la aptitud, y `pancutras` es grupo
+     `cereal`: el huevo entraba por dentro.
+   - el sinónimo **«caldo de pollo» resolvía a «caldo de verduras»**, que está marcado vegano.
+
+   Las dos tienen ahora prueba de invariante, y la segunda destapó además **dos huecos en
+   `tools/actualizar_catalogo.py`**: no marcaba la ficha de proveedor si los alérgenos no cambiaban,
+   y **nunca quitaba un sinónimo** que hubiera dejado de ser correcto.
+
+   **Lo que la revisión NO cierra, y conviene no confundir:** que dos modelos coincidan **no prueba
+   que algo esté bien** —pueden compartir el mismo error—; lo que aporta es que un desacuerdo señala
+   dónde mirar. Y una segunda opinión **no es la ficha de un proveedor**.
+
+1. **Las 103 declaraciones las escribió el agente**, desde la composición de cada alimento — no un
    proveedor ni un nutricionista. Para un alimento íntegro (una papa, una cebolla, un trozo de posta)
    eso es una propiedad del alimento y se sostiene. **Una persona tiene que revisarlas antes de que
    esto decida qué se le sirve a alguien con alergia.** Es el único paso que no puede delegarse.
-2. **En un producto elaborado la fórmula la decide la marca.** Los **17** de esa clase quedaron con
+2. **En un producto elaborado la fórmula la decide la marca.** Los **39** de esa clase quedaron con
    `ficha_proveedor=1`, y el sistema pide confirmar la ficha. Lo declarado ahí es lo que ese tipo de
    producto lleva *siempre*; la marca puede agregar más, y la contaminación cruzada no la sabe nadie
    más que la planta.
@@ -483,7 +501,9 @@ mensaje de cada hook.
 
 **R-01, R-05 y R-18 se cerraron el 2026-11-30**, y R-06 quedó parcialmente mitigado con CI.
 **R-11 — el único con daño físico posible — quedó muy reducido ese mismo día:** el sistema ya no
-presenta como seguro lo que no sabe, el catálogo se completó (88 de 88) y el surtido creció a 64
+presenta como seguro lo que no sabe, el catálogo se completó (103 de 103, revisado por un segundo
+modelo) y el surtido creció a 76
 recetas con cobertura para cada comensal. Se mantiene **abierto a propósito**: lo que falta no es
-código sino que **una persona revise las 88 declaraciones de alérgenos**, que las escribió el agente.
+código sino que **una persona revise las 103 declaraciones de alérgenos**: las escribió un modelo y
+las revisó otro, y eso no equivale a una revisión humana.
 En un riesgo de daño físico, la duda se resuelve del lado conservador.
