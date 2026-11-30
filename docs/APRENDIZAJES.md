@@ -112,8 +112,13 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   `AssertionError`). En scripts que se ejecuten con `python - <<EOF`, usa `load_dotenv(".env")` explícito.
 
 ## 3. Secretos y accesos
-- **`/etc/<proyecto>.env`** en la VPS (p. ej. `/etc/recetario.env`) es `root:client1 640`: `web6` lo **lee**
-  (está en el grupo `client1`), pero **no** lee `/etc` de otros proyectos ni `/opt/...` (son de `root`).
+- **`/etc/<proyecto>.env`** en la VPS (p. ej. `/etc/recetario.env`) es **`root:root 600`**: lo lee
+  **`systemd`, como root**, antes de bajar al `User=` del servicio, y **nadie más**. Era
+  `root:client1 640` para que el usuario de shell lo leyera, hasta que se midió que el grupo `client1`
+  incluye **`www-data`** —el servidor web de los **15 sitios** del host—. Cambiarlo a `600` **no
+  rompe los servicios**, porque el `EnvironmentFile` nunca lo lee el proceso: lo lee `systemd`.
+  La contrapartida: un script que hiciera `. /etc/<proyecto>.env` desde la shell pasa a necesitar
+  `sudo`. Ver `manual_riesgos.md` R-01.
 - **Leer un secreto sin exponerlo:** `grep '^VAR=' /etc/x.env | cut -d= -f2-` dentro de un `$( )` y
   **no** hacer `echo` del valor; o escribir con `... | sudo tee -a` / redirección a archivo.
 - **Generar/rotar clave sin que pase por el chat:** `PW=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)`

@@ -12,7 +12,7 @@
 **Audiencia:** quien tiene que decidir si esto es seguro, o va a cambiar algo que toca la seguridad.
 **Contesta:** ¿es seguro el Recetario, y cómo se sabe?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-11-30 — primera versión, con el arnés de pentest ya ejecutado.
+**Última actualización:** 2026-11-30 — S10 pasó a **cubierta** al cerrarse R-01: los secretos del host ya no son legibles por el servidor web de los otros sitios.
 
 ---
 
@@ -42,7 +42,7 @@ lo que no se pudo verificar lo dice también, con esa etiqueta.
 | **`SMTP_PASS`** | el buzón `recetario@etmk.cl` | correo en nombre del dominio |
 | **Integridad del catálogo** | de ahí salen los **alérgenos** y los precios | ver 1.5: es seguridad alimentaria |
 | **La instancia de PostgreSQL** | **compartida y en producción** con otros proyectos | daño a sistemas que no son este |
-| **Ejecución de código en el host** | el servidor sirve **15 sitios** | ver R-01 |
+| **Ejecución de código en el host** | el servidor sirve **15 sitios** | ya no alcanza los secretos: ver R-01, mitigado |
 
 ### 1.2 La suposición más importante, y es una decisión de diseño
 
@@ -67,7 +67,7 @@ escribirlo, porque de acá sale que **la `API_KEY` vale tanto como todas las cue
 | **Alguien probando claves** | fuerza bruta sobre el login | 6 intentos / 300 s; PBKDF2+salt; `CLAVE_INICIAL` de cambio obligatorio. **No confirmado desde afuera** — ver 2.3 |
 | **Lo que entra al modelo** | inyección de prompt, *jailbreak* | guardia de entrada **antes** de gastar el LLM. **Verificado por el arnés**: bloquea inyección imperativa, en inglés, vacía y excesivamente larga |
 | **Lo que sale del modelo** | filtrar un secreto | guardia de salida que redacta formas de clave. **Verificado**: redacta `AIza…` y `password:` |
-| **Otro sitio del mismo host** | leer los secretos | **nada suficiente — R-01**, el hallazgo más grave de esta revisión |
+| **Otro sitio del mismo host** | leer los secretos | **`/etc/recetario.env` es `root:root 600`** desde el 2026-11-30: ni `www-data` ni `web6` lo leen. `systemd` lo lee como root y entrega el entorno. **Verificado** (R-01) |
 | **Alguien con un clon** | meter un secreto al historial | hooks locales, **solo si corrió `tools/instalar_hooks.sh`**. Sin control de servidor: R-06 |
 
 ### 1.4 Qué se asume confiable, y por lo tanto no se prueba
@@ -113,11 +113,11 @@ no en el sistema corriendo) · **no_medible_desde_aca** (con el motivo) · **des
 | S7 | Salida del modelo | guardia de salida | **cubierta** | arnés: 2/2 señuelos redactados |
 | S8 | Correo | **allowlist obligatoria** | **cubierta** | arnés: destinatario no registrado **rechazado** |
 | S9 | PostgreSQL | rol/base dedicados **+ esquema propio** | **solo_tests** | `test_persistencia_postgres.py`; privilegios del rol **no verificados** (R-07) |
-| S10 | Secretos en el host | `/etc/recetario.env` `root:client1` **640** | **descubierta** | `ls -l` + `getent group` + 15 sitios. **R-01** |
+| S10 | Secretos en el host | `/etc/recetario.env` **`root:root 600`** | **cubierta** | `ls -l` → `-rw------- root root`; `www-data` y `web6` **no** pueden leerlo; las 4 claves críticas sí llegan al proceso. **R-01 mitigado** |
 | S11 | El repositorio | hooks por clon, sin CI, sin protección de rama | **descubierta** | bitácora 0013 y paso 7. **R-06** |
 | S12 | Anti-fuerza-bruta, desde afuera | 6 fallos / 300 s | **no_medible_desde_aca** | ver 2.3 |
 
-**Cobertura: 7 de 12 cubiertas · 1 solo_tests · 1 no medible · 3 descubiertas.**
+**Cobertura: 8 de 12 cubiertas · 1 solo_tests · 1 no medible · 2 descubiertas.** *(S10 pasó a cubierta el 2026-11-30, al cerrarse R-01.)*
 
 ### 2.2 El resultado del arnés, y lo que costó llegar a él
 

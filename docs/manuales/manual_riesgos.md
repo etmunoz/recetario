@@ -12,7 +12,7 @@
 **Audiencia:** el PM y quien opere el sistema.
 **Contesta:** ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-11-30 — primera versión, sembrada con **riesgos observados**.
+**Última actualización:** 2026-11-30 — **R-01 pasó a mitigado**, con la verificación de punta a punta.
 
 ---
 
@@ -31,33 +31,6 @@ registro lleno de riesgos abstractos entrena a ignorarlo.
 ---
 
 ## Abiertos
-
-### R-01 · Los secretos los puede leer el servidor web de los otros 15 sitios
-
-**Impacto: alto · Probabilidad: media · Estado: ABIERTO — es el más grave**
-
-`/etc/recetario.env` es `root:client1` modo **640**, y `client1` incluye **`www-data`**, el usuario de
-Apache que sirve **15 sitios** en ese host. Una falla de lectura de archivos en **cualquiera** de
-ellos expone `GOOGLE_API_KEY` (crédito comprado: dinero), `API_KEY`, `SMTP_PASS`, `CLAVE_INICIAL` y la
-clave de PostgreSQL.
-
-**Medido:** `ls -l` → `-rw-r----- root client1` · `getent group client1` → `client1:x:5005:www-data` ·
-`ls -d /var/www/clients/client1/web*` → **15**.
-
-**Por qué está así:** `web6` lo necesita para `tools/resetear_clave.py`, que hace
-`. /etc/recetario.env` desde la shell, y el grupo primario de `web6` **es** `client1` (no existe un
-grupo `web6`).
-
-**Qué lo arregla** (requiere `sudo`):
-
-- **Opción A, la más estrecha:** `chown root:root` + `chmod 600`. `systemd` lo lee **como root** antes
-  de bajar a `User=web6` — verificado —, así que **los servicios siguen funcionando**. Solo se rompe
-  la invocación documentada de `resetear_clave.py`, que pasaría a necesitar `sudo`.
-- **Opción B:** un grupo dedicado con `web6` como único miembro.
-
-**Nada indica que se haya explotado.** Es exposición, no incidente.
-
----
 
 ### R-02 · Los agentes no tienen autenticación propia
 
@@ -191,6 +164,49 @@ muestre el diff de lo que haría— convierte «acordarse» en «el script se ni
 ---
 
 ## Mitigados, con la evidencia
+
+### R-01 · Los secretos los podía leer el servidor web de los otros 15 sitios
+
+**Impacto: alto · Estado: MITIGADO · 2026-11-30**
+
+`/etc/recetario.env` era `root:client1` modo **640**, y `client1` incluye **`www-data`** — el usuario
+de Apache que sirve **15 sitios** en ese host compartido. Una falla de lectura de archivos en
+**cualquiera** de ellos exponía `GOOGLE_API_KEY` (crédito comprado: dinero real), `API_KEY`,
+`SMTP_PASS`, `CLAVE_INICIAL` y la clave de PostgreSQL.
+
+**Cómo se midió el riesgo:** `ls -l` → `-rw-r----- root client1` · `getent group client1` →
+`client1:x:5005:www-data` · `ls -d /var/www/clients/client1/web*` → **15**.
+
+**Qué se hizo** (el PM, con `sudo`, el 2026-11-30):
+
+```bash
+sudo chown root:root /etc/recetario.env
+sudo chmod 600 /etc/recetario.env
+sudo systemctl restart recetario-api recetario-web recetario-monitor recetario-admin recetario-fichas
+```
+
+**Por qué eso no rompe los servicios:** `systemd` lee el `EnvironmentFile` **como root**, antes de
+bajar a `User=web6`. Se verificó antes de proponerlo, no después.
+
+**Cómo se verificó, de punta a punta:**
+
+| Qué | Resultado |
+|---|---|
+| Permisos | `-rw------- root root` |
+| **`www-data`** —los 15 sitios— puede leerlo | **no** |
+| `web6` puede leerlo | no (y es lo esperado) |
+| Los 6 servicios | **activos** |
+| El entorno llegó al proceso | **4 de 4** claves críticas en `/proc/<pid>/environ` |
+| Los tres sitios | 302→`/login`, 200, 200 |
+| El gateway | `/salud` ok · `/agentes` sin clave → **401** |
+| Una consulta real | el agente devolvió el costeo completo de una receta |
+
+**La consecuencia asumida, y está escrita donde corresponde:** `tools/resetear_clave.py` hacía
+`. /etc/recetario.env` desde la shell y **ya no funciona como `web6`**. No es un problema práctico
+—para dar o resetear claves se usa el sitio administrador, que además deja registro en el monitor—
+pero el manual de administración lo decía como alternativa y se corrigió.
+
+---
 
 ### R-08 · Se escribieron cuatro tablas en la base de otro proyecto en producción
 
@@ -374,11 +390,12 @@ mensaje de cada hook.
 
 | Estado | Cuántos | Cuáles |
 |---|---|---|
-| **Abiertos** | 9 | R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-11, R-18 |
-| **Mitigados** | 7 | R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
+| **Abiertos** | 8 | R-02, R-03, R-04, R-05, R-06, R-07, R-11, R-18 |
+| **Mitigados** | 8 | **R-01**, R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
 | **Aceptados** | 2 | R-13, R-14 |
 
 **Total: 18 riesgos.**
 
-**El más grave abierto es R-01**, es el único que se puede cerrar hoy, y necesita `sudo`.
-**El único con daño físico posible es R-11.**
+**R-01 se cerró el 2026-11-30.** De los que quedan, **el único con daño físico posible es R-11**, y
+no se arregla con infraestructura: necesita modelar «sin dato» y validar antes de entregar. Depende de
+la decisión de alcance sobre los requisitos C2, C3 y C5 de [`analisis.md`](../../analisis.md).
