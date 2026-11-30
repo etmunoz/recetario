@@ -322,9 +322,22 @@ dejar registro hace que el resultado no se pueda explicar.
   subiría, o si el commit actual no está en `origin`. El escape (`--permitir-sucio`) existe para una
   emergencia, hay que escribirlo, y avisa en pantalla qué sube sin commitear. Además deja en la VPS
   `recetario/.desplegado` con el commit y la fecha, para poder auditar qué corre sin adivinar.
-- **Una sola lista de exclusiones** dentro del script, usada por el `rsync` *y* por el control de
-  limpieza. Mantener dos listas es como se cuela un archivo que no debía subir: ya pasó con
-  `credenciales/`, que no se excluía porque la lista seguía nombrando la carpeta vieja.
+- **Se sube SOLO lo versionado** (`git ls-files`), filtrado por **una sola** lista de exclusiones que
+  usan el `rsync` *y* los dos controles de diferencias. Mantener dos listas es como se cuela un
+  archivo que no debía subir: ya pasó con `credenciales/`, que no se excluía porque la lista seguía
+  nombrando la carpeta vieja.
+
+  > **Por qué `git ls-files` y no «el árbol menos una lista»** (2026-11-30): con el método viejo, un
+  > archivo **gitignorado que no estuviera en la lista se subía igual** — así llegaron a la VPS seis
+  > salidas generadas de análisis. Y el arreglo evidente no funcionaba: agregar `docs/referencias` a
+  > la lista **no excluye nada**, porque el filtro compara **segmentos** de la ruta y ese patrón tiene
+  > una barra. Se probó antes de proponerlo. Con `git ls-files` la pregunta se invierte: ya no es
+  > «qué ignorado podría colarse» sino «cuál de los versionados NO va», que es la bitácora.
+
+- **El aviso de diferencias mira LAS DOS direcciones.** Impedir que la VPS tenga de más no impide que
+  le falte. Al agregar la segunda dirección apareció que `.env.example` estaba versionado, no
+  excluido, y **no estaba en la VPS**: el aviso viejo no podía verlo porque solo preguntaba «¿está
+  allá y no acá?».
 - **A `main` no se commitea ni se empuja: lo frenan dos hooks propios.**
   `.githooks/pre-commit-proyecto` frena el commit; `.githooks/pre-push-proyecto` frena el push, que
   es el paso que de verdad publica. Los dos aceptan `RECETARIO_PERMITIR_MAIN=1` como excepción
