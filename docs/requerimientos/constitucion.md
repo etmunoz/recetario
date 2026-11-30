@@ -1,79 +1,100 @@
 <!--encabezado-grupo-->
 > **Archivo:** `docs/requerimientos/constitucion.md`
-> **Objetivo:** Los principios del Recetario — PENDIENTE: contiene las preguntas al PM, no principios
+> **Objetivo:** Los principios del Recetario — lo que nada de lo que venga después puede contradecir
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 2320 · **Última modificación:** 20261129 2320
+> **Creación:** 20261129 2320 · **Última modificación:** 20261130 0005
 <!--/encabezado-grupo-->
 
 # Constitución de `Recetario para Servicios de Catering`
 
-> [!CAUTION]
-> **🚧 Este documento todavía no existe como constitución.** Lo que sigue son **preguntas al PM**, sin
-> responder.
->
-> **Un principio que inventa un agente es una preferencia del agente con autoridad de constitución**, y
-> por eso acá no hay ninguno escrito. Cuando el PM conteste, las respuestas se pasan en limpio con el
-> molde del manual central y este aviso se borra.
+* **Estado:** vigente · **Decidida por:** Ezequiel Muñoz (PM) · **Fecha:** 2026-11-29
+* **La cambia solo el PM.** Ni la especificación, ni las reglas de desarrollo, ni un plan pueden
+  contradecirla. Lo que la contradiga no se hace, salvo excepción aprobada en la tabla del final.
 
-La constitución es lo que **nada de lo que venga después puede contradecir**: ni la especificación, ni
-las reglas de desarrollo, ni un plan. La cambia solo el PM. Cada principio dice **cuándo se rompe y
-cómo se nota** — un principio que no se puede ver roto no es un principio, es una buena intención.
+> **Procedencia.** Estos siete principios son las respuestas del PM a siete preguntas, pasadas en
+> limpio. **Ninguno lo redactó un agente por su cuenta**: el del §6 se propuso y el PM lo aceptó, y el
+> del §4 se registró tal como el PM lo decidió, después de que el agente planteara una redacción
+> alternativa que el PM descartó.
 
 ---
 
-## Preguntas al PM
+## 1. Todo en español
 
-### 1. ¿En qué idioma tiene que entender todo quien use el sistema?
+El sistema se entiende completo en **español**: la interfaz, los mensajes de error, los correos, el
+código y la documentación.
 
-Hoy **todo** está en español de Chile: el código, la interfaz, los mensajes de error, los correos y la
-documentación. ¿Es un principio —y entonces una pantalla en inglés es un defecto— o es una
-circunstancia del curso que podría cambiar?
+- **Se rompe cuando** aparece una pantalla, un mensaje o un comentario en otro idioma.
+- **Se nota** usando el sistema: cualquier texto que el usuario vea en otro idioma es un defecto, no
+  una excepción tolerable.
 
-### 2. ¿Qué tan simple tiene que ser, y a costa de qué?
+## 2. Nada es una caja negra
 
-El sistema muestra en vivo la ruta del coordinador, y eso cuesta pantalla y complejidad. ¿Es un
-principio que **nada sea una caja negra**, aunque el resultado sea correcto? ¿Y cuando «más eficiente»
-choque con «más entendible para quien nunca lo vio», qué gana?
+La ruta tiene que ser **visible y clara**, porque los profesores la evalúan mirándola. El sistema
+muestra, por cada consulta, qué agente eligió el supervisor y por dónde pasó.
 
-### 3. ¿Quién tiene que poder decir «funciona» sin leer código?
+- **Se rompe cuando** un componente produce un resultado correcto pero no se puede exhibir cómo
+  llegó a él.
+- **Se nota** cuando hay que leer código o logs para explicar una respuesta.
+- **Cuando «más eficiente» choca con «más entendible para quien nunca lo vio», gana lo segundo**, y el
+  motivo se escribe en el código.
 
-Hoy lo verifican quienes lo construyeron. ¿Debe poder hacerlo el evaluador del curso? ¿Una empresa de
-catering? La respuesta cambia qué cuenta como terminado.
+## 3. Quién dice «funciona»
 
-### 4. ¿Cómo se tratan los datos de las personas?
+Lo dicen **Gustavo, Fabio y Ezequiel**, los tres, sin leer código: usando el sistema.
 
-Hoy se guardan correos, nombres de usuario y preferencias. **El punto 6 incorpora datos de salud** —
-alergias y restricciones dietarias de los comensales—, que son de otra categoría. ¿Qué principio rige:
-se recoge lo mínimo, se declara antes de recoger, se puede borrar a pedido?
+- **Se rompe cuando** algo se da por terminado porque pasa los tests pero ninguno de los tres lo usó.
+- **Se nota** en el reporte de estado: si solo dice «la suite está verde», está en el nivel 1 de 3
+  (ver reglas de desarrollo §7).
 
-### 5. ¿Qué pasa cuando el sistema no sabe?
+## 4. Los datos personales no reciben tratamiento especial
 
-Hoy, ante una pregunta fuera de su dominio, responde que no tiene un agente para eso en vez de
-inventar. ¿Es un principio —**nunca inventar, siempre declarar el límite**— que valga también para los
-costos, las calorías y los alérgenos? Es el que más pesa frente al auditor: ahí, **no saber y decirlo**
-es distinto de equivocarse, pero **callarlo** se clasifica igual que violar la regla.
+**Decisión del PM:** este es un trabajo de universidad; los datos personales se tratan **como cualquier
+otro dato del sistema**. No hay política de retención, ni de borrado a pedido, ni clasificación por
+categoría.
 
-### 6. ¿Qué nunca puede pasar, aunque todo lo demás falle?
+- **Alcance de la decisión:** los datos que el sistema guarda **hoy** — correo, nombre de usuario y
+  preferencias de perfil. Las claves siguen con PBKDF2 y salt porque eso es una regla de ingeniería
+  (`reglas_desarrollo.md` §9), no un tratamiento especial del dato.
+- **Cuándo deja de aplicar:** el punto 6 del Agente Auditor incorpora **alergias y restricciones
+  dietarias de los comensales**. Ese dato no existe todavía en el sistema; **cuando entre, esta
+  decisión se vuelve a tomar**, porque fue tomada sobre otros datos.
 
-Pensado para escribirlo como una sola frase. Candidatos que se desprenden de cómo está construido hoy,
-para aceptar, descartar o reemplazar:
+## 5. Decir que no sabe, y escalar
 
-- Que una receta llegue a un catering con un alérgeno que esa población declaró.
-- Que el sistema escriba en la base de datos de otro proyecto.
-- Que un secreto entre al repositorio.
-- Que una caída de la base deje a alguien fuera **o** le degrade la clave.
+Ante algo que no puede responder, el sistema **dice que no sabe y escala al humano** — a Gustavo,
+Fabio o Ezequiel. No inventa y no adivina.
 
-### 7. ¿Hasta dónde llega la autonomía de los agentes?
+- **Se rompe cuando** completa un vacío con algo plausible en vez de declararlo.
+- **Se nota** comparando la respuesta con lo que el sistema tenía disponible.
+- Vale igual para recetas, costos, calorías y alérgenos.
 
-Hoy el modelo **propone** un correo y la persona lo dispara; el correo solo va a direcciones
-registradas. ¿Es un principio que **ninguna acción con efecto fuera del sistema ocurra sin una persona
-que la pida**? ¿Vale también para el futuro kill switch y para los tickets del auditor?
+## 6. Nunca presentar como cierto algo que no se puede respaldar
+
+**El sistema nunca presenta como cierto algo que no puede respaldar con su catálogo.**
+
+- **Se rompe cuando** inventa una receta, un precio o una caloría — y también **cuando afirma que algo
+  *no tiene* un alérgeno si lo que pasa es que el dato falta**.
+- **Se nota** comparando la respuesta contra la base: si afirma lo que no está ahí, se rompió.
+- **Hoy está roto y medido:** 30 de 37 ingredientes tienen el campo de alérgenos vacío, y el modelo no
+  distingue «no tiene» de «no sabemos» (ver [`analisis.md`](../../analisis.md) §7.1). Cerrarlo es la
+  fase 2 de esa hoja de ruta.
+
+## 7. El agente no hace nada fuera de lo que se le pidió
+
+**Todo lo que no esté dentro de lo que se le pide, se bloquea.** Ninguna acción con efecto fuera del
+sistema ocurre sin que una persona la pida.
+
+- **Se rompe cuando** el agente dispara algo por iniciativa propia: un correo, una escritura, una
+  llamada a un tercero.
+- **Se nota** en la bitácora de eventos: toda acción con efecto tiene que poder atribuirse a una
+  persona que la pidió.
+- Vale también para lo que viene: el **kill switch** y los **tickets** del Agente Auditor.
 
 ---
 
 ## Excepciones
 
-*(Se llena solo cuando el PM apruebe una excepción a un principio, con su motivo y su fecha.)*
+*(Vacía. Se llena solo cuando el PM apruebe una excepción a un principio, con su motivo y su fecha.)*
 
 | Fecha | Principio | Excepción aprobada | Motivo |
 |---|---|---|---|
@@ -82,4 +103,5 @@ que la pida**? ¿Vale también para el futuro kill switch y para los tickets del
 
 | Fecha | Cambio |
 |---|---|
-| 2026-11-29 | Documento creado **con preguntas, sin principios**. Ningún principio fue escrito por un agente. |
+| 2026-11-29 | Documento creado con las preguntas al PM, sin principios. |
+| 2026-11-29 | **Siete principios establecidos** con las respuestas del PM. El §6 se propuso y fue aceptado; el §4 quedó como el PM lo decidió, descartando la redacción alternativa que propuso el agente. |

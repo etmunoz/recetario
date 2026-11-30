@@ -7,9 +7,8 @@
 
 # Especificación de `Recetario para Servicios de Catering`
 
-* **Se subordina a:** [`constitucion.md`](constitucion.md). **Todavía no existe como constitución**:
-  tiene las preguntas al PM, sin responder. **Esta especificación no se da por aprobada hasta que
-  exista.**
+* **Se subordina a:** [`constitucion.md`](constitucion.md), **vigente desde el 2026-11-29** con sus
+  siete principios. Ningún requisito de acá puede contradecirla.
 * **Estado:** 🚧 **BORRADOR — todo *observado, sin revisar*.** · **Última actualización:** 2026-11-29
 * **Quién decide:** el PM (Ezequiel Muñoz).
 

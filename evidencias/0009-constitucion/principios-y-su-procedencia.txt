@@ -1,0 +1,38 @@
+EVIDENCIA · Registro 0009 — la constitución la decidió el PM, no el agente
+Capturada: 2026-11-29 21:11 -03
+Qué prueba: los siete principios corresponden uno a uno a las respuestas del PM, y cada uno
+            dice cuándo se rompe y cómo se nota (un principio que no se puede ver roto no
+            es un principio).
+---------------------------------------------------------------
+CORRESPONDENCIA PREGUNTA -> RESPUESTA DEL PM -> PRINCIPIO:
+  1 idioma ............ «español»                          -> §1 Todo en español
+  2 caja negra ........ «nada caja negra, visible para     -> §2 Nada es una caja negra
+                         los profesores con claridad»
+  3 quién valida ...... «Gustavo, Fabio y yo»              -> §3 Quién dice «funciona»
+  4 datos personales .. «no nos preocupamos, como          -> §4 Sin tratamiento especial
+                         cualquier dato, es una tarea»        (registrado tal cual)
+  5 cuando no sabe .... «decir que no sabe y escalar»      -> §5 Decir que no sabe y escalar
+  6 línea roja ........ «ok con tu propuesta»              -> §6 (propuesto y ACEPTADO)
+  7 autonomía ......... «nada fuera de lo pedido,          -> §7 El agente no hace nada
+                         bloquear todo lo demás»              fuera de lo que se le pidió
+
+CADA PRINCIPIO DICE CUÁNDO SE ROMPE Y CÓMO SE NOTA:
+  OK  1. Todo en español
+  OK  2. Nada es una caja negra
+  OK  3. Quién dice «funciona»
+  OK  4. Los datos personales no reciben tratamiento especial
+  OK  5. Decir que no sabe, y escalar
+  OK  6. Nunca presentar como cierto algo que no se puede respaldar
+  OK  7. El agente no hace nada fuera de lo que se le pidió
+
+DISCREPANCIA REGISTRADA (el agente propuso, el PM descartó):
+  En la §4 el agente propuso «solo se guarda el dato mínimo y no se usa para nada más».
+  El PM lo descartó: «no nos preocupamos de los datos personales, no hay tratamiento
+  especial, es como si fueran cualquier dato, ya que es sólo una tarea de universidad».
+  Se escribió la decisión del PM, y queda anotado cuándo deja de aplicar: cuando entren
+  las alergias de los comensales del punto 6, que son dato de salud.
+
+EL §6 YA NACE CON UNA VIOLACIÓN MEDIDA:
+  ingredientes con el campo de alérgenos vacío: 30 de 37
+  el modelo no distingue «no tiene» de «no sabemos» -> el sistema puede afirmar
+  una ausencia que no puede respaldar. Es la fase 2 de analisis.md.

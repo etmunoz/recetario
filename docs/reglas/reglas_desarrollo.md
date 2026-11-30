@@ -20,7 +20,7 @@ repositorio.
 | Orden | Documento | Gobierna |
 |---|---|---|
 | 1 | **Punto 6 de la arquitectura del Agente Auditor** (`Agente_Auditor_Arquitectura_v1.1.pdf`, §6) | Lo que el sistema está obligado a cumplir desde afuera: qué debe contener una receta entregada y qué constituye un hallazgo. La brecha contra él está medida en [`analisis.md`](../../analisis.md). |
-| 2 | [`docs/requerimientos/constitucion.md`](../requerimientos/constitucion.md) | Los principios del producto. **🚧 Todavía sin respuestas del PM**: el archivo tiene las preguntas, no principios inventados. |
+| 2 | [`docs/requerimientos/constitucion.md`](../requerimientos/constitucion.md) | Los siete principios del producto, **vigentes desde el 2026-11-29**. Los decidió el PM; ninguno lo redactó un agente. |
 | 3 | [`docs/requerimientos/especificacion.md`](../requerimientos/especificacion.md) | **Qué** debe hacer el sistema. **🚧 Borrador**: todo está marcado *observado, sin revisar*. |
 | 4 | El manual de ingeniería (`etmunoz/ingenieria`, plugin) | **Cómo** se construye software. Doctrina general. |
 | 5 | **Este documento** | Cómo se aplican los anteriores a este repositorio. |
