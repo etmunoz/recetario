@@ -101,3 +101,56 @@ def crear_desechable(etiqueta: str = "desechable") -> tuple[pathlib.Path, Callab
             print(f"AVISO: no se borro {p}: {e}")
 
     return p, limpiar
+
+
+def exigir_salida_generada(ruta: str | os.PathLike[str]) -> pathlib.Path:
+    """Objetivo: validar que una ruta es salida GENERADA del propio repo y se puede borrar.
+    LANZA si no. Es el caso distinto de `exigir_desechable`: aca la ruta SI vive dentro del
+    repositorio, porque es una carpeta que el proyecto produce (una entrega, un build).
+    Entradas: ruta. Salida: la ruta resuelta si pasa las cinco comprobaciones."""
+    p = pathlib.Path(ruta).resolve()
+
+    raiz = None
+    for padre in [p, *p.parents]:
+        if (padre / ".git").exists():
+            raiz = padre
+            break
+    if raiz is None:
+        raise RutaNoDesechable(f"{p} no esta dentro de un repositorio: usa exigir_desechable().")
+
+    # 1. JAMAS la raiz del repositorio. Es el incidente del 2026-11-30.
+    if p == raiz:
+        raise RutaNoDesechable(f"{p} es la RAIZ del repositorio. Nunca se borra.")
+
+    # 2. Tiene que estar al menos dos niveles por debajo: <raiz>/<carpeta>/<algo>.
+    #    Asi un error de concatenacion no apunta a <raiz>/src ni a <raiz>/docs.
+    relativa = p.relative_to(raiz)
+    if len(relativa.parts) < 2:
+        raise RutaNoDesechable(
+            f"{p} esta a un solo nivel de la raiz ({relativa}). Una salida generada vive mas "
+            "abajo; un nivel es donde estan src/, docs/ y tests/.")
+
+    # 3. No puede contener NINGUN archivo versionado: si lo tiene, no es generada.
+    import subprocess  # noqa: PLC0415
+    try:
+        r = subprocess.run(["git", "ls-files", "--error-unmatch", str(p)],
+                           cwd=raiz, capture_output=True, text=True, timeout=20)
+        versionados = subprocess.run(["git", "ls-files", str(relativa)],
+                                     cwd=raiz, capture_output=True, text=True, timeout=20).stdout.strip()
+    except Exception as e:  # noqa: BLE001
+        raise RutaNoDesechable(f"no se pudo consultar git sobre {p}: {e}") from e
+    if versionados:
+        n = len(versionados.splitlines())
+        raise RutaNoDesechable(
+            f"{p} contiene {n} archivo(s) VERSIONADO(S): no es salida generada. "
+            f"Primero: {versionados.splitlines()[0]}")
+    del r
+
+    # 4. Y tiene que estar gitignorada: es lo que declara que es generada.
+    ign = subprocess.run(["git", "check-ignore", "-q", str(p)], cwd=raiz, capture_output=True)
+    if ign.returncode != 0:
+        raise RutaNoDesechable(
+            f"{p} no esta en .gitignore. Una salida generada se declara como tal; si no, no hay "
+            "forma de distinguirla de trabajo que alguien no commiteo todavia.")
+
+    return p

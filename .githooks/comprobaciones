@@ -28,6 +28,12 @@ pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit 
 # comprobacion, el control de rama protegida se perderia en silencio.
 !hooks de proyecto|sh -c 'f=0; for h in pre-commit pre-push; do [ -x ".githooks/$h-proyecto" ] || { echo "falta .githooks/$h-proyecto o no es ejecutable"; f=1; }; grep -q "$h-proyecto" ".githooks/$h" || { echo "el $h ya NO invoca $h-proyecto: una actualizacion del manual se llevo la llamada"; f=1; }; done; exit $f'
 
+# Que nada entregue una ruta a un borrado de arbol sin validarla primero.
+# Motivo (2026-11-30): se perdio la carpeta COMPLETA del proyecto por pasarle su
+# raiz a un arnes que hace shutil.rmtree() sobre el campo que recibe. La guarda
+# vive en tools/ruta_desechable.py, y esto comprueba que se use.
+!rutas borrables|sh .githooks/comprobar_rutas_borrables.sh
+
 # Referencias cruzadas: CALIBRADA en el paso 7 — referencias_cruzadas.toml declara
 # 24 falsos positivos, uno por uno y con su motivo (handlers que invoca el framework,
 # los dos grafos que langgraph.json carga por cadena, y los enlaces de la bitacora

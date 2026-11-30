@@ -464,7 +464,44 @@ Las dos reglas generales —las tres preguntas del cierre, y «el arreglo es mí
 completo»— están en el manual central (cap. 23 §7 y cap. 13 §6.1) y **no se copian acá**. Lo propio de
 este proyecto es la bitácora de abajo.
 
-### 11.1. Trampas que ya costaron tiempo
+#### 11.2 Antes de borrar — y antes de entregarle una ruta a algo que borra
+
+> **Lo que costó esto:** el 2026-11-30 se perdió la carpeta **completa** del proyecto. No la borró un
+> `rm`. Se le pasó **la raíz del repositorio** a un arnés de pruebas, en un campo llamado `root`, y
+> ese arnés hace `shutil.rmtree(ctx.root)` en un `finally`. El campo estaba documentado **dos líneas
+> más arriba** como *«el directorio desechable de la corrida»*. Se leyó el **nombre** del campo, no su
+> significado. Se recuperó todo lo commiteado desde `origin`; se perdió el trabajo de la sesión que
+> no estaba pusheado, el `.env` y la carpeta `credenciales/`.
+
+**La regla que más protege no habla de borrar:**
+
+- **Antes de correr cualquier herramienta que pueda destruir, se commitea y se PUSHEA la rama.** Es lo
+  único que no exige adivinar de antemano qué herramienta es peligrosa. Si la rama hubiera estado en
+  `origin`, el incidente costaba diez minutos en vez del trabajo de una sesión.
+
+**Y las tres comprobaciones, en este orden, sin excepción:**
+
+1. **Nombrar la ruta absoluta en pantalla**, resuelta con `realpath`/`resolve()`. Nunca borrar sobre
+   una ruta construida por concatenación sin verla escrita.
+2. **Pasarla por la guarda**, que **lanza** —no devuelve `False`, porque un booleano se ignora—:
+   - [`tools/ruta_desechable.py`](../../tools/ruta_desechable.py) · `exigir_desechable()` para un
+     directorio temporal: rechaza cualquier ruta con un `.git`, dentro de un repositorio, que sea una
+     raíz del usuario o del directorio de trabajo, o que no viva bajo el temporal del sistema.
+   - `exigir_salida_generada()` para borrar **salida propia dentro del repositorio**: rechaza la raíz,
+     rechaza lo que esté a un solo nivel de ella, rechaza lo que contenga **un solo archivo
+     versionado**, y **exige que esté en `.gitignore`** — porque eso es lo único que distingue una
+     salida regenerable de trabajo que alguien no commiteó todavía.
+3. **Listar qué hay adentro** antes de borrarlo, y comprobar que sea lo que se espera. En este
+   proyecto ya se usó tres veces con archivos de la VPS: se comparó el `md5` contra la última versión
+   del repositorio **antes** de borrar, para confirmar que nadie los había editado en el servidor.
+
+**Lo hace cumplir la comprobación `!rutas borrables`** del `pre-push`: falla si un archivo versionado
+menciona `shutil.rmtree`, `rm -rf` o construye un `Contexto(` y **no** importa la guarda.
+
+**Y el límite, dicho:** nada de esto impide que una herramienta ajena borre algo por su cuenta. Contra
+eso lo único que hay es la primera regla — **pushear antes de correrla**.
+
+## 11.1. Trampas que ya costaron tiempo
 
 | Trampa | Síntoma | Causa real | Qué la detecta hoy |
 |---|---|---|---|

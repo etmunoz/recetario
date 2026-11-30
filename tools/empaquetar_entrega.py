@@ -64,7 +64,11 @@ def construir_carpeta_entrega() -> tuple[Path, list[str]]:
     Entradas: ninguna. Salida: (Path de la carpeta, avisos list[str])."""
     base = RAIZ / "entrega" / CARPETA
     if base.exists():
-        shutil.rmtree(base)
+        # La ruta se VALIDA antes de borrarla. Motivo (2026-11-30): se perdio la carpeta
+        # completa del proyecto por entregarle su raiz a algo que hacia rmtree. Ver §11.2.
+        from tools.ruta_desechable import exigir_salida_generada  # noqa: PLC0415
+
+        shutil.rmtree(exigir_salida_generada(base))
     (base / "evidencias").mkdir(parents=True)
     avisos: list[str] = []
 
