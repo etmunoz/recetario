@@ -60,7 +60,25 @@ El hook se probo **intentando commitear**, no leyendolo, en un repositorio de pr
 
 Suite: **151 pasan, 10 saltadas**.
 
-## 4. Lo que costo, y vale anotarlo
+## 4. El limite del control, encontrado al probarlo en el repo real
+
+Al intentar el commit prohibido **en el repo real** el hook **no freno**, y el commit entro en `main`
+local. No es un defecto del hook: `core.hooksPath` apunta a `.githooks/` **del arbol de trabajo**, y
+el `main` de hoy todavia no tiene ni la llamada ni `pre-commit-proyecto` —viven en esta rama—. El
+commit de prueba se quito (`git branch -f main f237c60`); nunca llego a `origin`.
+
+Lo que hay que saber de esto:
+
+- **El control empieza a proteger `main` cuando el PR se fusiona**, no antes. Es inherente a un hook
+  versionado: hasta que el archivo esta en el arbol de esa rama, no corre.
+- **Y sigue sin proteger un `checkout` de un commit anterior a la fusion.** Un hook en el repositorio
+  protege donde existe; no es un control de servidor. El control de verdad para `main` seria una
+  *branch protection rule* en GitHub, que no depende del clon de nadie. Queda anotado como
+  pendiente.
+- **Por eso la prueba en repositorio aparte no sobraba**: midio la logica del hook de forma aislada,
+  que es lo que se queria verificar. Las dos pruebas dicen cosas distintas y las dos hacian falta.
+
+## 5. Lo que costo, y vale anotarlo
 
 **Tres de los cuatro intentos de prueba midieron mal y uno dijo «ok» igual.** Primero porque `main`
 no existia como referencia (sin commit inicial), despues porque el repo de prueba quedo en otra rama

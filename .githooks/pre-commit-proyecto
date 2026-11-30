@@ -16,6 +16,11 @@
 # el propio proyecto habia escrito dos dias antes. Se corrigio antes de publicar, pero nada
 # tecnico lo impedia: dependia de que el agente se acordara, y eso no es un control.
 
+# LIMITE, medido el 2026-11-29: core.hooksPath lee .githooks/ del ARBOL DE TRABAJO, asi que
+# este control protege solo en las ramas donde el archivo existe. Un checkout de un commit
+# anterior a su incorporacion no esta protegido. El control que no depende del clon de nadie
+# es una branch protection rule en GitHub; esto es la primera barrera, no la ultima.
+
 PROTEGIDAS="main master"
 RAMA=$(git symbolic-ref --short HEAD 2>/dev/null) || exit 0   # HEAD suelto (rebase, bisect): no opina
 

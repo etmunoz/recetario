@@ -1,0 +1,8 @@
+# El limite del control, medido en el repo real
+# Al commitear en main el hook NO freno: main todavia no tiene el archivo (vive en la rama).
+$ git log --oneline -2 main   # despues de deshacerlo
+f237c60 constitucion(recetario): los siete principios, decididos por el PM
+819a63e ingenieria(recetario): paso 3 — las reglas de desarrollo del proyecto
+
+$ git rev-parse --short origin/main   # nunca llego a origin
+f237c60
