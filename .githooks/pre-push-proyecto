@@ -1,0 +1,58 @@
+#!/bin/sh
+# --8<-- encabezado-grupo
+# Archivo: .githooks/pre-push-proyecto
+# Objetivo: Frenar un push directo a main. Lo exige la regla §8: todo entra por PR.
+# Proyecto: Recetario para Servicios de Catering.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# --8<-- fin-encabezado-grupo
+#
+# POR QUE EXISTE, ADEMAS DEL pre-commit
+# El pre-commit frena commitear EN main, pero solo en las ramas donde el archivo existe:
+# core.hooksPath lee .githooks/ del arbol de trabajo. Un checkout de un commit anterior
+# a su incorporacion no esta protegido, y ahi si se puede commitear en main. Este hook
+# cubre el paso que de verdad publica.
+#
+# El control que no dependeria de ningun clon es una branch protection rule en GitHub.
+# Medido el 2026-11-29: la API responde "Upgrade to GitHub Pro or make this repository
+# public to enable this feature" (403) para branch protection Y para rulesets, porque la
+# repo es privada y la cuenta no es Pro. Se decidio no pagar: hoy solo etmunoz tiene push.
+#
+# Lee de stdin las lineas que git le pasa:  <ref local> <sha local> <ref remoto> <sha remoto>
+# El pre-push del manual NO lee stdin, asi que consumirlo aca no le quita nada.
+
+PROTEGIDAS="refs/heads/main refs/heads/master"
+HUBO=0
+
+while read -r _ref_local _sha_local ref_remoto _sha_remoto; do
+    [ -z "$ref_remoto" ] && continue
+    for p in $PROTEGIDAS; do
+        [ "$ref_remoto" = "$p" ] && HUBO=1
+    done
+done
+
+[ "$HUBO" = "0" ] && exit 0
+
+if [ "${RECETARIO_PERMITIR_MAIN:-0}" = "1" ]; then
+    printf '\033[0;33m[pre-push] RECETARIO_PERMITIR_MAIN=1: empujo a una rama protegida a proposito.\033[0m\n'
+    exit 0
+fi
+
+printf '\033[0;31m[pre-push] PUSH FRENADO -- apunta a una rama protegida.\033[0m\n'
+cat <<'AYUDA'
+
+  La regla §8 de este proyecto: todo cambio entra por pull request. A main se llega
+  FUSIONANDO el PR, no empujando.
+
+  Si lo que querias era publicar tu rama:
+
+      git push -u origin <tu-rama>
+      gh pr create --base main
+
+  Excepcion deliberada, si de verdad hace falta:
+
+      RECETARIO_PERMITIR_MAIN=1 git push origin main
+
+  NO uses --no-verify: la regla §8 lo prohibe y apaga TAMBIEN las comprobaciones.
+
+AYUDA
+exit 1

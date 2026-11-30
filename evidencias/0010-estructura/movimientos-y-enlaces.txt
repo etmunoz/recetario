@@ -1,0 +1,45 @@
+EVIDENCIA · Registro 0010 — los movimientos preservaron la historia y no rompieron enlaces
+Capturada: 2026-11-29 21:50 -03   ·   Máquina: Mac de desarrollo
+Qué prueba: git los registró como RENOMBRES (no borrar+crear), ningún documento vivo quedó
+            con un enlace roto, y la bitácora del curso no se tocó.
+---------------------------------------------------------------
+GIT LOS VE COMO RENOMBRES, AL 100% DE SIMILITUD:
+   rename PLAN.md => docs/planes/historicos/plan_scaffold_20261127_1135.md (100%)
+   rename CONVENCIONES.md => docs/reglas/convenciones.md (100%)
+   rename docs/{MEJORAS_FUTURAS.md => roadmap.md} (100%)
+
+ESTRUCTURA RESULTANTE DE docs/:
+  docs/APRENDIZAJES.md
+  docs/ARQUITECTURA.md
+  docs/adopcion_ingenieria.md
+  docs/decisiones/ADR-0001-memoria-corto-plazo.md
+  docs/decisiones/ADR-0002-persistencia-unica-postgresql.md
+  docs/planes/historicos/plan_scaffold_20261127_1135.md
+  docs/reglas/convenciones.md
+  docs/reglas/reglas_desarrollo.md
+  docs/requerimientos/constitucion.md
+  docs/requerimientos/especificacion.md
+  docs/roadmap.md
+
+CARPETAS AUSENTES (ninguna creada vacía):
+  docs/manuales          no existe — declarada en el registro
+  docs/revisiones        no existe — declarada en el registro
+  docs/referencias       no existe — declarada en el registro
+
+ENLACES EN DOCUMENTOS VIVOS:
+  19 documentos · 75 enlaces relativos · 0 rotos
+
+LA BITÁCORA DEL CURSO, INTACTA:
+  git status sobre prompts_ejecutados/, resultados/ y evidencias/ (sin las nuevas de este registro):
+    (vacío = ningún registro anterior fue editado)
+  registros que citan las rutas viejas, y se dejaron así a propósito:
+    evidencias/0005-puntero/enlaces-verificados.txt
+    prompts_ejecutados/0001-scaffold-recetario.md
+    resultados/0001-scaffold-recetario.md
+    resultados/0002-persistencia-postgresql.md
+    resultados/0003-admin-correo-independencia.md
+    resultados/0007-desvinculacion-completa.md
+    resultados/0008-reglas-de-desarrollo.md
+
+SUITE:
+  151 passed, 10 skipped in 4.53s

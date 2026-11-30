@@ -1,0 +1,7 @@
+# El rol Triage no existe en un repositorio de usuario
+$ gh api repos/etmunoz/recetario/invitations
+  hbkfabio -> write
+  guswolf-007 -> write
+
+$ gh api -X PATCH .../invitations/<id> -f permissions=triage
+{"message":"Validation Failed","errors":"You can only give write access to user-owned repositories","documentation_url":"https://docs.github.com/rest/collaborators/invitations#update-a-repository-invitation","status":"422"}gh: You can only give write access to user-owned repositories (Validation Failed)

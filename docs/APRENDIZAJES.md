@@ -7,6 +7,12 @@
 
 # Aprendizajes y gotchas — guía para nuevas sesiones
 
+> [!NOTE]
+> **Dónde va cada cosa.** Las trampas que ya tienen **mecanismo que las detecta** son normativas y
+> viven en [`reglas/reglas_desarrollo.md`](reglas/reglas_desarrollo.md) §11.1. Acá va la guía
+> práctica: gotchas del entorno, atajos y lo que conviene saber antes de empezar. Si una entrada de
+> acá consigue su mecanismo, se **mueve** a §11.1 en vez de quedar en los dos lados.
+
 > Léelo **antes de empezar**. Son cosas que ya costaron tiempo; tenerlas presentes ahorra horas.
 > Contexto del flujo: **el desarrollo se hace en el Mac (local) y el despliegue en la VPS (web6)**.
 > Ese split es la fuente de la mayoría de las sorpresas.

@@ -78,7 +78,7 @@ horarios en `America/Santiago`.
   agentes y el **gráfico del grafo** al pie. Buzón `recetario@etmk.cl`.
 - **Capacidades conservadas para después:** RAG sobre documentos de recetas (infra en `src/rag/`,
   backend local o Redis) y adaptador **MCP** (`src/integraciones/`). Quedan presentes pero **sin agente
-  que las use aún** (ver backlog en [`PLAN.md`](PLAN.md) §8).
+  que las use aún** (ver backlog en [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) §8).
 
 ### Flujo del coordinador
 
@@ -112,6 +112,20 @@ flowchart TD
   `WEB_USUARIOS`/`WEB_ADMIN`/`CLAVE_INICIAL` (login), `A2A_BASE=http://127.0.0.1:2024`,
   `A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena`, `MONITOR_*`, y opcionales `SMTP_*` y
   `PG_DSN` (memoria durable; si falta, usa InMem).
+
+## Si acabas de clonar: esto primero
+
+```bash
+bash tools/instalar_hooks.sh
+```
+
+**Una vez por clon, y no es opcional.** `core.hooksPath` vive en `.git/config`, que no se versiona:
+un clon recién hecho **no tiene ningún hook activo** — ni el revisor que impide que un secreto entre
+al historial, ni la suite antes del push, ni el control de que nada se commitee directo a `main`. Git
+no ejecuta nada al clonar, por diseño, así que no hay forma de automatizarlo.
+
+Para que la falta no pase inadvertida, `deploy/deploy_local_a_vps.sh` **se niega a desplegar** desde
+un clon sin los hooks puestos.
 
 ## Instalar y levantar (LOCAL)
 

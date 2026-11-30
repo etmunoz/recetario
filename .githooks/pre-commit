@@ -1,4 +1,13 @@
 #!/bin/sh
+
+# --- RECETARIO: control propio del proyecto (rama protegida) ---------------------
+# Va PRIMERO y con la logica aparte: este archivo viene del manual central y una
+# actualizacion lo sobrescribe. Que esta llamada siga existiendo lo comprueba
+# `!hook de proyecto` en .githooks/comprobaciones. Ver .githooks/pre-commit-proyecto.
+if [ -x "$(git rev-parse --show-toplevel)/.githooks/pre-commit-proyecto" ]; then
+    "$(git rev-parse --show-toplevel)/.githooks/pre-commit-proyecto" || exit 1
+fi
+# --- fin RECETARIO ---------------------------------------------------------------
 #
 # Archivo: herramientas/hooks/pre-commit
 # Objetivo: Impedir que un secreto ENTRE al repositorio, no detectarlo despues.

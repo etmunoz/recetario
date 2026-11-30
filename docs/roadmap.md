@@ -1,0 +1,139 @@
+<!--encabezado-grupo-->
+> **Archivo:** `docs/roadmap.md`
+> **Objetivo:** Hoja de ruta del Recetario — hacia dónde va el sistema, con el motivo y quién lo pidió
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+> **Creación:** 20261130 0030 · **Última modificación:** 20261130 0030
+<!--/encabezado-grupo-->
+
+# Hoja de ruta — `Recetario para Servicios de Catering`
+
+**Última revisión:** 2026-11-30
+
+Hacia dónde va el sistema. **No es un cronograma ni un compromiso.** Las dos fronteras que la mantienen
+útil:
+
+- Si ya está **decidido, dimensionado y con fecha**, no es hoja de ruta: es un plan.
+- Si está **roto**, no es hoja de ruta: es un riesgo o un pendiente. Los defectos de ingeniería viven
+  en [`adopcion_ingenieria.md`](adopcion_ingenieria.md); las violaciones de la constitución, en
+  [`analisis.md`](../analisis.md).
+
+**Entrar es barato** (qué, por qué, quién lo pidió, fecha); **salir es estricto**: una entrada sale
+convertida en plan —y queda enlazada acá— o descartada con motivo. No hay una tercera.
+
+---
+
+## Próximo
+
+### El cliente de catering y su requerimiento
+
+- **Qué:** modelar el cliente como entidad, con su requerimiento versionado: presupuesto por persona,
+  restricciones de su población, alérgenos declarados, formato y plazo de entrega.
+- **Por qué:** es la pieza de la que cuelga más de la mitad de la brecha. Sin ella, **tres de los cinco
+  riesgos críticos del auditor son indetectables por construcción**: no hay contra qué contrastar.
+- **Quién lo pidió:** el punto 6 de la arquitectura del Agente Auditor · Ezequiel, 2026-11-29.
+- **Depende de:** nada. Es la fase 1 del §9 de [`analisis.md`](../analisis.md).
+
+---
+
+## Después
+
+### Seguridad alimentaria completa
+
+- **Qué:** azúcares y carbohidratos por ingrediente (diabéticos); vida útil, conservación y fecha del
+  evento; contaminación cruzada; **ingredientes compuestos** y nombres comerciales.
+- **Por qué:** sin estos datos, tres riesgos críticos no se pueden evaluar. *(La parte **rota** —que
+  hoy no se distinga «sin alérgenos» de «sin dato»— no vive acá: es una violación del principio §6 de
+  la constitución, y su lugar es `analisis.md` §7.1.)*
+- **Quién lo pidió:** el punto 6 · Ezequiel, 2026-11-29. **Depende de:** la entrada anterior.
+
+### Fidelidad del costeo
+
+- **Qué:** mermas por ingrediente, fecha de actualización de cada precio con política de vigencia, y
+  proporciones explícitas en la salida.
+- **Por qué:** el auditor clasifica como **alto** un costeo con precios desactualizados o sin mermas.
+- **Quién lo pidió:** el punto 6 · Ezequiel, 2026-11-29. **Depende de:** nada.
+
+### La receta como entregable
+
+- **Qué:** el objeto **entrega** —receta concreta para un cliente, con identificador, versión, fecha y
+  estado (borrador · entregada · retenida · bloqueada)—, y encima: menú con varios platos, pasos de
+  preparación, emplatado y formato de salida por cliente.
+- **Por qué:** sin ese objeto, el flujo del auditor no tiene dónde aplicarse: **no se puede retener ni
+  bloquear algo que nunca se entregó formalmente**.
+- **Quién lo pidió:** el punto 6, Figura 4 · Ezequiel, 2026-11-29. **Depende de:** el cliente.
+
+### Ser auditable
+
+- **Qué:** traza estructurada por consulta (id único, identidad del agente, prompt, respuesta,
+  herramientas, tokens, latencia, versión del código) hacia un destino que el auditor consuma;
+  **kill switch** consultable antes de actuar; enmascarado de PII; dueño del agente declarado.
+- **Por qué:** el auditor observa por trazas y su única acción sobre los agentes es el kill switch. Sin
+  esto, el recetario no es auditable aunque tuviera todos los datos.
+- **Quién lo pidió:** el punto 6 · Ezequiel, 2026-11-29.
+- **Depende de:** una decisión **pendiente**: dónde se publican las trazas. El auditor vive en Google
+  Cloud y consume Pub/Sub; el recetario corre en una VPS propia.
+
+### RAG de recetarios sobre documentos
+
+- **Qué:** indexar PDFs y Markdown de recetarios y que un agente consulte ese índice.
+- **Por qué:** el catálogo actual es finito y escrito a mano; un recetario real llega en documentos.
+- **Quién lo pidió:** Ezequiel, 2026-11-27 (`plan_scaffold_20261127_1135.md` §8). **Depende de:** activar el backend (local o
+  Redis). La infraestructura ya está en `src/rag/`, **sin agente que la use**.
+
+### Nuevos agentes de catering
+
+- **Qué:** sumar agentes al catálogo — los que usarán Redis para el RAG y MCP para fuentes externas.
+- **Por qué:** la maquinaria A2A se conservó íntegra justamente para esto.
+- **Quién lo pidió:** Ezequiel, 2026-11-27. **Depende de:** nada; el adaptador MCP ya está.
+
+### Hardening del PostgreSQL compartido
+
+- **Qué:** fijar `listen_addresses = 'localhost'` y revisar `pg_hba.conf` en la instancia del VPS.
+- **Por qué:** hoy escucha en `0.0.0.0:5432`; el recetario solo la usa en `localhost`.
+- **Quién lo pidió:** Ezequiel, 2026-11-27. **Depende de:** coordinarlo con los otros proyectos que
+  comparten la instancia — **no es una decisión que este proyecto pueda tomar solo**.
+
+---
+
+## Algún día
+
+### Renombrar `agente_cocinachilena` → `agente_recetario` y abrir a recetas del mundo
+
+- **Qué:** el nombre y el alcance del agente funcional, hoy acotados a Chile.
+- **Por qué:** el producto se llama Recetario, no Recetario Chileno.
+- **Quién lo pidió:** Ezequiel, 2026-11-27. Toca `langgraph.json`, `A2A_GRAFOS_LOCALES`, las fichas y
+  la documentación: barato de decidir, caro de hacer a medias.
+
+### Durabilidad de los hilos de cada agente
+
+- **Qué:** que el contexto interno de cada agente sobreviva un reinicio.
+- **Por qué:** hoy `langgraph dev` los guarda en memoria. La memoria **durable** del coordinador y del
+  store ya está en PostgreSQL; esto es lo que falta.
+- **Quién lo pidió:** Ezequiel, 2026-11-27. Requeriría `langgraph up` con Docker: más pesado, y habría
+  que evaluar si se justifica.
+
+### Canal de correo entrante
+
+- **Qué:** que alguien le escriba al recetario y el agente conteste (IMAP → coordinador → respuesta).
+- **Por qué:** el buzón ya recibe, pero nadie lee la bandeja.
+- **Quién lo pidió:** surgió al crear el buzón · Ezequiel, 2026-11-29. Es funcionalidad nueva, no
+  configuración.
+
+---
+
+## Ya hecho
+
+| Entrada | Dónde quedó | Fecha |
+|---|---|---|
+| Toda la persistencia en PostgreSQL (checkpointer **y** store) | [`ADR-0002`](decisiones/ADR-0002-persistencia-unica-postgresql.md) · registro 0002 | 2026-11-29 |
+| Config, usuarios y catálogo fuera de SQLite | [`ADR-0002`](decisiones/ADR-0002-persistencia-unica-postgresql.md) · registro 0002 | 2026-11-29 |
+| Administrador del catálogo, usuarios y claves | registro 0003 | 2026-11-29 |
+| Buzón propio `recetario@etmk.cl` | registro 0003 | 2026-11-29 |
+| Rebrand del `administrador` y del prompt de `cocinachilena` | registro 0007 | 2026-11-29 |
+| Un solo usuario y clave para las tres aplicaciones | registro 0003 | 2026-11-29 |
+
+## Descartado
+
+*(Vacío. Nada se ha descartado todavía con motivo explícito. El «fuera de alcance» de la*
+*[especificación](requerimientos/especificacion.md) §10 también está vacío y espera al PM: es lo que*
+*evita que alguien complete en seis meses algo que se decidió no construir.)*

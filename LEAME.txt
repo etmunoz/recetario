@@ -102,7 +102,7 @@ ARCHIVOS RELEVANTES (rutas)
 ---------------------------
   Documentación principal:
     README.md .............. visión, integrantes/aportes, cómo instalar/levantar/probar
-    PLAN.md ................ plan maestro del proyecto (qué se conserva, qué se poda)
+    plan_scaffold_20261127_1135.md ................ plan maestro del proyecto (qué se conserva, qué se poda)
     AGENTS.md .............. arquitectura y reglas de trabajo del sistema
     ARQUITECTURA.txt ....... diagrama de arquitectura en texto (ASCII): visión rápida
     docs/ARQUITECTURA.md ... diagrama técnico (vivo, Mermaid): componentes, flujos, fuentes

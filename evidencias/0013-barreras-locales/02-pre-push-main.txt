@@ -1,0 +1,14 @@
+# pre-push-proyecto, alimentado como lo hace git: <ref local> <sha> <ref remoto> <sha>
+  push a main                       -> salida 1 (esperado 1)
+  push a rama de trabajo            -> salida 0 (esperado 0)
+  excepcion declarada               -> salida 0 (esperado 0)
+  varias refs, una es main          -> salida 1 (esperado 1)
+  stdin vacio                       -> salida 0 (esperado 0)
+
+# El mensaje:
+[0;31m[pre-push] PUSH FRENADO -- apunta a una rama protegida.[0m
+
+  La regla §8 de este proyecto: todo cambio entra por pull request. A main se llega
+  FUSIONANDO el PR, no empujando.
+
+  Si lo que querias era publicar tu rama:

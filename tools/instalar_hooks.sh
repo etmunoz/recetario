@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# --8<-- encabezado-grupo
+# Archivo: tools/instalar_hooks.sh
+# Objetivo: Dejar los hooks activos en ESTE clon. Hay que correrlo una vez por clon.
+# Proyecto: Recetario para Servicios de Catering.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# --8<-- fin-encabezado-grupo
+#
+# POR QUE HACE FALTA CORRERLO A MANO
+# `core.hooksPath` vive en .git/config, que NO se versiona: un clon recien hecho de esta
+# repo no tiene NINGUN hook activo -- ni el revisor de secretos, ni el de rama protegida,
+# ni la suite antes del push. Y git no ejecuta nada al clonar, por diseno (si lo hiciera,
+# clonar una repo ajena seria ejecutar su codigo).
+#
+# No hay forma de automatizarlo. Lo que si se puede es que la falta NO pase inadvertida:
+# deploy/deploy_local_a_vps.sh se niega a desplegar si los hooks no estan instalados.
+#
+# Uso:  bash tools/instalar_hooks.sh
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+echo "Instalando los hooks en este clon ($(pwd))"
+
+git config core.hooksPath .githooks
+echo "  ok  core.hooksPath = .githooks"
+
+# Python: el revisor de secretos necesita >=3.10. En este proyecto es el del venv.
+if [ -x .venv/bin/python ]; then
+    git config ingenieria.python "$(pwd)/.venv/bin/python"
+    echo "  ok  ingenieria.python = .venv/bin/python ($(.venv/bin/python -V 2>&1))"
+else
+    echo "  !!  no hay .venv/bin/python todavia. Crea el entorno y vuelve a correr esto,"
+    echo "      o el revisor de secretos quedara en NO SE y el commit se detendra."
+fi
+
+# Segundo motor del revisor de secretos: el del manual central (ruta de ESTA maquina).
+REVISOR=$(ls -d "$HOME"/.claude/plugins/cache/etmunoz/ingenieria/*/herramientas/seguridad/revisar_secretos.py 2>/dev/null | sort -V | tail -1 || true)
+if [ -n "$REVISOR" ]; then
+    git config ingenieria.revisor "$REVISOR"
+    echo "  ok  ingenieria.revisor = ${REVISOR##*/ingenieria/}"
+else
+    echo "  !!  no encontre revisar_secretos.py del manual central. Instala el plugin"
+    echo "      'ingenieria@etmunoz' o declaralo: git config ingenieria.revisor <ruta>"
+fi
+
+# Rutas que este proyecto nunca versiona (el hook lo recuerda en cada commit si falta).
+# Este es el valor que el proyecto declaro, no uno generico: credenciales/ tiene las
+# claves, logs/ y data/ son salidas y datos locales. Si cambia, cambia ACA -- este script
+# es la unica fuente de ese valor para un clon nuevo.
+RUTAS="credenciales, logs, data"
+git config ingenieria.rutas-prohibidas "$RUTAS"
+echo "  ok  ingenieria.rutas-prohibidas = $RUTAS"
+
+echo
+echo "Comprobacion: los hooks estan donde git los va a buscar"
+for h in pre-commit pre-push post-commit pre-commit-proyecto pre-push-proyecto; do
+    if [ -x ".githooks/$h" ]; then echo "  ok     $h"
+    elif [ -e ".githooks/$h" ]; then echo "  FALTA  $h sin bit de ejecucion (git lo omite EN SILENCIO)"
+    else echo "  FALTA  $h"; fi
+done
+echo
+echo "Listo. Lo que queda activo en este clon:"
+echo "  - no entra un secreto al historial (pre-commit)"
+echo "  - no se commitea ni se empuja a main: todo por PR (pre-commit-proyecto / pre-push-proyecto)"
+echo "  - la suite corre antes de cada push (pre-push)"

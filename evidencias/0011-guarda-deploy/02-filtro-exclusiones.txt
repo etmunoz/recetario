@@ -1,0 +1,12 @@
+# Filtro de exclusiones, extraido del script REAL (sed del propio archivo), no copiado
+$ bash probar_filtro.sh  # 10 casos
+  ok   docs/roadmap.md -> sube
+  ok   src/canales/admin.py -> sube
+  ok   resultados/0010_estructura.md -> excluido
+  ok   evidencias/x.png -> excluido
+  ok   credenciales/claves.md -> excluido
+  ok   .env -> excluido
+  ok   data/recetas_cl.sqlite -> excluido
+  ok   src/__pycache__/a.pyc -> excluido
+  ok   prompts_ejecutados/0011.md -> excluido
+  ok   deploy/deploy_local_a_vps.sh -> sube

@@ -1,0 +1,6 @@
+# !hook de proyecto: detecta que el pre-commit ya no invoca el control propio
+$ (con la llamada presente)
+  ok: la llamada esta
+
+$ (simulando un pre-commit del manual que la perdio)
+  detectado: el pre-commit ya NO invoca pre-commit-proyecto

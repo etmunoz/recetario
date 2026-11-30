@@ -11,7 +11,7 @@
 TODA la persistencia del proyecto usa este motor (memoria conversacional, almacén de config, estado de
 la clave Gemini, usuarios del login y catálogo de recetas): los datos viven en **PostgreSQL** (`PG_DSN`)
 y, si la CONEXIÓN falla, se degrada a **SQLite `:memory:`** (volátil) para que el sistema siga operando
-—sin persistir— hasta que Postgres vuelva. Es la *tolerancia total* de `PLAN.md` §3.5.
+—sin persistir— hasta que Postgres vuelva. Es la *tolerancia total* de `plan_scaffold_20261127_1135.md` §3.5.
 
 Uso:
 

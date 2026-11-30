@@ -132,7 +132,7 @@ recetas; el administrador lo impide y las nombra.* *(observado, sin revisar)*
 
 🚧 **Vacío a propósito: no hay nada decidido todavía.** Es el primer hueco que el PM tiene que llenar,
 porque es lo que evita que alguien «complete» en seis meses algo que se descartó a propósito. Los
-candidatos naturales están en [`docs/MEJORAS_FUTURAS.md`](../MEJORAS_FUTURAS.md) y en el §9 de
+candidatos naturales están en [`docs/MEJORAS_FUTURAS.md`](../../docs/roadmap.md) y en el §9 de
 [`analisis.md`](../../analisis.md), pero **ninguno es una decisión mientras el PM no lo diga**.
 
 ## 11. Preguntas abiertas y supuestos
@@ -143,7 +143,7 @@ candidatos naturales están en [`docs/MEJORAS_FUTURAS.md`](../MEJORAS_FUTURAS.md
    versionado; el sistema todavía no tiene ese concepto.
 3. **¿El sistema debe poder *recibir* correo** y que el agente conteste, o alcanza con enviar?
 4. **Supuesto a confirmar:** que el alcance sigue siendo cocina chilena y no «recetas del mundo», que
-   `PLAN.md` §8 deja como idea.
+   `plan_scaffold_20261127_1135.md` §8 deja como idea.
 
 ## Historial de cambios
 

@@ -1,0 +1,10 @@
+# Medicion: la branch protection rule tiene costo (consulta de solo lectura)
+$ gh api repos/etmunoz/recetario --jq '.private, .visibility'
+true
+private
+
+$ gh api repos/etmunoz/recetario/branches/main/protection
+{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","documentation_url":"https://docs.github.com/rest/branches/branch-protection#get-branch-protection","status":"403"}gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)
+
+$ gh api repos/etmunoz/recetario/rulesets
+{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","documentation_url":"https://docs.github.com/rest/repos/rules#get-all-repository-rulesets","status":"403"}gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)

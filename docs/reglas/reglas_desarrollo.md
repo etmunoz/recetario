@@ -116,7 +116,7 @@ suite. Cuando se agreguen, entran a `.githooks/comprobaciones` **y a esta secci�
 | `tools/` | Herramientas de operación: migración, reseteo de claves, fichas, carga RAG |
 | `tests/` | Suite hermética. Fixtures compartidas en `conftest.py` |
 | `deploy/` | Units systemd, plantilla de `/etc/recetario.env` y guías |
-| ❌ `docs/planes/`, `docs/revisiones/` | **No se construyen**: este proyecto usa la bitácora de tres patas (§10.1) |
+| `docs/planes/`, `docs/revisiones/` | Mecanismo de planificación y revisión. `planes/historicos/` ya tiene el plan del scaffold; la parte activa espera el primer trabajo de varias sesiones (§10.1) |
 
 **Dos reglas sobre esta tabla:** lo que se decidió no construir se lista con su motivo, y **lo que
 todavía no existe se marca** — la marca se quita cuando el código existe **y fue verificado**.
@@ -149,7 +149,7 @@ todavía no existe se marca** — la marca se quita cuando el código existe **y
 
 Todo archivo que admita comentarios lleva, al inicio: **Archivo**, **Objetivo**, **Grupo del curso**,
 **Creación** y **Última modificación**, con fecha `yyyymmdd HHMM` en hora de Santiago. El formato
-exacto por tipo de archivo está en [`CONVENCIONES.md`](../../CONVENCIONES.md) §1.
+exacto por tipo de archivo está en [`convenciones.md`](convenciones.md) §1.
 
 > **🚧 Sin mecanismo que lo verifique.** `tools/aplicar_encabezados.py` **daña archivos**: reemplaza el
 > `Objetivo` escrito a mano por uno genérico y borra líneas. **No se corre hasta arreglarlo.** Hoy el
@@ -256,6 +256,116 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 - **No se usa `--no-verify`.** Si un hook frena algo legítimo, se declara el motivo donde el hook lo
   lee, no se lo saltea.
 
+### 8.1 El flujo de trabajo, en tres ciclos
+
+Lo fijó el PM el 2026-11-29. **El commit de la rama de trabajo va antes del PR** —un PR es una
+comparación entre ramas, así que no existe nada que revisar hasta que el commit está empujado— y el
+commit **no** es el final: hay uno antes de la revisión y otro después de cada ronda.
+
+**Ciclo 1 — preparar**
+
+| # | Paso | Qué lo cierra |
+|---|---|---|
+| 1 | **editar** | el cambio escrito |
+| 2 | **probar** | la suite corrida, con su cifra real |
+| 3 | **reparar** | lo que la prueba encontró, antes de seguir |
+| 4 | **documentar** | bitácora de tres patas (§10) + lo que el cambio toque |
+| 5 | **commit** en la rama | `git log -1` **comprobado**, no supuesto |
+| 6 | **push** de la rama | la rama confirmada en `origin` |
+
+**Ciclo 2 — revisar. Se repite completo por cada ronda de revisión.**
+
+| # | Paso | Qué lo cierra |
+|---|---|---|
+| 7 | **abrir el PR** | el PR creado, diciendo con qué se verificó |
+| 8 | **analizar** | la observación entendida, no solo leída |
+| 9 | **implementar** | lo que la revisión pidió |
+| 10 | **probar** | otra vez, sobre lo nuevo — no se hereda el verde anterior |
+| 11 | **reparar** | lo que esta prueba encontró |
+| 12 | **documentar** | **bitácora de tres patas con número propio** — ver abajo |
+| 13 | **commit** + **push** | la rama al día en `origin`; vuelve al 8 si hay otra ronda |
+
+**Ciclo 3 — cerrar**
+
+| # | Paso | Qué lo cierra |
+|---|---|---|
+| 14 | **fusionar** | `main` con el cambio, por el PR |
+| 15 | **desplegar** | `deploy/deploy_local_a_vps.sh` |
+| 16 | **reiniciar** | los `recetario-*` que el cambio toque |
+| 17 | **verificar** | el servicio **respondiendo**, no el `rsync` diciendo OK |
+
+**El `documentar` del ciclo 2 es bitácora completa, no una nota al margen.** Lo fijó el PM: esto es
+una tarea de universidad, y **las observaciones del PM en la revisión son prompts**. Así que cada
+ronda lleva su propio `prompts_ejecutados/NNNN` + `resultados/NNNN` + `evidencias/NNNN-*`, con número
+correlativo nuevo — no se amplía el registro del ciclo 1. El motivo es el de siempre: la ruta tiene
+que quedar visible para los profesores (constitución §2), y una revisión que cambió el diseño sin
+dejar registro hace que el resultado no se pueda explicar.
+
+**Las cuatro cosas que este orden protege:**
+
+- **Probar y reparar van antes de documentar.** Documentar algo que todavía no funciona produce
+  documentación que miente, y eso es más caro de corregir que el código.
+- **La revisión tiene su propio ciclo.** Tratar el PR como un paso único supone que revisar no
+  produce trabajo. Produce: hay que analizarlo, implementarlo, y **volver a probar** — el verde del
+  ciclo 1 no cubre lo que se escribió después.
+- **El commit va antes del despliegue.** La VPS no debe correr código que no exista en un commit
+  publicado: si se rompe, no hay nada contra lo que comparar ni nada que revertir.
+- **Verificar es un paso, no una formalidad.** Es el que faltaba el 2026-11-29.
+
+- **`deploy/deploy_local_a_vps.sh` se niega** si hay cambios sin commitear entre los archivos que
+  subiría, o si el commit actual no está en `origin`. El escape (`--permitir-sucio`) existe para una
+  emergencia, hay que escribirlo, y avisa en pantalla qué sube sin commitear. Además deja en la VPS
+  `recetario/.desplegado` con el commit y la fecha, para poder auditar qué corre sin adivinar.
+- **Una sola lista de exclusiones** dentro del script, usada por el `rsync` *y* por el control de
+  limpieza. Mantener dos listas es como se cuela un archivo que no debía subir: ya pasó con
+  `credenciales/`, que no se excluía porque la lista seguía nombrando la carpeta vieja.
+- **A `main` no se commitea ni se empuja: lo frenan dos hooks propios.**
+  `.githooks/pre-commit-proyecto` frena el commit; `.githooks/pre-push-proyecto` frena el push, que
+  es el paso que de verdad publica. Los dos aceptan `RECETARIO_PERMITIR_MAIN=1` como excepción
+  deliberada, que hay que escribir y avisa en pantalla. La lógica vive **aparte** de los hooks del
+  manual central, porque esos se sobrescriben al actualizarlo, y la comprobación
+  `!hooks de proyecto` falla si una actualización se lleva la invocación.
+
+- **El PM decidió que los colaboradores entren con `Triage`, no `Write`** (2026-11-29), para que no
+  puedan empujar y trabajen por *fork* + PR. **No se pudo aplicar:** la API responde *«You can only
+  give write access to user-owned repositories»* (422) — los roles `triage` y `maintain` existen solo
+  en repositorios de **organización**, no en uno personal. En esta repo un colaborador tiene `write`
+  o no está.
+
+  **Decisión del PM (2026-11-29), con las tres salidas ya medidas: se deja `write`.** No se paga
+  GitHub Pro ni se transfiere la repo a una organización — mover la repo cambiaría su URL, y los
+  profesores pueden tener ya el enlace. **El PM hace los push a `main`**, según lo acordado con
+  Gustavo y Fabio.
+
+  > **Esto es un acuerdo entre personas, no un control técnico, y hay que leerlo así:** `hbkfabio` y
+  > `guswolf-007` tienen `write`, así que **técnicamente pueden empujar a `main`**. Nada del lado del
+  > servidor lo impide. Lo único que queda son los dos hooks locales, y **solo en los clones donde se
+  > corrió `tools/instalar_hooks.sh`** — de ahí que el instalador sea la sexta regla dura de
+  > `AGENTS.md` y no una recomendación. Las tres salidas con su precio están en
+  > [`resultados/0013`](../../resultados/0013-barreras-locales.md) §7, por si el acuerdo deja de
+  > alcanzar.
+
+  > **El control de servidor no se puede tener hoy, y está medido.** La API de GitHub responde
+  > *«Upgrade to GitHub Pro or make this repository public to enable this feature»* (403) tanto para
+  > *branch protection* como para *rulesets*: la repo es privada y la cuenta no es Pro. Se decidió no
+  > pagar. Consecuencia que hay que asumir: **las dos barreras son locales**, así que protegen solo
+  > en los clones donde los hooks están instalados.
+
+- **En un clon nuevo se corre `bash tools/instalar_hooks.sh`, una vez.** `core.hooksPath` vive en
+  `.git/config`, que no se versiona: un clon recién hecho no tiene **ningún** hook, y nada lo avisa.
+  Git no ejecuta nada al clonar, por diseño. Por eso `deploy/deploy_local_a_vps.sh` **se niega** si
+  los hooks no están puestos: es la única puerta que se usa siempre y puede notarlo.
+
+- **Los pasos dependientes se encadenan con `&&`, nunca con `;` ni en líneas sueltas.** Un paso que
+  depende del anterior no se ejecuta si el anterior falló.
+
+  > **Trampa que ya costó (2026-11-29):** se encadenó `commit; push; deploy` en una sola corrida. Un
+  > hook frenó el commit, la cadena siguió igual, y la VPS quedó con el árbol de trabajo sin commitear
+  > mientras `git log` seguía mostrando el commit anterior. Peor: se reportó el despliegue como
+  > exitoso sin comprobar que el commit existiera. De ahí salen tres reglas: el `&&`, el control
+  > dentro del script —porque uno que depende de que el operador se acuerde no es un control— y
+  > **comprobar `git log -1` después de commitear, antes de decir que está hecho**.
+
 ---
 
 ## 9. Seguridad
@@ -302,13 +412,26 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 
 ## 10. Planes, Revisiones y Documentación
 
-### 10.1. La bitácora de tres patas (reemplaza planes y walkthroughs)
+### 10.1. Dos mecanismos distintos que NO se mezclan
 
-> **Divergencia deliberada respecto del manual central**, que pide `docs/planes/` y `docs/revisiones/`.
-> Este proyecto usa una bitácora correlativa que cumple la misma función y agrega una tercera pata —la
-> prueba— que el manual no exige. Es **más** estricta, y es requisito del curso.
+> **Esto se escribió mal en la primera versión de este documento** —decía que la bitácora «reemplaza
+> planes y walkthroughs»— y el PM lo corrigió. Son cosas distintas y confundirlas corrompe la entrega
+> del curso.
 
-Cada cambio deja **tres cosas**, con el mismo número y slug:
+| Mecanismo | Qué cierra | Dónde vive |
+|---|---|---|
+| **Bitácora del curso** | Un **prompt**: la instrucción, su salida y su prueba | `prompts_ejecutados/` · `resultados/` · `evidencias/` |
+| **Plan y walkthrough** | Un **trabajo planificado**: lo que se va a hacer, y lo que se hizo y se validó | `docs/planes/` · `docs/revisiones/` |
+
+Un `resultado` responde «¿qué salió de esta instrucción?». Un walkthrough responde «¿qué se hizo del
+plan, qué se probó y con qué resultado?». **Un trabajo que abarca varias sesiones necesita un plan**,
+porque el registro de la bitácora se escribe al final y mientras tanto no hay dónde ver el avance.
+
+**Los dos aplican.** Hoy el proyecto usa el primero en todo cambio, y el segundo todavía no: no ha
+habido trabajo planificado de varias sesiones. El primero que lo sea —la entrada *Próximo* de la
+[hoja de ruta](../roadmap.md)— abre `docs/planes/` con su plan y cierra con su walkthrough.
+
+**La bitácora del curso**, obligatoria en todo cambio, deja **tres cosas** con el mismo número y slug:
 
 | Carpeta | Qué guarda |
 |---|---|
@@ -316,7 +439,7 @@ Cada cambio deja **tres cosas**, con el mismo número y slug:
 | `resultados/NNNN-slug.md` | Qué se hizo: archivos tocados, decisiones, verificación, estado y pendientes |
 | `evidencias/NNNN-slug/` | **La prueba**: salidas literales de comandos reproducibles |
 
-El detalle está en [`CONVENCIONES.md`](../../CONVENCIONES.md) §2 y
+El detalle está en [`convenciones.md`](convenciones.md) §2 y
 [`evidencias/README.md`](../../evidencias/README.md). **Un cambio sin su evidencia no está terminado**,
 y el `pre-push` lo comprueba.
 

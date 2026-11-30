@@ -1,0 +1,12 @@
+# El commit ocurrio: HEAD comprobado, no supuesto
+$ git log --oneline -3
+ea36461 estructura(recetario): docs/ a la estructura estandar y el deploy se niega a subir lo no commiteado
+f237c60 constitucion(recetario): los siete principios, decididos por el PM
+819a63e ingenieria(recetario): paso 3 — las reglas de desarrollo del proyecto
+
+$ git rev-parse --abbrev-ref HEAD
+estructura-paso4-y-guarda-deploy
+
+# main sigue en f237c60: el trabajo esta en la rama, no commiteado directo
+$ git rev-parse --short main
+f237c60
