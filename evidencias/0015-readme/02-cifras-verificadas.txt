@@ -1,0 +1,10 @@
+# Tabla Cifra | Comando: el verificador la corre y compara
+$ verificar_cifras.py README.md
+
+5 cifras en 1 documentos: 5 verificadas, 0 discrepan, 0 mal formadas, 0 no verificables.
+Todas las cifras declaradas coinciden con su comando.
+
+# Una fila se quito despues de que el verificador la marcara:
+#   'afirma 14, el comando devuelve 15' -- el propio commit agregaba el registro 0015.
+#   Esa cifra discreparia en CADA commit de bitacora, y un control que avisa de mas
+#   es el que se aprende a ignorar. Se quito la fila y se declaro la omision.

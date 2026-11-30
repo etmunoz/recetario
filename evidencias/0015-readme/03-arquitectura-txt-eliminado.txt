@@ -1,0 +1,17 @@
+# ARQUITECTURA.txt eliminado: antes se comprobo que sus 26 piezas estan en el .md
+# (las 6 que 'faltaban' eran acentos: el .txt escribe sin tilde, el .md con)
+  ok  «Configuracion» -> en el .md como: src/config
+  ok  «Coordinacion» -> en el .md como: coordinador
+  ok  «FRONTEND WEB» -> en el .md como: BFF
+  ok  «Monitorizacion» -> en el .md como: Monitor
+  ok  «Registro de eventos» -> en el .md como: eventos
+  ok  «Trazabilidad» -> en el .md como: traza
+
+# Referencias vivas al archivo eliminado:
+  !! VIVO Y ROTO: prompts_ejecutados/0015-readme.md
+  historia congelada: resultados/0015-readme.md
+  historia congelada: resultados/0002-persistencia-postgresql.md
+  historia congelada: resultados/0001-scaffold-recetario.md
+  historia congelada: evidencias/0005-puntero/enlaces-verificados.txt
+  historia congelada: evidencias/0015-readme/03-arquitectura-txt-eliminado.txt
+  prosa que explica el borrado: docs/adopcion_ingenieria.md

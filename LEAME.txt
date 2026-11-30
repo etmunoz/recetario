@@ -104,7 +104,8 @@ ARCHIVOS RELEVANTES (rutas)
     README.md .............. visión, integrantes/aportes, cómo instalar/levantar/probar
     plan_scaffold_20261127_1135.md ................ plan maestro del proyecto (qué se conserva, qué se poda)
     AGENTS.md .............. arquitectura y reglas de trabajo del sistema
-    ARQUITECTURA.txt ....... diagrama de arquitectura en texto (ASCII): visión rápida
+    docs/ARQUITECTURA.md ... arquitectura técnica: el documento VIVO y único. El diagrama
+                            ASCII de orientación rápida está en el README.md.
     docs/ARQUITECTURA.md ... diagrama técnico (vivo, Mermaid): componentes, flujos, fuentes
     docs/APRENDIZAJES.md ... aprendizajes acumulados del proyecto
     docs/decisiones/ADR-0001-memoria-corto-plazo.md ... decisión de memoria del coordinador

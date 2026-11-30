@@ -106,8 +106,15 @@ arquitectura del Agente Auditor. No es un documento más: **reordena tres pasos 
 - **La bitácora de tres patas** (`prompts_ejecutados/` · `resultados/` · `evidencias/`). Es **más**
   estricta que el estándar y el PM la declaró obligatoria. Se conserva tal cual.
 - **`analisis.md` en la raíz** en vez de bajo `docs/`. Decisión explícita del PM.
-- **`LEAME.txt` y `ARQUITECTURA.txt` en texto plano.** Son para entrega del curso; conviven con sus
-  equivalentes en Markdown.
+- **`LEAME.txt` en texto plano.** Es para entrega del curso; convive con el `README.md`. El PM pidió
+  **declararlo** en el README para que nadie lo edite creyendo que es la fuente.
+
+  > **`ARQUITECTURA.txt` se eliminó en el paso 5** (2026-11-29), por decisión del PM: *«hay que dejar
+  > uno»*. Era la cuarta copia de la arquitectura —README, `docs/ARQUITECTURA.md`, `AGENTS.md` y
+  > ella— y la más propensa a quedar vieja, porque la regla 9 de `AGENTS.md` solo obliga a actualizar
+  > `docs/ARQUITECTURA.md`. Antes de borrarla se comprobó que **las 26 piezas que nombraba están en
+  > `docs/ARQUITECTURA.md`**, así que no se perdió contenido; y su propósito —ver el sistema sin
+  > renderizador— lo cubre el diagrama ASCII que el README conserva.
 
 ## Paso 2 · Higiene — qué se encontró y qué quedó pendiente
 
@@ -235,7 +242,7 @@ y `docs/MEJORAS_FUTURAS.md` → `docs/roadmap.md`, ambos el 2026-11-30.
 - [x] 2. `higiene` — *2026-11-29*
 - [x] 3. `reglas` — *2026-11-29*
 - [x] 4. `estructura` — *2026-11-30*
-- [ ] 5. `readme-proyecto`
+- [x] 5. `readme-proyecto` — *2026-11-29*
 - [ ] 6. `manuales`
 - [ ] 7. `auditoria`
 - [ ] 8. `seguridad`

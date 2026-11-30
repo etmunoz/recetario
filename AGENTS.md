@@ -70,7 +70,7 @@ Seis reglas duras. Las seis salen de algo que ya pasó o que ya costó caro.
 | Reglas de desarrollo | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) · convenciones de forma en [`convenciones.md`](docs/reglas/convenciones.md) |
 | Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
 | Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |
-| Arquitectura técnica (viva) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · vista rápida en [`ARQUITECTURA.txt`](ARQUITECTURA.txt) |
+| Arquitectura técnica (viva) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — **la única**; el diagrama ASCII de orientación rápida está en el [`README.md`](README.md) |
 | Decisiones tomadas | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 y ADR-0002 |
 | Plan de origen y backlog | [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) · [`docs/MEJORAS_FUTURAS.md`](docs/roadmap.md) |
 | Gotchas que ya costaron horas | [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) |

@@ -1,0 +1,29 @@
+# Los 22 enlaces relativos del README
+  ok    .env.example
+  ok    AGENTS.md
+  ok    AGENTS.md
+  ok    AGENTS.md
+  ok    LEAME.txt
+  ok    analisis.md
+  ok    deploy/CHECKLIST-ACTIVACION.md
+  ok    deploy/README-RECETARIO.md
+  ok    docs/APRENDIZAJES.md
+  ok    docs/ARQUITECTURA.md
+  ok    docs/adopcion_ingenieria.md
+  ok    docs/decisiones/
+  ok    docs/planes/historicos/
+  ok    docs/reglas/convenciones.md
+  ok    docs/reglas/reglas_desarrollo.md
+  ok    docs/requerimientos/constitucion.md
+  ok    docs/requerimientos/especificacion.md
+  ok    docs/roadmap.md
+  ok    evidencias/
+  ok    evidencias/0011-guarda-deploy/
+  ok    prompts_ejecutados/
+  ok    resultados/
+
+# Las 4 anclas internas, contra los titulos reales
+  ok  README #alcance-y-límites
+  ok  README #pruebas
+  ok  AGENTS #lo-mínimo-...
+  ok  AGENTS #reglas-de-ingeniería

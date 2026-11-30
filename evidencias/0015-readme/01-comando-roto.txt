@@ -1,0 +1,27 @@
+# El comando de pruebas del README estaba ROTO
+# README decia: uv run --with pytest pytest tests/test_tarea2.py -q
+$ ls tests/test_tarea2.py
+ls: tests/test_tarea2.py: No such file or directory
+
+# Los 16 archivos de prueba que SI existen:
+tests/test_agente_administrador.py
+tests/test_ajustes_48a.py
+tests/test_base.py
+tests/test_bd_recetas.py
+tests/test_coordinador.py
+tests/test_descubre_mcp.py
+tests/test_guardrails.py
+tests/test_guardrails_auth_48.py
+tests/test_interop_a2a.py
+tests/test_interop_sendmessage_51.py
+tests/test_mcp_langchain.py
+tests/test_persistencia_postgres.py
+tests/test_resiliencia_a2a.py
+tests/test_robustez_a2a_48.py
+tests/test_salida_y_allowlist.py
+tests/test_seguridad_48b.py
+
+# El comando nuevo, corrido de verdad:
+$ uv run pytest -q
+...........ssssss                                                        [100%]
+151 passed, 10 skipped in 4.63s
