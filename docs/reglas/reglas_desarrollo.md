@@ -334,6 +334,12 @@ dejar registro hace que el resultado no se pueda explicar.
   > una barra. Se probó antes de proponerlo. Con `git ls-files` la pregunta se invierte: ya no es
   > «qué ignorado podría colarse» sino «cuál de los versionados NO va», que es la bitácora.
 
+- **El filtro del lado de la VPS se GENERA desde la lista**, no se escribe a mano. Es la tercera vez
+  que «dos listas que deberían decir lo mismo» muerde en este proyecto, y la más irónica: el aviso de
+  diferencias tenía su propio filtro escrito a mano —`-not -name '.env*'`, un glob— mientras la lista
+  declara `.env` y `.env.local` exactos. Resultado: `.env.example` se reportaba como «falta en la VPS»
+  estando ahí. **Dos listas divergentes dentro del control hecho para detectar divergencias.**
+
 - **El aviso de diferencias mira LAS DOS direcciones.** Impedir que la VPS tenga de más no impide que
   le falte. Al agregar la segunda dirección apareció que `.env.example` estaba versionado, no
   excluido, y **no estaba en la VPS**: el aviso viejo no podía verlo porque solo preguntaba «¿está
