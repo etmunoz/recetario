@@ -2,7 +2,7 @@
 > **Archivo:** `docs/roadmap.md`
 > **Objetivo:** Hoja de ruta del Recetario — hacia dónde va el sistema, con el motivo y quién lo pidió
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261130 0030 · **Última modificación:** 20261130 1456
+> **Creación:** 20261130 0030 · **Última modificación:** 20261130 1500
 <!--/encabezado-grupo-->
 
 # Hoja de ruta — `Recetario para Servicios de Catering`
@@ -228,3 +228,24 @@ comprobación se hizo a mano justamente porque no existía.
 de pasar en verde, que es el modo de falla que enseña a ignorar el hook entero. Y extraer el bloque
 con una expresión regular sobre el `.py` es frágil: conviene importar el módulo y leer la constante
 de la página, que es lo que se sirve de verdad.
+
+## Un juego de consultas contra el modelo real, para los cambios de prompt
+
+**Qué:** una decena de preguntas con su respuesta esperada —*«¿el mote con huesillo es sin gluten?»* →
+debe decir que **no**; *«qué lleva el charquican»* → debe encontrar **Charquicán**; una pregunta
+genuinamente fuera de alcance → debe rechazarse— corridas contra el modelo real, a mano, antes de
+desplegar un cambio que toque un `prompts.py`.
+
+**Por qué:** las reglas del prompt **no tienen ninguna comprobación**. Ni la suite, ni CI, ni los
+hooks miran ahí. El 2026-11-30 el agente contestó *«Eso no es de cocina chilena»* a una consulta de
+alérgeno sobre una receta de su propio catálogo: el dato estaba bien, la herramienta devolvía la
+respuesta correcta, y el defecto vivía en una frase del prompt que nadie podía ver fallar. **Lo
+encontró el PM probando a mano en producción**, que es el peor lugar para encontrarlo.
+
+**Quién lo pidió:** sale de ese defecto (bitácora 0030), no de una petición del PM.
+
+**Lo que hay que saber antes de empezar:** esto **cuesta dinero** —son llamadas reales a Gemini— y es
+**no determinista**: la misma pregunta puede dar dos redacciones distintas. Así que no puede ser una
+comprobación del `pre-push` que falle por una palabra: se verifica el **hecho** (¿dijo que no es sin
+gluten?), no el texto. Y conviene que lo dispare una persona, no un hook, para que el gasto sea una
+decisión y no un efecto secundario de hacer push.

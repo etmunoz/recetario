@@ -1,0 +1,30 @@
+=== LO QUE PASO EN PRODUCCION (2026-11-30) ===
+
+  Usuario : «el mote con huesillo es sin gluten?»
+  Agente  : «[Agente de Cocina Chilena] Eso no es de cocina chilena.»
+
+  El supervisor ruteo BIEN. El motivo que mostro el panel:
+    «La pregunta sobre si el mote con huesillo es sin gluten corresponde al Agente de
+     Cocina Chilena por tratar restricciones alimentarias y recetas tradicionales.»
+
+=== EL DATO QUE LA HERRAMIENTA DEVUELVE, SI SE LA LLAMA ===
+
+  nombre                       = 'Mote con huesillo'
+  sin_gluten                   = 'no'
+  alergenos_declarados         = ['gluten', 'sulfitos']
+  dato_de_alergenos_completo   = True
+
+  Y la receta esta en el catalogo: aparece en la lista vegetariana a $372 por persona.
+
+=== LA CAUSA ===
+
+  La ultima regla del prompt decia:
+    «Si te preguntan algo que no es de cocina chilena (o una parte de la pregunta no lo
+      es), dilo en una frase y no lo respondas»
+
+  La respuesta del agente es esa frase LITERAL. El modelo clasifico mal la pregunta y
+  no consulto el catalogo antes de negarse, pese a que la primera regla dice «usa
+  SIEMPRE las herramientas antes de responder».
+
+  Contribuyo tambien la regla de al lado: «no des consejos dieteticos ni medicos».
+  «¿Es sin gluten?» se parece a una pregunta de dieta, y nada decia que no lo es.
