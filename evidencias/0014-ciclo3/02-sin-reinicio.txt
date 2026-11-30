@@ -1,0 +1,18 @@
+# Por que NO se reinicio: el unico cambio en src/ es un docstring
+$ git diff --stat f237c60..main -- src/ tools/ deploy/
+ deploy/deploy_local_a_vps.sh | 118 +++++++++++++++++++++++++++++++++++++++----
+ src/memoria/almacen.py       |   2 +-
+ tools/aplicar_encabezados.py |   4 +-
+ tools/guardar_evidencias.py  |   2 +-
+ tools/instalar_hooks.sh      |  64 +++++++++++++++++++++++
+ 5 files changed, 176 insertions(+), 14 deletions(-)
+
+$ git diff f237c60..main -- src/memoria/almacen.py
+ TODA la persistencia del proyecto usa este motor (memoria conversacional, almacén de config, estado de
+ la clave Gemini, usuarios del login y catálogo de recetas): los datos viven en **PostgreSQL** (`PG_DSN`)
+ y, si la CONEXIÓN falla, se degrada a **SQLite `:memory:`** (volátil) para que el sistema siga operando
+-—sin persistir— hasta que Postgres vuelva. Es la *tolerancia total* de `PLAN.md` §3.5.
++—sin persistir— hasta que Postgres vuelva. Es la *tolerancia total* de `plan_scaffold_20261127_1135.md` §3.5.
+ 
+ Uso:
+ 

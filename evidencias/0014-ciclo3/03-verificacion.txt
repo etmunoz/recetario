@@ -1,0 +1,14 @@
+# Verificacion del sistema desplegado
+  https://recetario.etmk.cl                  302
+  https://monitorrecetario.etmk.cl           200
+  https://administradorrecetario.etmk.cl     200
+  (302 de recetario -> https://recetario.etmk.cl/login)
+
+  /salud: {"estado":"ok"}
+  /agentes sin API_KEY (debe ser 401): 401
+  recetario-langgraph      active
+  recetario-fichas         active
+  recetario-api            active
+  recetario-web            active
+  recetario-monitor        active
+  recetario-admin          active
