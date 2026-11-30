@@ -1,0 +1,192 @@
+# --8<-- encabezado-grupo
+# Archivo: tools/actualizar_catalogo.py
+# Objetivo: Llevar un catálogo YA POBLADO a la semilla actual sin pisar lo que editó quien administra.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# Creación: 20261130 1430
+# Última modificación: 20261130 1430
+# --8<-- fin-encabezado-grupo
+
+"""Lleva un catálogo **ya poblado** a la semilla actual de ``bd_recetas.py``.
+
+Existe porque ``asegurar_bd()`` sólo siembra si el catálogo está **vacío**: en un servidor que ya
+tiene datos, agregar ingredientes o recetas a la semilla no cambia nada, y el sistema queda con el
+catálogo viejo sin que nada lo avise. Al 2026-11-30 la semilla pasó de 37 a 88 ingredientes y de 20
+a 64 recetas, y declaró el dato de alérgenos de todos: sin esta herramienta, nada de eso llega.
+
+**La regla que decide qué se toca, y es la importante:**
+
+- Lo que **falta**, se agrega. Ingredientes, recetas, sus cantidades, los compuestos y los sinónimos.
+- Lo que **ya existe**, NO se pisa. Ni precios, ni kcal, ni grupos: eso lo edita quien administra y
+  es su dato, no el de la semilla.
+- Los alérgenos se completan **sólo donde el estado es ``sin_dato``** — es decir, donde nadie los
+  declaró nunca. **Una declaración humana no se sobreescribe con la del agente**: si alguien marcó
+  «dato verificado» en el sitio de administración, se respeta aunque la semilla diga otra cosa, y la
+  diferencia se reporta para que una persona la mire.
+
+Por omisión **no escribe nada**: muestra el plan. Para aplicarlo hay que pedirlo con ``--aplicar``.
+
+Uso (desde la raíz del repo, con el venv y el .env del entorno que se quiere tocar):
+
+    .venv/bin/python tools/actualizar_catalogo.py              # plan, sin escribir
+    .venv/bin/python tools/actualizar_catalogo.py --aplicar    # lo aplica
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+
+def _plan(db) -> dict:  # noqa: ANN001, C901
+    """Objetivo: qué habría que cambiar para que el catálogo coincida con la semilla.
+    Entradas: db (conexión activa). Salida: dict con las listas de cada acción. **No escribe.**"""
+    from src.agente_cocinachilena import bd_recetas as bd  # noqa: PLC0415
+
+    hay_ing = {f["nombre"]: f for f in db.execute(
+        "SELECT nombre, alergenos, alergenos_estado FROM ingredientes").fetchall()}
+    hay_rec = {f["nombre"] for f in db.execute("SELECT nombre FROM recetas").fetchall()}
+    hay_comp = {(f["padre"], f["hijo"]) for f in db.execute(
+        "SELECT padre, hijo FROM ingrediente_componentes").fetchall()}
+    hay_sin = {f["sinonimo"] for f in db.execute(
+        "SELECT sinonimo FROM ingrediente_sinonimos").fetchall()}
+
+    p: dict = {"ingredientes_nuevos": [], "alergenos_a_completar": [], "declarados_que_difieren": [],
+               "recetas_nuevas": [], "componentes_nuevos": [], "sinonimos_nuevos": [],
+               "ingredientes_del_administrador": []}
+
+    for nombre in bd.CATALOGO:
+        if nombre not in hay_ing:
+            p["ingredientes_nuevos"].append(nombre)
+            continue
+        fila = hay_ing[nombre]
+        semilla = bd._alergenos_semilla(nombre)  # noqa: SLF001
+        if fila["alergenos_estado"] == bd.ESTADO_SIN_DATO:
+            p["alergenos_a_completar"].append((nombre, semilla or "(ninguno)"))
+        elif (fila["alergenos"] or "") != semilla:
+            # Alguien lo declaró a mano y no coincide con la semilla. NO se toca: se reporta.
+            p["declarados_que_difieren"].append((nombre, fila["alergenos"] or "(ninguno)",
+                                                 semilla or "(ninguno)"))
+    # Lo que existe en la base y no en la semilla lo creó quien administra: se nombra, no se borra.
+    p["ingredientes_del_administrador"] = sorted(set(hay_ing) - set(bd.CATALOGO))
+    p["recetas_nuevas"] = [n for n in bd.RECETAS if n not in hay_rec]
+    p["componentes_nuevos"] = [(pa, hi) for pa, hijos in bd.COMPONENTES.items()
+                               for hi in hijos if (pa, hi) not in hay_comp]
+    p["sinonimos_nuevos"] = [(s, i) for s, i in bd.SINONIMOS.items() if s not in hay_sin]
+    return p
+
+
+def _aplicar(db, p: dict, unir: bool = False) -> None:  # noqa: ANN001
+    """Escribe el plan. Sólo agrega lo que falta y completa alérgenos donde el estado es sin_dato.
+
+    Con `unir=True`, además **suma** a los ya declarados los alérgenos que la semilla conoce y a la
+    fila le faltan — **nunca quita ninguno**. Es la dirección segura y la misma regla del catálogo:
+    declarar de más saca un plato de un menú; declarar de menos manda a alguien al hospital. Se pide
+    explícito porque toca filas que alguien pudo haber declarado a mano."""
+    from src.agente_cocinachilena import bd_recetas as bd  # noqa: PLC0415
+
+    for nombre in p["ingredientes_nuevos"]:
+        unidad, precio = bd.INGREDIENTES[nombre]
+        db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
+                   "apto_vegetariano, apto_vegano, alergenos, alergenos_estado, ficha_proveedor) "
+                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                   (nombre, unidad, precio, *bd._params_semilla(nombre)))  # noqa: SLF001
+    for nombre, _ in p["alergenos_a_completar"]:
+        _, _, _, _, alerg, estado, ficha = bd._params_semilla(nombre)  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET alergenos=%s, alergenos_estado=%s, ficha_proveedor=%s "
+                   "WHERE nombre=%s AND alergenos_estado=%s",
+                   (alerg, estado, ficha, nombre, bd.ESTADO_SIN_DATO))
+    for nombre in p["recetas_nuevas"]:
+        porciones, desc, items = bd.RECETAS[nombre]
+        db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s)",
+                   (nombre, porciones, desc))
+        for ing, cant in items:
+            db.execute("INSERT INTO receta_items (receta, ingrediente, cantidad) VALUES (%s,%s,%s)",
+                       (nombre, ing, cant))
+    for padre, hijo in p["componentes_nuevos"]:
+        db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)", (padre, hijo))
+    for sinonimo, ingrediente in p["sinonimos_nuevos"]:
+        db.execute("INSERT INTO ingrediente_sinonimos (sinonimo, ingrediente) VALUES (%s,%s)",
+                   (sinonimo, ingrediente))
+    if unir:
+        for nombre, enbase, _ in p["declarados_que_difieren"]:
+            actuales = {a for a in enbase.split(",") if a and a != "(ninguno)"}
+            union = sorted(actuales | {a for a in bd._alergenos_semilla(nombre).split(",") if a})  # noqa: SLF001
+            db.execute("UPDATE ingredientes SET alergenos=%s, ficha_proveedor=%s WHERE nombre=%s",
+                       (",".join(union), bd._ficha_semilla(nombre), nombre))  # noqa: SLF001
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--aplicar", action="store_true",
+                    help="Escribe los cambios. Sin esto solo muestra el plan.")
+    ap.add_argument("--unir-alergenos", action="store_true",
+                    help="En los ya declarados, SUMA los alérgenos que la semilla conoce y faltan. "
+                         "Nunca quita ninguno. Es la dirección segura, pero toca filas que alguien "
+                         "pudo declarar a mano: por eso se pide explícito.")
+    args = ap.parse_args()
+
+    from src.agente_cocinachilena import bd_recetas as bd
+
+    backend = bd.asegurar_bd()
+    print(f"Catálogo en «{backend}»" + ("  (PostgreSQL, durable)" if backend == "pg" else
+                                        "  (InMem VOLÁTIL: sin PG_DSN o Postgres caído —"
+                                        " lo que se escriba se pierde al reiniciar)"))
+    if backend != "pg":
+        print("\n  OJO: esto no es el catálogo de producción. Revisa PG_DSN en el .env.")
+
+    with bd._conn() as db:  # noqa: SLF001
+        p = _plan(db)
+
+        print(f"\n{'PLAN (nada se escribió)' if not args.aplicar else 'APLICANDO'}\n" + "─" * 70)
+        print(f"  ingredientes a agregar          : {len(p['ingredientes_nuevos'])}")
+        print(f"  alérgenos a completar (sin_dato): {len(p['alergenos_a_completar'])}")
+        print(f"  recetas a agregar               : {len(p['recetas_nuevas'])}")
+        print(f"  compuestos a declarar           : {len(p['componentes_nuevos'])}")
+        print(f"  sinónimos a declarar            : {len(p['sinonimos_nuevos'])}")
+
+        if p["declarados_que_difieren"]:
+            print(f"\n  ⚠ {len(p['declarados_que_difieren'])} ingrediente(s) los declaró una persona "
+                  "y NO coinciden con la semilla.\n    NO se tocan — una declaración humana no se "
+                  "sobreescribe. Que alguien las mire:" if not args.unir_alergenos else
+                  "ya declarados con diferencias.\n    Con --unir-alergenos se les SUMA lo que falta "
+                  "(nunca se quita nada):")
+            for nombre, enbase, ensemilla in p["declarados_que_difieren"]:
+                actuales = {a for a in enbase.split(",") if a and a != "(ninguno)"}
+                union = sorted(actuales | {a for a in bd._alergenos_semilla(nombre).split(",") if a})  # noqa: SLF001
+                extra = f"  ->  {','.join(union)}" if args.unir_alergenos else ""
+                print(f"      · {nombre:<22} en la base: {enbase:<22} semilla: {ensemilla}{extra}")
+            if not args.unir_alergenos:
+                print("    (--unir-alergenos les suma lo que falta, sin quitar nada)")
+
+        if p["ingredientes_del_administrador"]:
+            print(f"\n  {len(p['ingredientes_del_administrador'])} ingrediente(s) existen en la base "
+                  "y no en la semilla (los creó quien administra).\n    No se tocan ni se borran: "
+                  + ", ".join(p["ingredientes_del_administrador"][:8]))
+
+        if args.aplicar:
+            _aplicar(db, p, unir=args.unir_alergenos)
+            print("\n✓ Aplicado.")
+        else:
+            print("\n(Nada se escribió. Agrega --aplicar para hacerlo.)")
+
+    if args.aplicar:
+        bd._SEMBRADO.clear()  # noqa: SLF001
+        with bd._conn() as db:  # noqa: SLF001
+            ing = db.execute("SELECT COUNT(*) AS n FROM ingredientes").fetchone()["n"]
+            rec = db.execute("SELECT COUNT(*) AS n FROM recetas").fetchone()["n"]
+            sin = db.execute("SELECT COUNT(*) AS n FROM ingredientes WHERE alergenos_estado=%s",
+                             (bd.ESTADO_SIN_DATO,)).fetchone()["n"]
+        print(f"\nQuedó: {ing} ingredientes ({sin} sin dato de alérgenos) · {rec} recetas")
+        for restr in ("sin gluten", "vegano", "vegetariano"):
+            r = bd.recetas_por_restriccion(restr, 4)
+            print(f"  {restr:<14} {len(r.get('recetas', [])):>3} aptas, "
+                  f"{len(r.get('no_confirmables', [])):>3} no confirmables")
+        print("\nReinicia los servicios para que el cambio de esquema quede tomado por todos.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

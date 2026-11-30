@@ -1,0 +1,19 @@
+PLAN contra el catálogo como está hoy en la VPS
+──────────────────────────────────────────────────────────────────────
+  ingredientes a agregar          : 51
+  alérgenos a completar (sin_dato): 29
+  recetas a agregar               : 44
+  compuestos a declarar           : 16
+  sinónimos a declarar            : 73
+
+  NO se tocan — declarados por una persona y distintos de la semilla:
+      · pancutras            en la base: gluten       semilla: gluten,huevo
+      · vienesa              en la base: gluten       semilla: gluten,soya
+      · mayonesa             en la base: huevo        semilla: huevo,mostaza
+      · aceite               en la base: soya         semilla: (ninguno)
+  NO se tocan — creados por quien administra: ['salsa de la casa']
+
+DESPUÉS: 89 ingredientes (1 sin dato — el que creó el administrador) · 64 recetas
+  sin gluten      44 aptas,   0 no confirmables
+  vegano          21 aptas,   0 no confirmables
+  vegetariano     33 aptas,   0 no confirmables

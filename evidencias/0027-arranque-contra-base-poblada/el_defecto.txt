@@ -1,0 +1,30 @@
+=== EL DEFECTO, REPRODUCIDO ===
+
+Con el codigo anterior a este cambio, contra un catalogo YA POBLADO:
+
+    >>> bd.guardar_ingrediente("salsa de la casa", "ml", 5, kcal=0, grupo="otro")
+    {'ok': True, 'nombre': 'salsa de la casa'}
+    >>> bd._SEMBRADO.clear()        # el servicio arranca de nuevo
+    >>> bd.asegurar_bd()
+    !! REVIENTA: ValueError: too many values to unpack (expected 5)
+
+Esos son los valores POR OMISION del formulario de alta del administrador:
+'otro' esta en GRUPOS y el campo kcal viene con value="0".
+
+Consecuencia: el catalogo entero deja de responder, para todos los usuarios y
+en toda consulta, hasta que alguien borre esa fila a mano en la base.
+
+=== POR QUE NO LO VIO LA SUITE ===
+
+_rellenar_parametros() solo corre cuando el catalogo YA tiene filas. La suite
+siembra siempre con forzar=True, que vacia y repuebla: por ese camino la funcion
+NO SE EJECUTA NUNCA. Era codigo que solo corria contra una base poblada, es
+decir solo en produccion.
+
+=== CONTROL DEL INSTRUMENTO ===
+
+La prueba nueva, corrida contra el codigo VIEJO:
+
+    con el codigo viejo: FALLA (correcto)
+
+Si hubiera pasado, la prueba no estaria midiendo nada.
