@@ -143,14 +143,25 @@ ssh -o BatchMode=yes "${DEST%%:*}" "echo '$SELLO' > recetario/.desplegado" 2>/de
 # encabezado del grupo), asi que al correrlo con `sh` no hay shebang que lo corrija y `<(...)`
 # fallaria. Dos archivos temporales y `comm` funcionan en cualquier shell POSIX.
 TMP_VPS=$(mktemp); TMP_REPO=$(mktemp)
-ssh -o BatchMode=yes "${DEST%%:*}" "cd ${DEST#*:} 2>/dev/null && find . -type f \
-    -not -path './.git/*' -not -path './.venv/*' -not -path './logs/*' \
-    -not -path '*/__pycache__/*' -not -name '*.pyc' -not -name '*.sqlite' \
-    -not -name '.env*' -not -path './credenciales/*' -not -path './.langgraph_api/*' \
-    -not -path './.pytest_cache/*' -not -name '.desplegado' -print" 2>/dev/null \
+
+# El filtro del lado de la VPS se GENERA desde EXCLUIR, no se escribe a mano.
+#
+# Motivo (2026-11-30): estaba escrito a mano y divergio. El find excluia '.env*' con glob y
+# EXCLUIR declara '.env' y '.env.local' exactos, asi que .env.example aparecia como "falta en la
+# VPS" cuando estaba ahi. Dos listas que divergen, DENTRO del control hecho para detectar
+# divergencias — la tercera vez que este patron muerde en este proyecto.
+#
+# Se replica la semantica de se_excluye: un patron coincide si lo hace CUALQUIER segmento de la
+# ruta, sea el nombre del archivo (-name) o una carpeta intermedia (-path).
+FIND_EXCL=""
+for pat in "${EXCLUIR[@]}"; do
+  FIND_EXCL="$FIND_EXCL -not -name '$pat' -not -path '*/$pat/*' -not -path './$pat/*'"
+done
+
+ssh -o BatchMode=yes "${DEST%%:*}" \
+  "cd ${DEST#*:} 2>/dev/null && find . -type f $FIND_EXCL -not -name '.desplegado' -print" 2>/dev/null \
   | sed 's|^\./||' | LC_ALL=C sort > "$TMP_VPS"
-# Lo que DEBERIA estar alla: lo versionado menos lo excluido. Antes se comparaba contra
-# `git ls-files` entero, asi que la bitacora aparecia como "faltante" y el aviso era ruido.
+# Lo que DEBERIA estar alla: lo versionado menos lo excluido, por la MISMA funcion.
 git ls-files | while IFS= read -r f; do se_excluye "$f" || printf '%s\n' "$f"; done \
   | LC_ALL=C sort > "$TMP_REPO"
 HUERFANOS=$(comm -23 "$TMP_VPS" "$TMP_REPO")   # estan alla y no aca

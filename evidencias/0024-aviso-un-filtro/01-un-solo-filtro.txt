@@ -1,0 +1,18 @@
+# El falso positivo y su causa
+  el aviso decia: .env.example NO llego a la VPS
+  pero si estaba:
+    -rw-r--r-- 1 web6 client1 2822 Nov 30 12:23 recetario/.env.example
+
+# Causa: los dos lados usaban filtros distintos
+  lado VPS (antes):  -not -name '.env*'      -> glob, excluye .env.example
+  lado repo:         EXCLUIR = .env, .env.local -> exactos
+
+# Ahora el filtro de la VPS se genera desde EXCLUIR. Patrones escritos a mano:
+    0
+
+# Verificado contra la VPS real, con el bloque extraido del script de verdad:
+    en la VPS: 136  ·  deberian estar: 136
+    --- estan alla y no deberian ---
+      
+    --- deberian estar y no estan ---
+      
