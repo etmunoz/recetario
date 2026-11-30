@@ -18,6 +18,10 @@ cuerpo mencione los centinelas como texto.
 Uso:
     python tools/aplicar_encabezados.py           # aplica/actualiza
     python tools/aplicar_encabezados.py --check    # sale !=0 si falta en algún archivo
+
+
+NO ESCRIBE SIN `--aplicar`. Por omisión hace un dry-run: dice qué cambiaría y no toca
+nada. Motivo: una corrida sin argumentos dañó 58 archivos (ver R-18 en manual_riesgos.md).
 """
 from __future__ import annotations
 
@@ -288,9 +292,44 @@ def iter_archivos():
 
 
 def main() -> int:
-    """Objetivo: aplicar/actualizar (o verificar con --check) el encabezado en todo el repo.
-    Entradas: argv (--check opcional). Salida: int — código de salida (0 ok)."""
-    check = "--check" in sys.argv[1:]
+    """Objetivo: verificar (por omisión), comprobar con --check, o aplicar con --aplicar.
+    Entradas: argv. Salida: int — código de salida (0 ok).
+
+    POR QUÉ NO ESCRIBE SIN `--aplicar` (R-18)
+    -----------------------------------------
+    Hasta el 2026-11-30 este script **escribía en todos los archivos del repositorio sin pedir
+    nada**: correrlo sin argumentos era la opción destructiva. Y daña lo que toca — reemplaza el
+    `Objetivo:` escrito a mano por uno genérico y descarta las líneas `Proyecto:` y `Origen:`. Ya
+    pasó: dañó **58 archivos** y hubo que revertirlos, algunos a mano.
+
+    Lo único que lo impedía era acordarse de no correrlo. Eso no es un mecanismo: es la misma
+    propiedad que convirtió el borrado del proyecto en un incidente (R-16). Ahora el valor por
+    omisión es **mirar**, y escribir exige decirlo."""
+    args = sys.argv[1:]
+    check = "--check" in args
+    aplicar = "--aplicar" in args
+
+    if not check and not aplicar:
+        # Dry-run: dice qué archivos NO tienen el encabezado al día, y no escribe ni uno.
+        sin_encabezado, total = [], 0
+        for path in iter_archivos():
+            total += 1
+            if not procesar(path, check=True):
+                sin_encabezado.append(path.relative_to(RAIZ).as_posix())
+        sin_encabezado += _notebooks(True)
+        print(f"DRY-RUN · {total} archivos mirados, NINGUNO modificado.")
+        if sin_encabezado:
+            print(f"\n{len(sin_encabezado)} archivo(s) cuyo encabezado NO está al día:",
+                  *sin_encabezado, sep="\n  ")
+        else:
+            print("Todos tienen su encabezado al día.")
+        print("\n  Para verificar en un hook:   --check   (sale con 1 si falta alguno)")
+        print("  Para ESCRIBIR de verdad:     --aplicar")
+        print("\n  OJO al aplicar: este script reemplaza el `Objetivo:` escrito a mano por uno")
+        print("  genérico y descarta `Proyecto:` y `Origen:`. Ya dañó 58 archivos una vez.")
+        print("  Commitea ANTES de usar --aplicar, para poder revertir con un `git checkout`.")
+        return 0
+
     faltan, n = [], 0
     for path in iter_archivos():
         ok = procesar(path, check)

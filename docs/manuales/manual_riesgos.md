@@ -78,21 +78,6 @@ alguien la cablea sin leerla, desactiva la exigencia de token **por omisión**.
 
 ---
 
-### R-05 · La política de sesión vive en dos lugares
-
-**Impacto: medio · Probabilidad: media · Estado: ABIERTO**
-
-`sesion.py` existe para ser la mecánica compartida. `monitor.py` usa sus constantes 3 veces,
-`admin.py` 4, **`web.py` —el sitio con más usuarios— cero, y no la importa**: tiene su propio
-`MAX_FALLOS`, `VENTANA_FALLOS`, `SESION_TTL`, almacén y cookie.
-
-**Los tres valores coinciden hoy**, así que **nada está roto**. El riesgo es que endurecer el
-anti-fuerza-bruta en `sesion.py` **no llegue al chat**, y nada lo avise.
-
-**Medido:** auditoría del paso 7, hallazgo F1, confianza alta.
-
----
-
 ### R-06 · No hay ninguna verificación de servidor antes de publicar
 
 **Impacto: medio · Probabilidad: media · Estado: ABIERTO (parcialmente mitigado)**
@@ -107,8 +92,17 @@ para *branch protection* **y** *rulesets*; el rol `Triage` **no existe** en un r
 **Decisión del PM (2026-11-29):** se deja `write` y **él hace los push a `main`**. **Es un acuerdo
 entre personas, no un control.**
 
-**Parcialmente mitigado:** el despliegue **se niega** si el clon no tiene los hooks (Control 0,
-verificado).
+**Parcialmente mitigado, en dos cosas:**
+
+1. El despliegue **se niega** si el clon no tiene los hooks (Control 0, verificado).
+2. **Desde el 2026-11-30 hay CI** (`.github/workflows/comprobaciones.yml`): corre **las mismas seis
+   comprobaciones** de `.githooks/comprobaciones` —el mismo archivo, no una copia— en una máquina
+   limpia, en cada *pull request* y en cada push a `main`. Ya no depende de que quien empuja tenga
+   los hooks instalados.
+
+**Lo que CI no cierra, y hay que saberlo:** sin *branch protection* el chequeo **se ve pero no es
+obligatorio** — nada impide fusionar en rojo. La protección de rama necesita GitHub Pro en una repo
+privada y el PM decidió no pagarla. Así que es un aviso fuerte, **no una puerta**.
 
 ---
 
@@ -135,31 +129,6 @@ como «no tiene alérgenos»**, y eso puede dañar a una persona.
 **Medido:** [`analisis.md`](../../analisis.md), requisitos C2, C3 y C5, los tres en ❌.
 
 **Es el único riesgo del registro cuyo daño es físico y no informático.**
-
----
-
-### R-18 · `tools/aplicar_encabezados.py` daña archivos y nada lo impide
-
-**Impacto: medio · Probabilidad: media · Estado: ABIERTO**
-
-El script reescribe los encabezados de los archivos del proyecto, y al hacerlo **reemplaza el
-`Objetivo:` escrito a mano por uno genérico** y **descarta las líneas `Proyecto:` y `Origen:`**. Ya
-pasó: dañó **58 archivos** en una corrida y hubo que revertirlos; algunos se restauraron a mano.
-
-**Cómo se midió:** el diagnóstico del paso 0 lo registró como hallazgo 8. En el cierre (2026-11-30)
-se comprobó que **sigue en el repositorio, con 313 líneas y sin una sola advertencia dentro del
-archivo**.
-
-**Por qué sigue abierto:** lo único que impide que alguien lo corra es recordar que no hay que
-correrlo. **Eso no es un mecanismo** — es la misma propiedad que convirtió R-16 en un incidente.
-
-**Qué lo arregla, y es barato:** el patrón ya existe en este proyecto.
-`tools/migrar_sqlite_a_postgres.py` es **dry-run por omisión** y exige `--aplicar` para escribir.
-Aplicarle lo mismo a `aplicar_encabezados.py` —que no escriba nada sin un `--aplicar` explícito, y que
-muestre el diff de lo que haría— convierte «acordarse» en «el script se niega».
-
-> **No se arregló en el cierre a propósito:** el paso 9 clasifica y enruta, no repara. Va por un plan
-> con su prueba.
 
 ---
 
@@ -205,6 +174,78 @@ bajar a `User=web6`. Se verificó antes de proponerlo, no después.
 `. /etc/recetario.env` desde la shell y **ya no funciona como `web6`**. No es un problema práctico
 —para dar o resetear claves se usa el sitio administrador, que además deja registro en el monitor—
 pero el manual de administración lo decía como alternativa y se corrigió.
+
+---
+
+### R-18 · `tools/aplicar_encabezados.py` escribía en todo el repositorio sin pedir nada
+
+**Impacto: medio · Estado: MITIGADO · 2026-11-30**
+
+El script reescribe los encabezados de los archivos del proyecto, y al hacerlo **reemplaza el
+`Objetivo:` escrito a mano por uno genérico** y **descarta las líneas `Proyecto:` y `Origen:`**. Ya
+pasó: dañó **58 archivos** en una corrida y hubo que revertirlos; algunos se restauraron a mano.
+
+**Cómo se midió:** el diagnóstico del paso 0 lo registró como hallazgo 8. En el cierre (2026-11-30)
+se comprobó que **sigue en el repositorio, con 313 líneas y sin una sola advertencia dentro del
+archivo**.
+
+**Por qué sigue abierto:** lo único que impide que alguien lo corra es recordar que no hay que
+correrlo. **Eso no es un mecanismo** — es la misma propiedad que convirtió R-16 en un incidente.
+
+**Qué se hizo:** se le aplicó el patrón que este proyecto ya usaba en
+`tools/migrar_sqlite_a_postgres.py`. **Por omisión ahora hace un dry-run**: dice qué archivos
+cambiaría y **no escribe ni uno**. Escribir exige `--aplicar` explícito, y el propio script avisa
+antes de que conviene commitear primero para poder revertir. `--check` sigue igual, para los hooks.
+
+**Cómo se verificó:** se corrió sin argumentos y se comparó la **huella md5 de todos los archivos
+versionados** antes y después: **idéntica**. Y `--check` sigue saliendo con `1` cuando falta un
+encabezado.
+
+> **Un dato que el dry-run dejó a la vista, y mide bien el riesgo que había:** al correrlo el
+> 2026-11-30 decía que **83 archivos** no tienen el encabezado «al día» — entre ellos **`CLAUDE.md`**, que por diseño es **una
+> sola línea** (`@AGENTS.md`), y los `.toml` de configuración de las herramientas. Una corrida con
+> `--aplicar` los habría «arreglado» a todos. Eso es exactamente el daño de los 58 archivos de la
+> primera vez, y ahora requiere escribirlo a propósito.
+
+---
+
+---
+
+### R-05 · La política de sesión vivía en dos lugares
+
+**Impacto: medio · Estado: MITIGADO · 2026-11-30**
+
+`sesion.py` existe para ser la mecánica compartida. `monitor.py` usa sus constantes 3 veces,
+`admin.py` 4, **`web.py` —el sitio con más usuarios— cero, y no la importa**: tiene su propio
+`MAX_FALLOS`, `VENTANA_FALLOS`, `SESION_TTL`, almacén y cookie.
+
+**Los tres valores coinciden hoy**, así que **nada está roto**. El riesgo es que endurecer el
+anti-fuerza-bruta en `sesion.py` **no llegue al chat**, y nada lo avise.
+
+**Medido:** auditoría del paso 7, hallazgo F1, confianza alta.
+
+**Qué se hizo:** `web.py` pasó a usar `src/canales/sesion.py`, como ya hacían `monitor.py` y
+`admin.py`. Desaparecieron su `SESIONES`, `INTENTOS`, `MAX_FALLOS`, `VENTANA_FALLOS`, `SESION_TTL`,
+`_throttled`, `_fallo`, `_ok_login`, `_nueva_sesion` y las cuatro cadenas `"recsid"` escritas a mano.
+**Eso cierra también F2:** `COOKIE_CHAT` dejó de estar muerta y ahora se usa en 4 lugares.
+
+**Cómo se verificó — la suite no cubre `web.py`, así que se probó el login de verdad**, levantando el
+módulo real en un puerto propio:
+
+| Caso | Resultado |
+|---|---|
+| Clave incorrecta | **401** |
+| Siete intentos más | frena con **429 al sexto** (`MAX_FALLOS = 6`) |
+| El frenado alcanza también a la clave **correcta** | **429** — la prueba de que el control es real y no cosmético |
+| Clave correcta | **302** con `recsid` + `HttpOnly` + `SameSite=Lax` + `Secure` + `Path=/` |
+| `/` con la cookie · sin la cookie | **200** · **302** |
+| `/logout` | **302** y borra la cookie (`Max-Age=0`) |
+| `/` con la cookie ya cerrada | **302** |
+
+Y el `import secrets` quedó sin uso al delegar en `sesion.abrir()`, así que se quitó: no se deja
+código muerto mientras se arregla código muerto.
+
+---
 
 ---
 
@@ -390,12 +431,13 @@ mensaje de cada hook.
 
 | Estado | Cuántos | Cuáles |
 |---|---|---|
-| **Abiertos** | 8 | R-02, R-03, R-04, R-05, R-06, R-07, R-11, R-18 |
-| **Mitigados** | 8 | **R-01**, R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
+| **Abiertos** | 6 | R-02, R-03, R-04, R-06, R-07, R-11 |
+| **Mitigados** | 10 | R-01, **R-05**, R-08, R-09, R-10, R-12, R-15, R-16, R-17, **R-18** |
 | **Aceptados** | 2 | R-13, R-14 |
 
 **Total: 18 riesgos.**
 
-**R-01 se cerró el 2026-11-30.** De los que quedan, **el único con daño físico posible es R-11**, y
+**R-01, R-05 y R-18 se cerraron el 2026-11-30**, y R-06 quedó parcialmente mitigado con CI.
+De los que quedan, **el único con daño físico posible es R-11**, y
 no se arregla con infraestructura: necesita modelar «sin dato» y validar antes de entregar. Depende de
 la decisión de alcance sobre los requisitos C2, C3 y C5 de [`analisis.md`](../../analisis.md).

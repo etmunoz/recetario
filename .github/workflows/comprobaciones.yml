@@ -1,0 +1,77 @@
+# Archivo: .github/workflows/comprobaciones.yml
+# Objetivo: Correr LAS MISMAS comprobaciones del proyecto en una maquina limpia, antes de integrar.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+#
+# POR QUE EXISTE (R-06)
+# Hasta el 2026-11-30 lo unico que verificaba antes de publicar eran los hooks locales, que corren
+# en la maquina de quien empuja y SOLO si corrio tools/instalar_hooks.sh. Un clon sin hooks no se
+# distinguia de uno con hooks. Esto corre siempre, en una maquina que nadie configuro.
+#
+# LO QUE NO CIERRA, Y HAY QUE SABERLO
+# Sin "branch protection" este chequeo se VE pero no es OBLIGATORIO: nada impide fusionar en rojo.
+# La proteccion de rama necesita GitHub Pro en una repo privada (medido: la API responde 403), y el
+# PM decidio no pagarlo. Asi que esto es un aviso fuerte, no una puerta.
+#
+# UNA SOLA FUENTE DE VERDAD
+# No se reescribe aqui la lista de comprobaciones: se LEE .githooks/comprobaciones, el mismo archivo
+# que usa el pre-push. Mantener dos listas es como se cuela lo que no deberia (ya paso con la lista
+# de exclusiones del despliegue). Las seis comprobaciones declaradas son autocontenidas: ninguna
+# necesita el plugin del manual central, que no esta disponible aqui.
+
+name: comprobaciones
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  comprobaciones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv y Python 3.13
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - name: Dependencias
+        run: uv sync --frozen
+
+      - name: Correr las comprobaciones declaradas en .githooks/comprobaciones
+        run: |
+          set -u
+          fallos=0
+          # Formato del archivo: <etiqueta>|<comando>. El '!' inicial marca las rapidas; aqui
+          # corren todas. Un comando que sale con 2 significa NO SE, y en CI eso FALLA: el punto
+          # de este trabajo es tener certeza, no un verde sobre algo que no se midio.
+          while IFS= read -r linea; do
+            case "$linea" in ''|\#*) continue ;; esac
+            etiqueta="${linea%%|*}"
+            comando="${linea#*|}"
+            etiqueta="${etiqueta#!}"
+            printf '\n::group::%s\n' "$etiqueta"
+            if sh -c "$comando"; then
+              echo "ok    $etiqueta"
+            else
+              codigo=$?
+              if [ "$codigo" -eq 2 ]; then
+                echo "NO SE $etiqueta (salida 2) — en CI se cuenta como fallo"
+              else
+                echo "FALLA $etiqueta (salida $codigo)"
+              fi
+              fallos=$((fallos + 1))
+            fi
+            echo '::endgroup::'
+          done < .githooks/comprobaciones
+
+          echo
+          if [ "$fallos" -ne 0 ]; then
+            echo "$fallos comprobacion(es) no pasaron."
+            exit 1
+          fi
+          echo "Todas las comprobaciones declaradas pasaron."

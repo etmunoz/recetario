@@ -1,0 +1,10 @@
+# Prueba funcional del login tras el refactor (la suite no cubre web.py)
+  1. clave incorrecta                     -> 401
+  2. siete intentos mas                   -> frena con 429 al sexto
+  3. el frenado alcanza la clave CORRECTA -> 429  (el control es real)
+  4. clave correcta                       -> 302 con recsid + HttpOnly + SameSite=Lax + Secure + Path=/
+  5. '/' con la cookie / sin ella         -> 200 / 302
+  6. logout                               -> 302 y borra la cookie (Max-Age=0)
+  7. '/' con la cookie ya cerrada         -> 302
+
+# Corrido contra src/canales/web.py real, en un puerto propio, con PG_DSN vacio.

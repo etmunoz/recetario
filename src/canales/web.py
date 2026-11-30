@@ -21,7 +21,6 @@ import hmac
 import html
 import json
 import os
-import secrets
 import sys as _sys
 import time
 import urllib.error
@@ -30,6 +29,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from src.canales import sesion  # noqa: E402
 from src.config import usuarios  # noqa: E402
 from src.memoria import bd as memoria  # noqa: E402
 
@@ -305,44 +305,18 @@ CLAVE_INICIAL = os.environ.get("CLAVE_INICIAL", "")
 if WEB_USUARIOS and CLAVE_INICIAL:
     usuarios.seed(WEB_USUARIOS, CLAVE_INICIAL, WEB_ADMIN)
 
-SESIONES: dict = {}
-SESION_TTL = 8 * 3600  # caducidad de la sesion (8 h)
-INTENTOS: dict = {}
-MAX_FALLOS = 6
-VENTANA_FALLOS = 300  # 5 min
-
-
-def _throttled(usuario):
-    rec = INTENTOS.get(usuario)
-    return bool(rec and rec[0] >= MAX_FALLOS and (time.time() - rec[1]) < VENTANA_FALLOS)
-
-
-def _fallo(usuario):
-    rec = INTENTOS.get(usuario, [0, 0.0])
-    if time.time() - rec[1] > VENTANA_FALLOS:
-        rec = [0, time.time()]
-    INTENTOS[usuario] = [rec[0] + 1, time.time()]
-
-
-def _ok_login(usuario):
-    INTENTOS.pop(usuario, None)
-
-
-def _nueva_sesion(usuario):
-    tok = secrets.token_urlsafe(24)
-    SESIONES[tok] = {"usuario": usuario, "ts": time.time()}
-    return tok
+# La mecanica de sesion vive en src/canales/sesion.py y es COMPARTIDA por los tres canales.
+# Motivo (R-05, 2026-11-30): este modulo tenia su propia copia de MAX_FALLOS, VENTANA_FALLOS,
+# SESION_TTL, su almacen de sesiones y su manejo de cookie. Los valores coincidian, asi que nada
+# estaba roto — pero endurecer el anti-fuerza-bruta en sesion.py NO habria llegado al chat, que es
+# el sitio con mas usuarios, y nada lo habria avisado. monitor.py y admin.py ya la usaban; este no,
+# y por eso la constante COOKIE_CHAT estaba muerta (F2 de la auditoria del paso 7).
 
 
 def _usuario_sesion(headers):
-    for part in headers.get("Cookie", "").split(";"):
-        if "=" in part:
-            k, v = part.strip().split("=", 1)
-            if k == "recsid":
-                ses = SESIONES.get(v)
-                if ses and (time.time() - ses["ts"]) < SESION_TTL:
-                    return ses["usuario"]
-    return None
+    """Objetivo: el usuario de la sesion viva, o None. Entradas: headers. Salida: str|None."""
+    ses = sesion.de_cookie(headers.get("Cookie"), sesion.COOKIE_CHAT)
+    return ses["usuario"] if ses else None
 
 
 _ESTILO_AUTH = """<style>
@@ -432,17 +406,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._redirect("/")
             return self._html(200, _pagina_login())
         if ruta == "/logout":
-            for part in self.headers.get("Cookie", "").split(";"):
-                if "=" in part:
-                    k, v = part.strip().split("=", 1)
-                    if k == "recsid":
-                        _ses = SESIONES.pop(v, None)
-                        if _ses:
-                            try:
-                                memoria.registrar_evento(_ses["usuario"], "logout")
-                            except Exception:  # noqa: BLE001
-                                pass
-            return self._redirect("/login", cookie="recsid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure")
+            cabecera = self.headers.get("Cookie")
+            # El evento se registra ANTES de cerrar: despues la sesion ya no existe.
+            _ses = sesion.de_cookie(cabecera, sesion.COOKIE_CHAT)
+            if _ses:
+                try:
+                    memoria.registrar_evento(_ses["usuario"], "logout")
+                except Exception:  # noqa: BLE001
+                    pass
+            return self._redirect("/login", cookie=sesion.cerrar(cabecera, sesion.COOKIE_CHAT))
         usuario = _usuario_sesion(self.headers)
         if not usuario:
             if ruta.startswith("/api/"):
@@ -473,18 +445,18 @@ class Handler(BaseHTTPRequestHandler):
             f = self._form()
             u = (f.get("usuario", [""])[0]).strip()
             p = f.get("clave", [""])[0]
-            if _throttled(u):
+            if sesion.throttled(u):
                 return self._html(429, _pagina_login("Demasiados intentos. Espera unos minutos."))
             if usuarios.verificar(u, p):
-                _ok_login(u)
                 try:
                     memoria.registrar_evento(u, "login")
                 except Exception:  # noqa: BLE001
                     pass
-                tok = _nueva_sesion(u)
+                # abrir() limpia por si solo los intentos fallidos del usuario.
+                tok = sesion.abrir(u, admin=usuarios.es_admin(u))
                 destino = "/cambiar-clave" if usuarios.debe_cambiar(u) else "/"
-                return self._redirect(destino, cookie="recsid=" + tok + "; Path=/; HttpOnly; SameSite=Lax; Secure")
-            _fallo(u)
+                return self._redirect(destino, cookie=sesion.cookie(sesion.COOKIE_CHAT, tok))
+            sesion.fallo(u)
             time.sleep(0.5)
             return self._html(401, _pagina_login("Usuario o clave incorrectos."))
         usuario = _usuario_sesion(self.headers)

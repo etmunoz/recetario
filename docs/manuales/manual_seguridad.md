@@ -12,7 +12,7 @@
 **Audiencia:** quien tiene que decidir si esto es seguro, o va a cambiar algo que toca la seguridad.
 **Contesta:** ¿es seguro el Recetario, y cómo se sabe?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-11-30 — S10 pasó a **cubierta** al cerrarse R-01: los secretos del host ya no son legibles por el servidor web de los otros sitios.
+**Última actualización:** 2026-11-30 — **S10, S11 y S12** cambiaron de estado: R-01 cerrado, CI en marcha, y la sesión del chat unificada en un solo módulo (R-05).
 
 ---
 
@@ -68,7 +68,7 @@ escribirlo, porque de acá sale que **la `API_KEY` vale tanto como todas las cue
 | **Lo que entra al modelo** | inyección de prompt, *jailbreak* | guardia de entrada **antes** de gastar el LLM. **Verificado por el arnés**: bloquea inyección imperativa, en inglés, vacía y excesivamente larga |
 | **Lo que sale del modelo** | filtrar un secreto | guardia de salida que redacta formas de clave. **Verificado**: redacta `AIza…` y `password:` |
 | **Otro sitio del mismo host** | leer los secretos | **`/etc/recetario.env` es `root:root 600`** desde el 2026-11-30: ni `www-data` ni `web6` lo leen. `systemd` lo lee como root y entrega el entorno. **Verificado** (R-01) |
-| **Alguien con un clon** | meter un secreto al historial | hooks locales, **solo si corrió `tools/instalar_hooks.sh`**. Sin control de servidor: R-06 |
+| **Alguien con un clon** | meter un secreto al historial, publicar sin revisar | hooks locales —**solo si corrió `tools/instalar_hooks.sh`**— **más CI** desde el 2026-11-30, que corre siempre en una máquina limpia. **El revisor de secretos sigue siendo local:** CI no lo corre porque necesita el plugin del manual central. Y sin *branch protection* CI avisa pero no obliga (R-06) |
 
 ### 1.4 Qué se asume confiable, y por lo tanto no se prueba
 
@@ -114,10 +114,10 @@ no en el sistema corriendo) · **no_medible_desde_aca** (con el motivo) · **des
 | S8 | Correo | **allowlist obligatoria** | **cubierta** | arnés: destinatario no registrado **rechazado** |
 | S9 | PostgreSQL | rol/base dedicados **+ esquema propio** | **solo_tests** | `test_persistencia_postgres.py`; privilegios del rol **no verificados** (R-07) |
 | S10 | Secretos en el host | `/etc/recetario.env` **`root:root 600`** | **cubierta** | `ls -l` → `-rw------- root root`; `www-data` y `web6` **no** pueden leerlo; las 4 claves críticas sí llegan al proceso. **R-01 mitigado** |
-| S11 | El repositorio | hooks por clon, sin CI, sin protección de rama | **descubierta** | bitácora 0013 y paso 7. **R-06** |
-| S12 | Anti-fuerza-bruta, desde afuera | 6 fallos / 300 s | **no_medible_desde_aca** | ver 2.3 |
+| S11 | El repositorio | hooks por clon **+ CI** desde el 2026-11-30 | **cubierta** *(con reserva)* | `.github/workflows/comprobaciones.yml` corre **las mismas seis comprobaciones** de `.githooks/comprobaciones` —el mismo archivo, no una copia— en una máquina limpia, en cada PR y en cada push a `main`. **Reserva:** sin *branch protection* el chequeo **se ve pero no es obligatorio**, y el revisor de secretos sigue siendo local (CI no tiene el plugin del manual). R-06 parcialmente mitigado |
+| S12 | Anti-fuerza-bruta y sesión del chat | 6 fallos / 300 s, **ahora en un solo módulo** (`sesion.py`) para los tres canales | **solo_tests** | **probado funcionalmente** contra el módulo real el 2026-11-30: 401 con clave mala, **429 al sexto intento** —y también para la clave correcta, que es la prueba de que el control es real—, cookie con sus 4 flags, y logout que la borra. **No hay prueba automática del login**: eso es lo que lo movería a «cubierta». Desde afuera sigue **no medible** (ver 2.3). R-05 mitigado |
 
-**Cobertura: 8 de 12 cubiertas · 1 solo_tests · 1 no medible · 2 descubiertas.** *(S10 pasó a cubierta el 2026-11-30, al cerrarse R-01.)*
+**Cobertura: 9 de 12 cubiertas · 2 solo_tests · 1 descubierta** (S3, los agentes sin credencial propia). *(S10 pasó a cubierta al cerrarse R-01; S11, al entrar CI; S12 dejó de ser «no medible» al probarse el flujo contra el módulo real — las tres el 2026-11-30.)*
 
 ### 2.2 El resultado del arnés, y lo que costó llegar a él
 
