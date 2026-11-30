@@ -326,6 +326,15 @@ dejar registro hace que el resultado no se pueda explicar.
   manual central, porque esos se sobrescriben al actualizarlo, y la comprobación
   `!hooks de proyecto` falla si una actualización se lleva la invocación.
 
+- **Los colaboradores entran con permiso `Triage`, no `Write`.** Lo decidió el PM el 2026-11-29. Con
+  `Triage` **no pueden empujar** al repositorio: trabajan por *fork* + pull request. Es el **único
+  control de servidor gratis** que queda, y el único que no depende de que cada clon haya instalado
+  los hooks. Cuesta más fricción —un fork por persona— y se acepta a cambio de que `main` no dependa
+  de la disciplina de nadie.
+
+  > **Consecuencia práctica:** quien tenga `Triage` no puede empujar ni su propia rama al repositorio.
+  > El flujo del §8.1 se cumple igual, con el *fork* como origen de la rama y el PR *cross-fork*.
+
   > **El control de servidor no se puede tener hoy, y está medido.** La API de GitHub responde
   > *«Upgrade to GitHub Pro or make this repository public to enable this feature»* (403) tanto para
   > *branch protection* como para *rulesets*: la repo es privada y la cuenta no es Pro. Se decidió no

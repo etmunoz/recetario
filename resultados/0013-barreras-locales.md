@@ -95,5 +95,18 @@ para un clon nuevo.
   frenaria es el despliegue.
 - **`--no-verify` las apaga** —junto con el revisor de secretos—. La regla §8 lo prohibe; no hay
   control tecnico que lo impida del lado del cliente.
-- **El control que cerraria las dos cosas cuesta:** GitHub Pro, o hacer la repo publica. Queda como
-  decision abierta del PM, con el precio ya medido.
+- **El control que cerraria las dos cosas cuesta:** GitHub Pro, o hacer la repo publica. El PM
+  decidio no pagar ni publicarla.
+
+## 7. La decision del PM sobre los colaboradores
+
+Puestas las dos opciones —`Write`, que permite empujar a `main` directo y deja todo en manos del hook
+local, o `Triage`, que no permite empujar y obliga a *fork* + PR— **el PM eligio `Triage`**.
+
+Es el **unico control de servidor gratis** que queda en una repo privada sin Pro, y el unico que no
+depende de que cada clon haya corrido `tools/instalar_hooks.sh`. El costo es friccion: cada uno
+necesita su *fork*, y los PR son *cross-fork*. Queda como regla en §8.1.
+
+**Pendiente de ejecucion:** falta agregarlos. No se hizo en este registro porque **no se tienen sus
+nombres de usuario de GitHub**, y adivinarlos significaria invitar a un desconocido a una repo
+privada. Se le piden al PM.
