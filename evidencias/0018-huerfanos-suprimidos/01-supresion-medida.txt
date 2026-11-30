@@ -1,0 +1,15 @@
+# El reporte de auditoria suprimio 5 de sus propios hallazgos
+# Antes de escribirlo: 7 huerfanos, 24 declaradas, 10 hallazgos nuevos
+# Ahora:
+Objetos: 895 | Aristas: 5534 | Hallazgos nuevos: 5 | declarados: 22
+  huerfanos en la salida: 0
+
+# La unica mencion nueva de cada uno es el propio reporte:
+  coordinador_web.py         resultados/0018-huerfanos-suprimidos.md resultados/0001-scaffold-recetario.md docs/revisiones/auditoria_codigo_20261130_0030.md 
+  evidencia_robustez.py      resultados/0001-scaffold-recetario.md resultados/0018-huerfanos-suprimidos.md docs/revisiones/auditoria_codigo_20261130_0030.md 
+  monitor_web.py             resultados/0001-scaffold-recetario.md resultados/0018-huerfanos-suprimidos.md docs/revisiones/auditoria_codigo_20261130_0030.md 
+  prueba_voz_correo.py       resultados/0018-huerfanos-suprimidos.md docs/planes/historicos/plan_scaffold_20261127_1135.md docs/revisiones/auditoria_codigo_20261130_0030.md 
+  ejemplo_mcp_langgraph.py   resultados/0018-huerfanos-suprimidos.md resultados/0017-auditoria.md docs/adopcion_ingenieria.md docs/revisiones/auditoria_codigo_20261130_0030.md 
+
+# Y ya no quedan declaraciones sin hallazgo:
+  0 (esperado 0)
