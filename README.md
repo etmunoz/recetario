@@ -179,7 +179,7 @@ agente, servicio o flujo. Acá va solo la orientación, para que no haya dos ver
 
 ### Los manuales
 
-Seis de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = una pregunta:**
+Ocho de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = una pregunta:**
 
 | Manual | Contesta |
 |---|---|
@@ -190,11 +190,13 @@ Seis de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = 
 | [`manual_agentes.md`](docs/manuales/manual_agentes.md) | ¿Qué puede hacer el modelo, qué no, y qué lo impide? |
 | [`manual_resolucion_problemas.md`](docs/manuales/manual_resolucion_problemas.md) | Algo falló, ¿qué hago? |
 
-**Tres faltan, y se dicen en vez de improvisarse:** `manual_seguridad` y `manual_riesgos` los escribe
-el **paso 8** de la adopción, que es donde se hace el modelo de amenaza; `manual_integracion` no
-existe porque **nadie integra el sistema desde afuera todavía** — el gateway tiene API, pero su único
-cliente es el BFF de este mismo proyecto, y está descrito en el manual técnico. Un manual escrito para
-llenar una casilla es peor que su ausencia, porque además afirma.
+| [`manual_seguridad.md`](docs/manuales/manual_seguridad.md) | ¿Es seguro, y cómo se sabe? |
+| [`manual_riesgos.md`](docs/manuales/manual_riesgos.md) | ¿Qué puede salir mal, qué se hizo y qué sigue abierto? |
+
+**Falta uno, y se dice en vez de improvisarse:** `manual_integracion` no existe porque **nadie integra
+el sistema desde afuera** — el gateway tiene API, pero su único cliente es el BFF de este mismo
+proyecto, y está descrito en el manual técnico. Un manual escrito para llenar una casilla es peor que
+su ausencia, porque además afirma.
 
 ## Estructura del repositorio
 

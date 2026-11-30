@@ -1,0 +1,6 @@
+# R-17: la busqueda distinguia mayusculas. Medido contra el PostgreSQL de produccion.
+  SQL viejo (LIKE):              0 coincidencias
+  SQL nuevo (lower LIKE lower):  1 coincidencias
+
+# Y la prueba de que la consulta llega al agente por A2A: los hilos de :2026 aumentan
+  (medido: 5 -> 6 al hacer una consulta real)

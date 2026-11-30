@@ -12,7 +12,7 @@
 **Audiencia:** quien tiene que **poner el sistema en producción desde cero** en una máquina nueva, con acceso `sudo` al servidor.
 **Contesta:** ¿cómo pongo el Recetario en producción desde cero?
 **Fecha de creación:** 2026-11-27
-**Última actualización:** 2026-11-29 — se partió en dos: lo operativo del día a día pasó a [`manual_administrador.md`](manual_administrador.md).
+**Última actualización:** 2026-11-30 — se agregó el aviso sobre `A2A_BASE` (ver abajo), que este manual exigía y en producción **no estaba puesta**.
 
 ---
 
@@ -55,6 +55,31 @@ y deja **solo 2 agentes**.
 | `recetario-web` | 8811 | Frontend **BFF** (chat + voz integrada, login por sesión); añade API_KEY + X-Usuario server-side. |
 | `recetario-monitor` | 8812 | Backoffice de observación: accesos (200/401), despachos, allowlist, eventos de usuario y cuota Gemini. |
 | `recetario-admin` | 8813 | Administración: CRUD del catálogo paramétrico y claves por web (`/config`). Solo rol admin. |
+
+## Antes que nada: `A2A_BASE` NO es opcional
+
+> **Lo que costó esto (R-15, 2026-11-30):** este manual decía —y dice— que `A2A_BASE` va en
+> `/etc/recetario.env`. **No estaba puesta.** El código tiene un valor por omisión que es el de
+> **desarrollo local**, `http://127.0.0.1:2024`, y en ese puerto del servidor escucha el langgraph de
+> **otro proyecto** (`tarea_1_curso_2`, con siete agentes). Durante semanas el coordinador le habló a
+> un servicio ajeno, y nadie lo notó porque el sistema contestaba igual.
+>
+> **Así que al instalar, estas dos líneas no se omiten ni se dan por obvias:**
+>
+> ```bash
+> A2A_BASE=http://127.0.0.1:2026
+> A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena
+> ```
+>
+> **Y se comprueba después de reiniciar**, en el entorno del proceso y no solo en el archivo:
+>
+> ```bash
+> pid=$(systemctl show recetario-api -p MainPID --value)
+> tr '\0' '\n' < /proc/$pid/environ | grep '^A2A_'
+> ```
+>
+> La prueba de que las consultas llegan al agente de verdad es que **los hilos de `:2026` aumenten**
+> al hacer una consulta: `POST http://127.0.0.1:2026/threads/search`.
 
 ## Requisitos previos
 

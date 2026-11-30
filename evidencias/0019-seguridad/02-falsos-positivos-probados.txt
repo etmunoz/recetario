@@ -1,0 +1,16 @@
+# Por que 12 de los 15 'Alta' eran MIOS
+
+## Control 1: un puerto donde NO hay nada tambien 'conecta'
+  :2026   conecta
+  :8810   conecta
+  :2029   conecta
+  :65001  conecta
+  -> un connect() exitoso no prueba que haya un servicio. 5 hallazgos falsos.
+
+## Control 2: lo que el administrador devuelve de verdad sin sesion
+  /              formulario de CLAVE presente · Entrar
+  /config        formulario de CLAVE presente · Entrar
+  /usuarios      formulario de CLAVE presente · Entrar
+  /.env          formulario de CLAVE presente · Entrar
+  /.git/config   formulario de CLAVE presente · Entrar
+  -> es el login, no contenido de administracion. 7 hallazgos falsos.

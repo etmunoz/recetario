@@ -1,0 +1,18 @@
+# R-15: el coordinador apuntaba al langgraph de OTRO proyecto, y la verificacion del arreglo
+
+## Que sirve cada puerto
+  :2024
+    - proteinman
+    - agente_meteorologo
+    - agente_cocina
+    - agente_tomas
+    - agente_fabio
+    - agente_ezequiel
+    - agente_viajes
+  :2026
+    - agente_administrador
+    - agente_cocinachilena
+
+## La variable, en el entorno DEL PROCESO (no solo en el archivo)
+  A2A_BASE=http://127.0.0.1:2026
+  A2A_GRAFOS_LOCALES=agente_administrador,agente_cocinachilena

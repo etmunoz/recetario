@@ -1,0 +1,359 @@
+<!--encabezado-grupo-->
+> **Archivo:** `docs/manuales/manual_riesgos.md`  
+> **Objetivo:** Registro de riesgos — qué puede salir mal, qué se hizo y qué sigue abierto  
+> **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
+> **Creación:** 20261130 1045 · **Última modificación:** 20261130 1045
+<!--/encabezado-grupo-->
+
+# Registro de riesgos — Recetario para Servicios de Catering
+
+**Proyecto:** `etmunoz/recetario`
+**Autor:** Fabio Durán · Gustavo Reyes · Ezequiel Muñoz
+**Audiencia:** el PM y quien opere el sistema.
+**Contesta:** ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
+**Fecha de creación:** 2026-11-30
+**Última actualización:** 2026-11-30 — primera versión, sembrada con **riesgos observados**.
+
+---
+
+## Antes de leer
+
+**Acá no hay riesgos teóricos.** Cada entrada salió de algo que **pasó** o que se **midió**. Un
+registro lleno de riesgos abstractos entrena a ignorarlo.
+
+- **Un riesgo pasa a *mitigado* cuando existe evidencia de la verificación**, no cuando se escribió el
+  arreglo. La línea *«cómo se verificó»* es la que decide el estado.
+- **Un riesgo *aceptado* lleva quién lo aceptó y cuándo.**
+
+**Lo que NO está acá:** el modelo de amenaza y el inventario de superficie →
+[`manual_seguridad.md`](manual_seguridad.md).
+
+---
+
+## Abiertos
+
+### R-01 · Los secretos los puede leer el servidor web de los otros 15 sitios
+
+**Impacto: alto · Probabilidad: media · Estado: ABIERTO — es el más grave**
+
+`/etc/recetario.env` es `root:client1` modo **640**, y `client1` incluye **`www-data`**, el usuario de
+Apache que sirve **15 sitios** en ese host. Una falla de lectura de archivos en **cualquiera** de
+ellos expone `GOOGLE_API_KEY` (crédito comprado: dinero), `API_KEY`, `SMTP_PASS`, `CLAVE_INICIAL` y la
+clave de PostgreSQL.
+
+**Medido:** `ls -l` → `-rw-r----- root client1` · `getent group client1` → `client1:x:5005:www-data` ·
+`ls -d /var/www/clients/client1/web*` → **15**.
+
+**Por qué está así:** `web6` lo necesita para `tools/resetear_clave.py`, que hace
+`. /etc/recetario.env` desde la shell, y el grupo primario de `web6` **es** `client1` (no existe un
+grupo `web6`).
+
+**Qué lo arregla** (requiere `sudo`):
+
+- **Opción A, la más estrecha:** `chown root:root` + `chmod 600`. `systemd` lo lee **como root** antes
+  de bajar a `User=web6` — verificado —, así que **los servicios siguen funcionando**. Solo se rompe
+  la invocación documentada de `resetear_clave.py`, que pasaría a necesitar `sudo`.
+- **Opción B:** un grupo dedicado con `web6` como único miembro.
+
+**Nada indica que se haya explotado.** Es exposición, no incidente.
+
+---
+
+### R-02 · Los agentes no tienen autenticación propia
+
+**Impacto: alto · Probabilidad: baja · Estado: ABIERTO, con el control verificado**
+
+`langgraph dev` sirve los dos grafos en `:2026` **sin credencial**. La afirmación *«el gateway es el
+único acceso»* se sostiene en el **enlace de red**, no en autenticación.
+
+**Medido:** `ss -lntp` en el host → los cinco servicios en `127.0.0.1` únicamente. **El control
+funciona hoy.** Desde fuera **no se pudo medir**: el arnés probó el puerto 65001, donde no hay nada, y
+también «conectaba» — algo en el camino de red acepta cualquier TCP.
+
+**Y hay una capa de tokens sin cablear:** `auth.py` tiene `validar_token`, `cargar_identidades` y
+`token_para`, **con pruebas**, y **ninguna se llama en `src/`**. Es herencia del proyecto de origen,
+donde un *«puente»* recibía las llamadas A2A; acá no existe. Enviar un token que nadie valida no
+protege nada.
+
+**Residual:** es un **control único**, sin defensa en profundidad.
+
+---
+
+### R-03 · Quien tenga la `API_KEY` puede actuar como cualquier usuario
+
+**Impacto: alto · Probabilidad: baja · Estado: ABIERTO — espera aceptación del PM**
+
+El gateway toma la identidad de `X-Usuario` y **no la valida**: la pone el BFF.
+
+**CONFIRMADO por el arnés**, no leído: con la `API_KEY` y un `X-Usuario` inventado,
+`GET /mi-correo` responde **200**. Es el único hallazgo confirmado de la corrida.
+
+**No se «arregla»: se acepta o se cambia la arquitectura.** Queda abierto porque **un riesgo aceptado
+lleva nombre y fecha**, y todavía no los tiene.
+
+---
+
+### R-04 · `modo_demo` está muerta y falla hacia el lado permisivo
+
+**Impacto: medio · Probabilidad: baja · Estado: ABIERTO**
+
+`auth.py::modo_demo()` devuelve `True` —*sin exigencia de token*— cuando no hay `A2A_TOKENS_VALIDOS`.
+**No la llama nadie** (0 en `src/`, 0 en `tests/`), y esa es la única razón de que hoy no importe. Si
+alguien la cablea sin leerla, desactiva la exigencia de token **por omisión**.
+
+**Medido:** auditoría del paso 7, hallazgo F4, confianza alta.
+
+---
+
+### R-05 · La política de sesión vive en dos lugares
+
+**Impacto: medio · Probabilidad: media · Estado: ABIERTO**
+
+`sesion.py` existe para ser la mecánica compartida. `monitor.py` usa sus constantes 3 veces,
+`admin.py` 4, **`web.py` —el sitio con más usuarios— cero, y no la importa**: tiene su propio
+`MAX_FALLOS`, `VENTANA_FALLOS`, `SESION_TTL`, almacén y cookie.
+
+**Los tres valores coinciden hoy**, así que **nada está roto**. El riesgo es que endurecer el
+anti-fuerza-bruta en `sesion.py` **no llegue al chat**, y nada lo avise.
+
+**Medido:** auditoría del paso 7, hallazgo F1, confianza alta.
+
+---
+
+### R-06 · No hay ninguna verificación de servidor antes de publicar
+
+**Impacto: medio · Probabilidad: media · Estado: ABIERTO (parcialmente mitigado)**
+
+No hay CI. Lo único que verifica antes de publicar son los **hooks locales**. Y `hbkfabio` y
+`guswolf-007` tienen permiso **`write`**.
+
+**Medido:** la API de GitHub responde **403** *«Upgrade to GitHub Pro or make this repository public»*
+para *branch protection* **y** *rulesets*; el rol `Triage` **no existe** en un repositorio de usuario
+(**422**). Bitácora 0013.
+
+**Decisión del PM (2026-11-29):** se deja `write` y **él hace los push a `main`**. **Es un acuerdo
+entre personas, no un control.**
+
+**Parcialmente mitigado:** el despliegue **se niega** si el clon no tiene los hooks (Control 0,
+verificado).
+
+---
+
+### R-07 · No se verificó que el rol de PostgreSQL esté acotado
+
+**Impacto: alto · Probabilidad: baja · Estado: ABIERTO — NO VERIFICADO**
+
+El aislamiento declarado es **rol/base dedicados + esquema propio**. **No** se comprobó que el rol
+`recetario` no pueda tocar otras bases ni el `public` de otros proyectos, porque implicaba revisar
+privilegios en una instancia compartida en producción. **No sé** si están acotados; lo digo en vez de
+suponerlo.
+
+**Qué lo cierra:** que el administrador revise `\du`, `\l` y los `GRANT` del rol.
+
+---
+
+### R-11 · El catálogo es seguridad alimentaria y no distingue «sin dato» de «sin alérgenos»
+
+**Impacto: alto · Probabilidad: media · Estado: ABIERTO**
+
+Un dato faltante se presenta igual que un dato negativo: **«no tiene registrados alérgenos» se lee
+como «no tiene alérgenos»**, y eso puede dañar a una persona.
+
+**Medido:** [`analisis.md`](../../analisis.md), requisitos C2, C3 y C5, los tres en ❌.
+
+**Es el único riesgo del registro cuyo daño es físico y no informático.**
+
+---
+
+## Mitigados, con la evidencia
+
+### R-08 · Se escribieron cuatro tablas en la base de otro proyecto en producción
+
+**Estado: MITIGADO · 2026-11-29**
+
+**Pasó.** Una corrida de pruebas con un `.env` heredado de `tarea_2` escribió cuatro tablas en el
+`public` de la base `t2c2`, de otro proyecto en producción.
+
+**Qué se hizo:** respaldo con `pg_dump`; borrado **con autorización explícita del PM** y tras probar
+la propiedad con tres huellas estructurales. De raíz: **esquema propio** por conexión (`PG_SCHEMA`) y
+**`tests/conftest.py` que vacía `PG_DSN`** — la suite pasó a ser hermética **por construcción**.
+
+**Cómo se verificó:** 152 pruebas pasan con `PG_DSN` vacío; ninguna toca un PostgreSQL real.
+
+---
+
+### R-09 · Se desplegó código que no existía en ningún commit
+
+**Estado: MITIGADO · 2026-11-29**
+
+**Pasó.** Se encadenó `commit; push; deploy`; un hook frenó el commit, la cadena siguió, y la VPS
+quedó con el árbol sin commitear. La causa de fondo era peor: `AGENTS.md` **ordenaba el flujo al
+revés**.
+
+**Qué se hizo:** el script **se niega** si hay cambios sin commitear, si el commit no está en
+`origin`, o si el clon no tiene los hooks. Sello `.desplegado`. Flujo corregido a tres ciclos.
+
+**Cómo se verificó:** frena con salida **1**; filtro de exclusiones **10/10**; Control 0 probado.
+
+---
+
+### R-10 · Restos de los proyectos de origen sobreviviendo
+
+**Estado: MITIGADO · 2026-11-30**
+
+**Pasó tres veces** después de declarar la desvinculación completa: **monitor_puente.py** —que el
+PM había pedido borrar— y **test_tarea2.py** quedaron **en el servidor**, y
+`ejemplo_mcp_langgraph.py` en el código.
+
+**Causa raíz:** se verificó **buscando lo que ya se sabía que existía**, no barriendo.
+
+**Qué se hizo:** el despliegue **avisa** qué archivos están en la VPS y ya no en el repo.
+
+**Cómo se verificó:** en su **primera** corrida encontró los dos de la VPS. Hoy: **0 huérfanos**.
+
+---
+
+### R-12 · La clave de Gemini es dinero y puede agotarse en silencio
+
+**Estado: MITIGADO · 2026-11-29**
+
+El sistema distingue **402** (sin crédito) de **429** (ritmo) y lo informa; el monitor muestra el
+estado. **Lo que no se puede verificar es el saldo:** la API no lo expone.
+
+---
+
+### R-15 · El coordinador apuntaba al langgraph de OTRO proyecto
+
+**Impacto: alto · Estado: MITIGADO · 2026-11-30**
+
+`A2A_BASE` **no estaba definida en producción** —ni en `/etc/recetario.env` ni en las units—, así que
+el código usaba su valor por omisión, que es el de **desarrollo local**: `http://127.0.0.1:2024`.
+
+Y en `:2024` del servidor escucha el langgraph de **`tarea_1_curso_2`**. Medido:
+
+    :2024 sirve -> proteinman · agente_meteorologo · agente_cocina · agente_tomas
+                   agente_fabio · agente_ezequiel · agente_viajes
+    :2026 sirve -> agente_administrador · agente_cocinachilena   (el Recetario)
+
+Es justo lo que el PM pidió evitar: *«que te independices completamente… no quiero problemas los otros
+proyectos que están en producción»*.
+
+**Qué se hizo:** el PM agregó `A2A_BASE=http://127.0.0.1:2026` y `A2A_GRAFOS_LOCALES` a
+`/etc/recetario.env` y reinició `recetario-api` y `recetario-fichas`.
+
+**Cómo se verificó, en dos pasos:**
+
+1. La variable está en el **entorno del proceso que corre** (`/proc/<pid>/environ`), no solo en el
+   archivo.
+2. **Los hilos de `:2026` pasaron de 5 a 6** al hacer una consulta real. Eso prueba que la consulta
+   **sí viaja por A2A al langgraph del Recetario**.
+
+> **Una corrección a lo que afirmé primero:** dije que antes del arreglo el Recetario «respondía por
+> su réplica local». **Eso fue una inferencia mía y no la establecí.** La etiqueta `agente_local` de
+> la ruta significa *«el agente corre en nuestro propio servidor (`A2A_BASE`)»*, por oposición a
+> `agente_remoto`; **no** distingue el camino en proceso. Qué camino servía las respuestas antes del
+> arreglo **no se midió**.
+
+---
+
+### R-17 · La búsqueda de recetas distinguía mayúsculas desde la migración a PostgreSQL
+
+**Impacto: alto para el usuario · Estado: MITIGADO · 2026-11-30**
+
+Preguntar *«ingredientes del pastel de choclo»* respondía **que la receta no estaba en el catálogo**,
+con `Pastel de choclo` cargada. Es el ejemplo del propio `README.md`.
+
+**Causa:** `_buscar_receta` usaba `nombre LIKE %s`. **En SQLite `LIKE` no distingue mayúsculas; en
+PostgreSQL sí.** Al migrar la persistencia se perdió esa propiedad **sin que nada lo avisara**: el
+código quedó idéntico y el comportamiento cambió.
+
+**Medido** contra la base de producción, misma pregunta en minúsculas: el SQL viejo da **0**
+coincidencias, el nuevo da **1**.
+
+**Qué se hizo:** `lower(nombre) LIKE lower(%s)` y **no `ILIKE`** — `ILIKE` no existe en SQLite, que
+es el motor del fallback volátil, así que habría arreglado producción y roto el fallback. Con prueba
+de regresión de cuatro capitalizaciones.
+
+**Cómo se verificó:** en producción, tras desplegar y reiniciar, la misma pregunta devuelve los
+ingredientes con sus cantidades.
+
+> **Detalle que vale guardar:** la función **muerta** `_resolver()` —hallazgo F3 de la auditoría— **sí**
+> comparaba en minúsculas. **El código muerto era mejor que el vivo** en esta propiedad. Conviene
+> leerlo antes de borrar código muerto.
+
+> **Y cómo se encontró:** no lo encontró ninguna herramienta. Salió de correr una consulta **de
+> verdad** para comprobar otra cosa, y **leer la respuesta** en vez de darla por buena porque el HTTP
+> decía 200.
+
+---
+
+### R-16 · El arnés de pentest borró la carpeta completa del proyecto
+
+**Impacto: alto · Estado: MITIGADO · 2026-11-30**
+
+**Pasó.** Se le pasó **la raíz del repositorio** al arnés en un campo llamado `root`, y `nucleo.py`
+hace `shutil.rmtree(ctx.root)` en un `finally`. El campo estaba documentado **dos líneas más arriba**
+como *«el directorio desechable de la corrida»*: se leyó el **nombre**, no el significado.
+
+**Qué se perdió:** el trabajo de la sesión que no estaba pusheado, el `.env` y `credenciales/`.
+**Qué no:** todo lo commiteado, recuperado desde `origin`.
+
+**Qué se hizo, en cuatro capas:**
+
+1. **`tools/ruta_desechable.py`** · `exigir_desechable()` **lanza** si la ruta tiene un `.git`, está
+   dentro de un repositorio, es una raíz del usuario, o no vive bajo el temporal.
+   `exigir_salida_generada()` para borrar salida propia dentro del repo: rechaza la raíz, lo que esté
+   a un nivel de ella, lo que contenga **un solo archivo versionado**, y exige que esté en
+   `.gitignore`.
+2. **`.githooks/comprobar_rutas_borrables.sh`** · el `pre-push` falla si un archivo versionado puede
+   borrar un árbol y no importa la guarda.
+3. **Pushear la rama antes de correr cualquier cosa que pueda destruir.** Es la única capa que **no
+   exige adivinar** qué herramienta es peligrosa.
+4. **[reglas §11.2](../reglas/reglas_desarrollo.md)** · el protocolo de tres comprobaciones.
+
+**Cómo se verificó:** la guarda rechaza **6/6** rutas peligrosas, **incluida la exacta que se
+destruyó**. La comprobación frena un señuelo con salida **1** y, en su **primera corrida**, encontró
+un caso real: `tools/empaquetar_entrega.py` hacía `rmtree` sin validar, y `entrega/` ni estaba
+gitignorada. Y el arnés volvió a correr **dos veces** con el repositorio intacto.
+
+**Límite declarado:** nada de esto impide que una herramienta ajena borre por su cuenta. Contra eso
+solo queda la capa 3.
+
+---
+
+## Aceptados
+
+### R-13 · No hay tratamiento especial de datos personales
+
+**Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-11-29**
+
+Palabras del PM: *«No se hace nada con los datos personales puesto que esto es sólo una tarea de
+Universidad»*. Principio §4 de la [constitución](../requerimientos/constitucion.md).
+
+**Consecuencia asumida, escrita también en el `README.md`:** **no usar con datos reales de personas.**
+
+---
+
+### R-14 · `--no-verify` puede apagar todos los controles locales
+
+**Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-11-29** *(implícito al decidir R-06)*
+
+`git commit --no-verify` apaga el revisor de secretos, el control de codificación y el de rama
+protegida. **Del lado del cliente no hay control técnico que lo impida**: es la naturaleza de los
+hooks de git. Lo único que hay es la regla, en [§8](../reglas/reglas_desarrollo.md) y repetida en el
+mensaje de cada hook.
+
+---
+
+## Recuento
+
+| Estado | Cuántos | Cuáles |
+|---|---|---|
+| **Abiertos** | 8 | R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-11 |
+| **Mitigados** | 7 | R-08, R-09, R-10, R-12, R-15, R-16, R-17 |
+| **Aceptados** | 2 | R-13, R-14 |
+
+**Total: 17 riesgos.**
+
+**El más grave abierto es R-01**, es el único que se puede cerrar hoy, y necesita `sudo`.
+**El único con daño físico posible es R-11.**
