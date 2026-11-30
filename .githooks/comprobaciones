@@ -23,6 +23,11 @@ pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit 
 # Es regla estricta del proyecto (convenciones.md seccion 2).
 !bitacora completa|sh -c 'falta=0; for p in prompts_ejecutados/[0-9]*.md; do n=$(basename "$p" .md); [ -e "resultados/$n.md" ] || { echo "sin resultado: $n"; falta=1; }; ls -d evidencias/${n%%-*}-* >/dev/null 2>&1 || { echo "sin evidencias: $n"; falta=1; }; done; exit $falta'
 
+# Que el pre-commit siga invocando el control propio del proyecto. El pre-commit viene
+# del manual CENTRAL: al actualizarlo se sobrescribe y se llevaria la llamada. Sin esta
+# comprobacion, el control de rama protegida se perderia en silencio.
+!hook de proyecto|sh -c '[ -x .githooks/pre-commit-proyecto ] || { echo "falta .githooks/pre-commit-proyecto o no es ejecutable"; exit 1; }; grep -q "pre-commit-proyecto" .githooks/pre-commit || { echo "el pre-commit ya NO invoca pre-commit-proyecto: una actualizacion del manual se llevo la llamada"; exit 1; }'
+
 # Referencias cruzadas: se activa en el paso 7, despues de calibrar la
 # herramienta y declarar sus falsos positivos. Sin calibrar reporta ruido, que
 # es lo que ensena a ignorar el hook entero.

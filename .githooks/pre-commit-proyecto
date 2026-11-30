@@ -1,0 +1,49 @@
+#!/bin/sh
+# --8<-- encabezado-grupo
+# Archivo: .githooks/pre-commit-proyecto
+# Objetivo: Frenar un commit directo a main. Lo exige la regla §8: todo entra por PR.
+# Proyecto: Recetario para Servicios de Catering.
+# Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
+# --8<-- fin-encabezado-grupo
+#
+# Vive aparte del pre-commit porque ese viene del manual CENTRAL y se sobrescribe al
+# actualizarlo. El pre-commit solo lo invoca; la logica propia del proyecto esta aca.
+# Que la invocacion siga existiendo lo comprueba `!hook de proyecto` en .githooks/comprobaciones:
+# si una actualizacion del manual se lleva la llamada, el proximo push lo dice en vez de
+# perder el control en silencio.
+#
+# Motivo (2026-11-29): el paso 4 de la adopcion se commiteo directo a main contra la §8 que
+# el propio proyecto habia escrito dos dias antes. Se corrigio antes de publicar, pero nada
+# tecnico lo impedia: dependia de que el agente se acordara, y eso no es un control.
+
+PROTEGIDAS="main master"
+RAMA=$(git symbolic-ref --short HEAD 2>/dev/null) || exit 0   # HEAD suelto (rebase, bisect): no opina
+
+for p in $PROTEGIDAS; do
+    [ "$RAMA" = "$p" ] || continue
+    [ "${RECETARIO_PERMITIR_MAIN:-0}" = "1" ] && {
+        printf '\033[0;33m[pre-commit] RECETARIO_PERMITIR_MAIN=1: commiteo en %s a proposito.\033[0m\n' "$RAMA"
+        exit 0
+    }
+    printf '\033[0;31m[pre-commit] COMMIT FRENADO -- estas en «%s», que es rama protegida.\033[0m\n' "$RAMA"
+    cat <<'AYUDA'
+
+  La regla §8 de este proyecto: todo cambio entra por pull request. No se commitea
+  directo a main.
+
+  Lo que ya tenes en el indice no se pierde. Llevalo a una rama y commitea ahi:
+
+      git switch -c <rama-descriptiva>
+      git commit -m "..."
+
+  Si de verdad hace falta commitear en la rama protegida -- una excepcion deliberada,
+  no un atajo -- declaralo:
+
+      RECETARIO_PERMITIR_MAIN=1 git commit -m "..."
+
+  NO uses --no-verify: la regla §8 lo prohibe y apaga TAMBIEN el control de secretos.
+
+AYUDA
+    exit 1
+done
+exit 0

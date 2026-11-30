@@ -1,0 +1,5 @@
+# Suite completa tras los cambios
+$ .venv/bin/python -m pytest -q
+.......................ssss............................................. [ 89%]
+...........ssssss                                                        [100%]
+151 passed, 10 skipped in 5.27s

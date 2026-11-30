@@ -256,27 +256,62 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 - **No se usa `--no-verify`.** Si un hook frena algo legítimo, se declara el motivo donde el hook lo
   lee, no se lo saltea.
 
-### 8.1 El despliegue va después del commit, y lo hace cumplir el script
+### 8.1 El flujo de trabajo, en tres ciclos
 
-- **Orden obligatorio y completo** (lo fijó el PM el 2026-11-29):
+Lo fijó el PM el 2026-11-29. **El commit de la rama de trabajo va antes del PR** —un PR es una
+comparación entre ramas, así que no existe nada que revisar hasta que el commit está empujado— y el
+commit **no** es el final: hay uno antes de la revisión y otro después de cada ronda.
 
-  | # | Paso | Qué lo cierra |
-  |---|---|---|
-  | 1 | **editar** | el cambio escrito |
-  | 2 | **probar** | la suite corrida, con su cifra real |
-  | 3 | **reparar** | lo que la prueba encontró, antes de seguir |
-  | 4 | **documentar** | bitácora de tres patas (§10) + lo que el cambio toque |
-  | 5 | **commit** | `git log -1` **comprobado**, no supuesto |
-  | 6 | **push** | la rama confirmada en `origin` |
-  | 7 | **PR** | revisión humana y fusión (§8, arriba) |
-  | 8 | **desplegar** | `deploy/deploy_local_a_vps.sh` |
-  | 9 | **reiniciar** | los `recetario-*` que el cambio toque |
-  | 10 | **verificar** | el servicio **respondiendo**, no el `rsync` diciendo OK |
+**Ciclo 1 — preparar**
 
-  **Probar y reparar van antes de documentar**: documentar algo que no funciona produce
-  documentación que miente, que es más caro de corregir que el código. **Y el commit va antes del
-  despliegue**: la VPS no debe correr código que no exista en un commit publicado — si se rompe, no
-  hay nada contra lo que comparar ni nada que revertir.
+| # | Paso | Qué lo cierra |
+|---|---|---|
+| 1 | **editar** | el cambio escrito |
+| 2 | **probar** | la suite corrida, con su cifra real |
+| 3 | **reparar** | lo que la prueba encontró, antes de seguir |
+| 4 | **documentar** | bitácora de tres patas (§10) + lo que el cambio toque |
+| 5 | **commit** en la rama | `git log -1` **comprobado**, no supuesto |
+| 6 | **push** de la rama | la rama confirmada en `origin` |
+
+**Ciclo 2 — revisar. Se repite completo por cada ronda de revisión.**
+
+| # | Paso | Qué lo cierra |
+|---|---|---|
+| 7 | **abrir el PR** | el PR creado, diciendo con qué se verificó |
+| 8 | **analizar** | la observación entendida, no solo leída |
+| 9 | **implementar** | lo que la revisión pidió |
+| 10 | **probar** | otra vez, sobre lo nuevo — no se hereda el verde anterior |
+| 11 | **reparar** | lo que esta prueba encontró |
+| 12 | **documentar** | **bitácora de tres patas con número propio** — ver abajo |
+| 13 | **commit** + **push** | la rama al día en `origin`; vuelve al 8 si hay otra ronda |
+
+**Ciclo 3 — cerrar**
+
+| # | Paso | Qué lo cierra |
+|---|---|---|
+| 14 | **fusionar** | `main` con el cambio, por el PR |
+| 15 | **desplegar** | `deploy/deploy_local_a_vps.sh` |
+| 16 | **reiniciar** | los `recetario-*` que el cambio toque |
+| 17 | **verificar** | el servicio **respondiendo**, no el `rsync` diciendo OK |
+
+**El `documentar` del ciclo 2 es bitácora completa, no una nota al margen.** Lo fijó el PM: esto es
+una tarea de universidad, y **las observaciones del PM en la revisión son prompts**. Así que cada
+ronda lleva su propio `prompts_ejecutados/NNNN` + `resultados/NNNN` + `evidencias/NNNN-*`, con número
+correlativo nuevo — no se amplía el registro del ciclo 1. El motivo es el de siempre: la ruta tiene
+que quedar visible para los profesores (constitución §2), y una revisión que cambió el diseño sin
+dejar registro hace que el resultado no se pueda explicar.
+
+**Las cuatro cosas que este orden protege:**
+
+- **Probar y reparar van antes de documentar.** Documentar algo que todavía no funciona produce
+  documentación que miente, y eso es más caro de corregir que el código.
+- **La revisión tiene su propio ciclo.** Tratar el PR como un paso único supone que revisar no
+  produce trabajo. Produce: hay que analizarlo, implementarlo, y **volver a probar** — el verde del
+  ciclo 1 no cubre lo que se escribió después.
+- **El commit va antes del despliegue.** La VPS no debe correr código que no exista en un commit
+  publicado: si se rompe, no hay nada contra lo que comparar ni nada que revertir.
+- **Verificar es un paso, no una formalidad.** Es el que faltaba el 2026-11-29.
+
 - **`deploy/deploy_local_a_vps.sh` se niega** si hay cambios sin commitear entre los archivos que
   subiría, o si el commit actual no está en `origin`. El escape (`--permitir-sucio`) existe para una
   emergencia, hay que escribirlo, y avisa en pantalla qué sube sin commitear. Además deja en la VPS

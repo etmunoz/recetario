@@ -1,0 +1,6 @@
+# Prueba del pre-commit de rama protegida, INTENTANDO commitear.
+# Se afirma rama y numero de commits en cada paso: un grep vacio no distingue exito de error.
+  [rama=main commits=1] partida (esperado main/1)
+  [rama=main commits=1] 1) commit en main -> esperado main/1 (FRENADO)
+  [rama=main commits=2] 2) excepcion declarada -> esperado main/2 (ENTRA)
+  [rama=trabajo commits=3] 3) commit en rama -> esperado trabajo/3 (ENTRA)
