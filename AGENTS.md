@@ -164,11 +164,21 @@ flowchart TD
 6. El **gateway es el único acceso** a los agentes (solo 127.0.0.1); el correo solo a la allowlist.
 7. Multiusuario: claves con PBKDF2+salt, clave inicial única + cambio obligatorio, cookie
    HttpOnly+SameSite=Lax+Secure (8 h), anti-fuerza-bruta. Flujo e historial por usuario.
-8. **Flujo de trabajo:** editar en el **repo local** → **commit** → **push** → desplegar con
-   `deploy/deploy_local_a_vps.sh` → reiniciar los servicios `recetario-*` (sudo). **El commit va
-   ANTES del despliegue, no después**: la VPS nunca debe correr código que no exista en un commit
-   publicado. El script se niega a desplegar si el árbol está sucio o si el commit no está en
-   `origin` (ver [reglas §8](docs/reglas/reglas_desarrollo.md)). Dejar traza **siempre** en `prompts_ejecutados/` + `resultados/` + `evidencias/`, con el
+8. **Flujo de trabajo**, en este orden y completo:
+
+   > **editar** → **probar** → **reparar** → **documentar** → **commit** → **push** → **PR** →
+   > **desplegar** (`deploy/deploy_local_a_vps.sh`) → **reiniciar** (`recetario-*`, sudo) →
+   > **verificar**
+
+   Las tres partes que más se saltan, y por qué cada una está:
+   - **probar y reparar ANTES de documentar y commitear.** Documentar algo que todavía no funciona
+     produce documentación que miente, y es más difícil de corregir que el código.
+   - **El commit va ANTES del despliegue.** La VPS nunca debe correr código que no exista en un
+     commit publicado: si se rompe, no hay nada contra lo que comparar ni nada que revertir. El
+     script **se niega** si el árbol está sucio o si el commit no está en `origin`.
+   - **Verificar es un paso, no una formalidad.** El despliegue no termina cuando el `rsync` dice
+     OK: termina cuando se comprobó que el servicio responde. Ver
+     [reglas §8.1](docs/reglas/reglas_desarrollo.md). Dejar traza **siempre** en `prompts_ejecutados/` + `resultados/` + `evidencias/`, con el
    mismo número correlativo (regla estricta, ver `convenciones.md` §2).
 9. **Arquitectura viva:** todo cambio que agregue/quite/modifique un agente, una herramienta con efecto
    externo, un servicio, una fuente de datos o un flujo **actualiza [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**

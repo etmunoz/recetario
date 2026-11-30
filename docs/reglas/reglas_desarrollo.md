@@ -258,9 +258,25 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 
 ### 8.1 El despliegue va después del commit, y lo hace cumplir el script
 
-- **Orden obligatorio: commit → push → desplegar → reiniciar.** La VPS no debe correr código que no
-  exista en un commit publicado. Si corre algo que no está en ningún commit, cuando se rompa no hay
-  nada contra lo que comparar ni nada que revertir.
+- **Orden obligatorio y completo** (lo fijó el PM el 2026-11-29):
+
+  | # | Paso | Qué lo cierra |
+  |---|---|---|
+  | 1 | **editar** | el cambio escrito |
+  | 2 | **probar** | la suite corrida, con su cifra real |
+  | 3 | **reparar** | lo que la prueba encontró, antes de seguir |
+  | 4 | **documentar** | bitácora de tres patas (§10) + lo que el cambio toque |
+  | 5 | **commit** | `git log -1` **comprobado**, no supuesto |
+  | 6 | **push** | la rama confirmada en `origin` |
+  | 7 | **PR** | revisión humana y fusión (§8, arriba) |
+  | 8 | **desplegar** | `deploy/deploy_local_a_vps.sh` |
+  | 9 | **reiniciar** | los `recetario-*` que el cambio toque |
+  | 10 | **verificar** | el servicio **respondiendo**, no el `rsync` diciendo OK |
+
+  **Probar y reparar van antes de documentar**: documentar algo que no funciona produce
+  documentación que miente, que es más caro de corregir que el código. **Y el commit va antes del
+  despliegue**: la VPS no debe correr código que no exista en un commit publicado — si se rompe, no
+  hay nada contra lo que comparar ni nada que revertir.
 - **`deploy/deploy_local_a_vps.sh` se niega** si hay cambios sin commitear entre los archivos que
   subiría, o si el commit actual no está en `origin`. El escape (`--permitir-sucio`) existe para una
   emergencia, hay que escribirlo, y avisa en pantalla qué sube sin commitear. Además deja en la VPS

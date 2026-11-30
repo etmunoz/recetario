@@ -1,0 +1,11 @@
+# El script se niega a desplegar un arbol sucio
+$ bash deploy/deploy_local_a_vps.sh
+DESPLIEGUE FRENADO -- hay cambios SIN COMMITEAR que este deploy subiria:
+   M AGENTS.md
+   M docs/reglas/reglas_desarrollo.md
+
+Commitea (o descarta) antes de desplegar. La VPS no debe tener codigo que no
+exista en un commit: si se rompe algo, no hay nada contra lo que comparar.
+Si de verdad hace falta subir el arbol sucio: --permitir-sucio
+(codigo de salida: 1)
+(codigo de salida real: 1)
