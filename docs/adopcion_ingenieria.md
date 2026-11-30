@@ -24,9 +24,9 @@ roles admin/user) · datos personales (correos; y alergias de comensales en el a
 | Área | Estado | Evidencia |
 |---|---|---|
 | Puerta de entrada | **parcial** | `AGENTS.md` existe (130 líneas) y es bueno, pero **no apunta a las reglas ni al manual central**: sus únicos enlaces son `README.md`, `docs/ARQUITECTURA.md` y `deploy/README-RECETARIO.md`. `CLAUDE.md` no existe |
-| Reglas | **falta** | No hay `docs/reglas/reglas_desarrollo.md`. `CONVENCIONES.md` cubre encabezados, bitácora, commits e idioma, pero **no declara stack, arquitectura de módulos, proceso ni Definition of Done** (0 menciones de cada uno). No hay constitución ni especificación del sistema |
+| Reglas | **falta** | No hay `docs/reglas/reglas_desarrollo.md`. `convenciones.md` cubre encabezados, bitácora, commits e idioma, pero **no declara stack, arquitectura de módulos, proceso ni Definition of Done** (0 menciones de cada uno). No hay constitución ni especificación del sistema |
 | Documentación | **parcial** | 5 `.md` en la raíz, 5 en `docs/`, 2 en `deploy/`. Sin carpeta de históricos. **Sin salidas generadas versionadas** ✓. El `README.md` **no tiene índice** de la documentación |
-| Hoja de ruta | **parcial** | Existe, pero **repartida en tres**: `PLAN.md` §8, `docs/MEJORAS_FUTURAS.md` y `analisis.md` §9. Ninguna es la fuente única |
+| Hoja de ruta | **parcial** | Existe, pero **repartida en tres**: `plan_scaffold_20261127_1135.md` §8, `docs/MEJORAS_FUTURAS.md` y `analisis.md` §9. Ninguna es la fuente única |
 | Manuales | **falta** | **0 de los 8 del núcleo** existen como manual. Sus funciones están repartidas: usuario/técnico en `README.md`, `LEAME.txt` y `AGENTS.md`; despliegue en `deploy/README-RECETARIO.md` + `CHECKLIST-ACTIVACION.md`; técnico en `docs/ARQUITECTURA.md` y los dos ADR |
 | Higiene · hooks | **falta** | `core.hooksPath` sin configurar, **0 hooks propios**. `ingenieria.rutas-prohibidas` **sin declarar** |
 | Higiene · secretos | **cumple** | **0 credenciales o entornos versionados**; `src/api/claves.py` y `tools/resetear_clave.py` coinciden solo por la palabra «clave» (verificado uno por uno). **0 artefactos generados** versionados. `credenciales/` ignorada y verificada |
@@ -53,12 +53,12 @@ roles admin/user) · datos personales (correos; y alergias de comensales en el a
 ### Cuestan tiempo cada vez
 
 4. **La puerta de entrada no lleva a las reglas.** `AGENTS.md` es sólido, pero quien llega no
-   encuentra `CONVENCIONES.md` ni el manual central desde ahí. Las reglas que no se encuentran no se
+   encuentra `convenciones.md` ni el manual central desde ahí. Las reglas que no se encuentran no se
    cumplen.
-5. **Las reglas están a medias.** Lo que `CONVENCIONES.md` declara está bien y es específico; lo que
+5. **Las reglas están a medias.** Lo que `convenciones.md` declara está bien y es específico; lo que
    falta es lo estructural: stack, arquitectura de módulos, proceso y Definition of Done.
-6. **La hoja de ruta está en tres documentos.** Para saber qué viene hay que leer `PLAN.md`,
-   `MEJORAS_FUTURAS.md` y `analisis.md`.
+6. **La hoja de ruta está en tres documentos.** Para saber qué viene hay que leer `plan_scaffold_20261127_1135.md`,
+   `roadmap.md` y `analisis.md`.
 7. **El `README.md` no indexa la documentación**: hay que recorrer `docs/` para saber qué existe.
 8. **`tools/aplicar_encabezados.py` daña archivos** —reemplaza el `Objetivo:` escrito a mano por uno
    genérico y borra líneas— así que la herramienta que debería hacer cumplir la regla de encabezados
@@ -101,7 +101,7 @@ arquitectura del Agente Auditor. No es un documento más: **reordena tres pasos 
 
 ## Lo que NO se va a tocar, y por qué
 
-- **El encabezado de grupo en cada archivo** (`CONVENCIONES.md` §1). Es un requisito del curso, no una
+- **El encabezado de grupo en cada archivo** (`convenciones.md` §1). Es un requisito del curso, no una
   convención negociable. Se mantiene aunque el estándar no lo pida.
 - **La bitácora de tres patas** (`prompts_ejecutados/` · `resultados/` · `evidencias/`). Es **más**
   estricta que el estándar y el PM la declaró obligatoria. Se conserva tal cual.
@@ -177,13 +177,64 @@ F (fuentes externas). **Borrados:** contenedores, escritorio y librería/CLI por
 original no es un diseño cerrado que haya que reproducir: se podó y se evolucionó. Aplicar ese bloque
 habría impuesto reglas falsas.
 
+## Paso 4 · Estructura — qué se movió y qué quedó declarado
+
+**Cuatro movimientos, todos con `git mv` al 100 % de similitud** (historia preservada):
+
+| De | A | Por qué |
+|---|---|---|
+| `PLAN.md` | `docs/planes/historicos/plan_scaffold_20261127_1135.md` | Plan **cerrado**: 5 casillas, las 5 marcadas |
+| `docs/MEJORAS_FUTURAS.md` | [`docs/roadmap.md`](roadmap.md) | Era la hoja de ruta con otro nombre; se reestructuró con la plantilla y se sembró con `PLAN` §8 y el §9 de `analisis.md` |
+| `CONVENCIONES.md` | [`docs/reglas/convenciones.md`](reglas/convenciones.md) | Es normativo; lo normativo va bajo `docs/reglas/` |
+| *(dentro del plan)* | `respuestas/` → `resultados/` | Puntero vivo roto del renombre |
+
+**Referencias:** 19 documentos vivos revisados, **0 enlaces rotos**. Dos no los cubrió el reemplazo
+automático —un enlace con prefijo `docs/` y la nueva profundidad de `convenciones.md`— y se
+corrigieron a mano.
+
+**La bitácora del curso NO se tocó.** Seis registros citan `PLAN.md` y `MEJORAS_FUTURAS.md` en su ruta
+original: dicen lo que era cierto cuando se escribieron, y corregirlos los convertiría en una
+reconstrucción. **Equivalencia, anotada una sola vez:** `PLAN.md` → `docs/planes/historicos/plan_scaffold_20261127_1135.md`
+y `docs/MEJORAS_FUTURAS.md` → `docs/roadmap.md`, ambos el 2026-11-30.
+
+### Carpetas ausentes — las cuatro aplican
+
+> **Corrección de un error de la propuesta inicial.** Se había declarado que `docs/revisiones/` «no se
+> usa porque su función la cumple `resultados/`». **Es falso y el PM lo corrigió:** un *walkthrough*
+> cierra un **plan**; un *resultado* cierra un **prompt** de la bitácora del curso. Son mecanismos
+> distintos y mezclarlos corrompe la entrega. La misma confusión estaba en las reglas §10.1 y se
+> corrigió ahí también.
+
+| Carpeta | Estado | Costo de no tenerla hoy |
+|---|---|---|
+| `docs/planes/` (activa) | Existe con `historicos/`; la activa, vacía | Ninguno **hoy**, porque no hay trabajo en curso. El primer trabajo de varias sesiones —«el cliente de catering», *Próximo* de la hoja de ruta— **necesita su plan**, y empezarlo sin él es el riesgo |
+| `docs/revisiones/` | No se usa todavía | No hay planes cerrados bajo este régimen. Se crea con el primer walkthrough; el paso 7 además deja ahí la auditoría de código |
+| `docs/manuales/` | La crea el paso 6 | — |
+| `docs/referencias/` | La crea el paso 7 | — |
+
+**Ninguna se creó vacía:** una carpeta vacía promete contenido que no existe.
+
+**Salidas generadas en `docs/`:** cero. Nada que sacar.
+
+### Dos hallazgos de este paso
+
+1. **El comando `ingenieria` está roto en esta máquina, para todos los proyectos.** El lanzador global
+   apunta al Python de anaconda (3.9.13) y **no hay ningún Python ≥3.10 fuera de los venv**; al menos
+   seis herramientas del manual usan sintaxis que lo exige. **No se tocó** porque es software
+   compartido con los otros proyectos: en este proyecto se invocan con `.venv/bin/python <ruta>`, que
+   funciona. La reparación —`brew install python@3.12` y reinstalar— la decide el PM.
+2. **`docs/APRENDIZAJES.md` (33 entradas) y las reglas §11.1 (8 trampas) se solapan** en cuatro temas.
+   No se fusionaron: §11.1 es normativo y solo lleva trampas **con mecanismo**; APRENDIZAJES es la guía
+   práctica. Se agregó un puntero para que no diverjan, y la resolución real es del **paso 6**, donde
+   APRENDIZAJES es candidato a *manual de resolución de problemas*.
+
 ## Secuencia de adopción
 
 - [x] 0. Diagnóstico — *2026-11-29*
 - [x] 1. `puntero` — *2026-11-29*
 - [x] 2. `higiene` — *2026-11-29*
 - [x] 3. `reglas` — *2026-11-29*
-- [ ] 4. `estructura`
+- [x] 4. `estructura` — *2026-11-30*
 - [ ] 5. `readme-proyecto`
 - [ ] 6. `manuales`
 - [ ] 7. `auditoria`

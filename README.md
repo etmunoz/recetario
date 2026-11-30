@@ -78,7 +78,7 @@ horarios en `America/Santiago`.
   agentes y el **gráfico del grafo** al pie. Buzón `recetario@etmk.cl`.
 - **Capacidades conservadas para después:** RAG sobre documentos de recetas (infra en `src/rag/`,
   backend local o Redis) y adaptador **MCP** (`src/integraciones/`). Quedan presentes pero **sin agente
-  que las use aún** (ver backlog en [`PLAN.md`](PLAN.md) §8).
+  que las use aún** (ver backlog en [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) §8).
 
 ### Flujo del coordinador
 

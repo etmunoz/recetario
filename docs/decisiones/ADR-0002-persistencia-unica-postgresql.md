@@ -12,7 +12,7 @@ que cubría solo el checkpointer del coordinador.
 
 ## Contexto
 
-`PLAN.md` §3.5 llevó a PostgreSQL el checkpointer y el store de memoria conversacional, pero dejó
+`plan_scaffold_20261127_1135.md` §3.5 llevó a PostgreSQL el checkpointer y el store de memoria conversacional, pero dejó
 **fuera de v1** tres almacenes en SQLite: `config.sqlite` (almacén de config **y** estado de la clave
 Gemini), `usuarios.sqlite` (login) y `data/recetas_cl.sqlite` (catálogo de recetas, versionado en git).
 

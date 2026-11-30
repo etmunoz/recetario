@@ -15,7 +15,7 @@
 >    desarrollo del proyecto**: stack, módulos, decisiones tomadas, pruebas, seguridad y la Definition
 >    of Done. Las reglas duras resumidas están más abajo, en
 >    [Los límites del agente](#los-límites-del-agente).
-> 2. [`CONVENCIONES.md`](CONVENCIONES.md) — encabezados, bitácora obligatoria, commits e idioma.
+> 2. [`convenciones.md`](docs/reglas/convenciones.md) — encabezados, bitácora obligatoria, commits e idioma.
 > 3. [`docs/adopcion_ingenieria.md`](docs/adopcion_ingenieria.md) — en qué paso va la adopción del
 >    manual y qué se decidió no tocar.
 > 4. [`analisis.md`](analisis.md) — **qué debe llegar a ser este sistema**: la brecha contra el punto 6
@@ -34,7 +34,7 @@ quedó viejo, se corrige acá.
 
 | Nivel | Qué |
 |---|---|
-| **Siempre** | Escribir todo archivo de texto en **UTF-8, sin BOM**. Dejar la bitácora de tres patas de [`CONVENCIONES.md` §2](CONVENCIONES.md). Verificar con la suite antes de dar algo por hecho. |
+| **Siempre** | Escribir todo archivo de texto en **UTF-8, sin BOM**. Dejar la bitácora de tres patas de [`convenciones.md` §2](docs/reglas/convenciones.md). Verificar con la suite antes de dar algo por hecho. |
 | **Preguntá primero** | Cambios de alcance; borrar cualquier cosa; tocar `/etc`, systemd o la base de datos del servidor; reiniciar servicios en producción; publicar o enviar algo hacia afuera. |
 | **Nunca** | Commitear un secreto. Commitear o publicar **sin instrucción explícita del PM en ese momento**. Saltarse un hook o una verificación. Escribir sobre datos reales desde una prueba. **Modificar otro repositorio o proyecto sin autorización expresa del PM** — sin ella se pregunta, entendiendo antes el contexto del otro; lo que le toca a otro proyecto se escribe como entrega en este. |
 
@@ -63,12 +63,12 @@ Cinco reglas duras. Las cinco salen de algo que ya pasó o que ya costó caro.
 
 | Qué buscás | Dónde |
 |---|---|
-| Reglas de desarrollo | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) · convenciones de forma en [`CONVENCIONES.md`](CONVENCIONES.md) |
+| Reglas de desarrollo | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) · convenciones de forma en [`convenciones.md`](docs/reglas/convenciones.md) |
 | Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
 | Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |
 | Arquitectura técnica (viva) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) · vista rápida en [`ARQUITECTURA.txt`](ARQUITECTURA.txt) |
 | Decisiones tomadas | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 y ADR-0002 |
-| Plan de origen y backlog | [`PLAN.md`](PLAN.md) · [`docs/MEJORAS_FUTURAS.md`](docs/MEJORAS_FUTURAS.md) |
+| Plan de origen y backlog | [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) · [`docs/MEJORAS_FUTURAS.md`](docs/roadmap.md) |
 | Gotchas que ya costaron horas | [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) |
 | Despliegue y activación | [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) · [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
 | Bitácora | [`prompts_ejecutados/`](prompts_ejecutados/) · [`resultados/`](resultados/) · [`evidencias/`](evidencias/) |
@@ -164,9 +164,12 @@ flowchart TD
 6. El **gateway es el único acceso** a los agentes (solo 127.0.0.1); el correo solo a la allowlist.
 7. Multiusuario: claves con PBKDF2+salt, clave inicial única + cambio obligatorio, cookie
    HttpOnly+SameSite=Lax+Secure (8 h), anti-fuerza-bruta. Flujo e historial por usuario.
-8. **Flujo de trabajo:** editar en el **repo local** → desplegar con `deploy/deploy_local_a_vps.sh` →
-   reiniciar los servicios `recetario-*` (sudo) → commit/push. Dejar traza **siempre** en `prompts_ejecutados/` + `resultados/` + `evidencias/`, con el
-   mismo número correlativo (regla estricta, ver `CONVENCIONES.md` §2).
+8. **Flujo de trabajo:** editar en el **repo local** → **commit** → **push** → desplegar con
+   `deploy/deploy_local_a_vps.sh` → reiniciar los servicios `recetario-*` (sudo). **El commit va
+   ANTES del despliegue, no después**: la VPS nunca debe correr código que no exista en un commit
+   publicado. El script se niega a desplegar si el árbol está sucio o si el commit no está en
+   `origin` (ver [reglas §8](docs/reglas/reglas_desarrollo.md)). Dejar traza **siempre** en `prompts_ejecutados/` + `resultados/` + `evidencias/`, con el
+   mismo número correlativo (regla estricta, ver `convenciones.md` §2).
 9. **Arquitectura viva:** todo cambio que agregue/quite/modifique un agente, una herramienta con efecto
    externo, un servicio, una fuente de datos o un flujo **actualiza [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**
    en el mismo cambio (diagrama + tablas + "Última revisión"), siguiendo su "Prompt de mantención".
@@ -174,7 +177,7 @@ flowchart TD
 ## Estructura
 ```
 recetario/
-├── README.md  AGENTS.md  CONVENCIONES.md  PLAN.md  langgraph.json  pyproject.toml  requirements.txt  .env.example
+├── README.md  AGENTS.md  convenciones.md  plan_scaffold_20261127_1135.md  langgraph.json  pyproject.toml  requirements.txt  .env.example
 ├── src/agente_cocinachilena/     graph.py  herramientas.py  prompts.py        ← agente funcional
 ├── src/agente_administrador/     graph.py  herramientas.py  prompts.py        ← recepción/orienta
 ├── src/integraciones/            mcp_langchain.py (adaptador MCP → StructuredTool · CONSERVADO, sin agente aún)

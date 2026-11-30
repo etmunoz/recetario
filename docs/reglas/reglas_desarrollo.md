@@ -116,7 +116,7 @@ suite. Cuando se agreguen, entran a `.githooks/comprobaciones` **y a esta secci�
 | `tools/` | Herramientas de operación: migración, reseteo de claves, fichas, carga RAG |
 | `tests/` | Suite hermética. Fixtures compartidas en `conftest.py` |
 | `deploy/` | Units systemd, plantilla de `/etc/recetario.env` y guías |
-| ❌ `docs/planes/`, `docs/revisiones/` | **No se construyen**: este proyecto usa la bitácora de tres patas (§10.1) |
+| `docs/planes/`, `docs/revisiones/` | Mecanismo de planificación y revisión. `planes/historicos/` ya tiene el plan del scaffold; la parte activa espera el primer trabajo de varias sesiones (§10.1) |
 
 **Dos reglas sobre esta tabla:** lo que se decidió no construir se lista con su motivo, y **lo que
 todavía no existe se marca** — la marca se quita cuando el código existe **y fue verificado**.
@@ -149,7 +149,7 @@ todavía no existe se marca** — la marca se quita cuando el código existe **y
 
 Todo archivo que admita comentarios lleva, al inicio: **Archivo**, **Objetivo**, **Grupo del curso**,
 **Creación** y **Última modificación**, con fecha `yyyymmdd HHMM` en hora de Santiago. El formato
-exacto por tipo de archivo está en [`CONVENCIONES.md`](../../CONVENCIONES.md) §1.
+exacto por tipo de archivo está en [`convenciones.md`](convenciones.md) §1.
 
 > **🚧 Sin mecanismo que lo verifique.** `tools/aplicar_encabezados.py` **daña archivos**: reemplaza el
 > `Objetivo` escrito a mano por uno genérico y borra líneas. **No se corre hasta arreglarlo.** Hoy el
@@ -256,6 +256,28 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 - **No se usa `--no-verify`.** Si un hook frena algo legítimo, se declara el motivo donde el hook lo
   lee, no se lo saltea.
 
+### 8.1 El despliegue va después del commit, y lo hace cumplir el script
+
+- **Orden obligatorio: commit → push → desplegar → reiniciar.** La VPS no debe correr código que no
+  exista en un commit publicado. Si corre algo que no está en ningún commit, cuando se rompa no hay
+  nada contra lo que comparar ni nada que revertir.
+- **`deploy/deploy_local_a_vps.sh` se niega** si hay cambios sin commitear entre los archivos que
+  subiría, o si el commit actual no está en `origin`. El escape (`--permitir-sucio`) existe para una
+  emergencia, hay que escribirlo, y avisa en pantalla qué sube sin commitear. Además deja en la VPS
+  `recetario/.desplegado` con el commit y la fecha, para poder auditar qué corre sin adivinar.
+- **Una sola lista de exclusiones** dentro del script, usada por el `rsync` *y* por el control de
+  limpieza. Mantener dos listas es como se cuela un archivo que no debía subir: ya pasó con
+  `credenciales/`, que no se excluía porque la lista seguía nombrando la carpeta vieja.
+- **Los pasos dependientes se encadenan con `&&`, nunca con `;` ni en líneas sueltas.** Un paso que
+  depende del anterior no se ejecuta si el anterior falló.
+
+  > **Trampa que ya costó (2026-11-29):** se encadenó `commit; push; deploy` en una sola corrida. Un
+  > hook frenó el commit, la cadena siguió igual, y la VPS quedó con el árbol de trabajo sin commitear
+  > mientras `git log` seguía mostrando el commit anterior. Peor: se reportó el despliegue como
+  > exitoso sin comprobar que el commit existiera. De ahí salen tres reglas: el `&&`, el control
+  > dentro del script —porque uno que depende de que el operador se acuerde no es un control— y
+  > **comprobar `git log -1` después de commitear, antes de decir que está hecho**.
+
 ---
 
 ## 9. Seguridad
@@ -302,13 +324,26 @@ El error caro no es equivocarse: es **afirmar más de lo que se midió**.
 
 ## 10. Planes, Revisiones y Documentación
 
-### 10.1. La bitácora de tres patas (reemplaza planes y walkthroughs)
+### 10.1. Dos mecanismos distintos que NO se mezclan
 
-> **Divergencia deliberada respecto del manual central**, que pide `docs/planes/` y `docs/revisiones/`.
-> Este proyecto usa una bitácora correlativa que cumple la misma función y agrega una tercera pata —la
-> prueba— que el manual no exige. Es **más** estricta, y es requisito del curso.
+> **Esto se escribió mal en la primera versión de este documento** —decía que la bitácora «reemplaza
+> planes y walkthroughs»— y el PM lo corrigió. Son cosas distintas y confundirlas corrompe la entrega
+> del curso.
 
-Cada cambio deja **tres cosas**, con el mismo número y slug:
+| Mecanismo | Qué cierra | Dónde vive |
+|---|---|---|
+| **Bitácora del curso** | Un **prompt**: la instrucción, su salida y su prueba | `prompts_ejecutados/` · `resultados/` · `evidencias/` |
+| **Plan y walkthrough** | Un **trabajo planificado**: lo que se va a hacer, y lo que se hizo y se validó | `docs/planes/` · `docs/revisiones/` |
+
+Un `resultado` responde «¿qué salió de esta instrucción?». Un walkthrough responde «¿qué se hizo del
+plan, qué se probó y con qué resultado?». **Un trabajo que abarca varias sesiones necesita un plan**,
+porque el registro de la bitácora se escribe al final y mientras tanto no hay dónde ver el avance.
+
+**Los dos aplican.** Hoy el proyecto usa el primero en todo cambio, y el segundo todavía no: no ha
+habido trabajo planificado de varias sesiones. El primero que lo sea —la entrada *Próximo* de la
+[hoja de ruta](../roadmap.md)— abre `docs/planes/` con su plan y cierra con su walkthrough.
+
+**La bitácora del curso**, obligatoria en todo cambio, deja **tres cosas** con el mismo número y slug:
 
 | Carpeta | Qué guarda |
 |---|---|
@@ -316,7 +351,7 @@ Cada cambio deja **tres cosas**, con el mismo número y slug:
 | `resultados/NNNN-slug.md` | Qué se hizo: archivos tocados, decisiones, verificación, estado y pendientes |
 | `evidencias/NNNN-slug/` | **La prueba**: salidas literales de comandos reproducibles |
 
-El detalle está en [`CONVENCIONES.md`](../../CONVENCIONES.md) §2 y
+El detalle está en [`convenciones.md`](convenciones.md) §2 y
 [`evidencias/README.md`](../../evidencias/README.md). **Un cambio sin su evidencia no está terminado**,
 y el `pre-push` lo comprueba.
 

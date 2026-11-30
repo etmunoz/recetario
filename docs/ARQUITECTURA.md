@@ -17,9 +17,9 @@ instancia del VPS es compartida y está en producción. Ya no hay archivos `.sql
 (`src/integraciones/mcp_langchain.py`) quedan **conservadas pero sin agente que las use aún**, listas para
 cuando se incorporen nuevos servicios de catering. El coordinador usa **`PostgresSaver`** (si hay
 `PG_DSN`; si falla, cae a `InMemorySaver`) sobre el PostgreSQL **compartido** del VPS, con **rol/base
-dedicados `recetario`** (aislados). Backlog en [`MEJORAS_FUTURAS.md`](MEJORAS_FUTURAS.md). Decisiones:
+dedicados `recetario`** (aislados). Backlog en [`roadmap.md`](../docs/roadmap.md). Decisiones:
 [`decisiones/ADR-0001-memoria-corto-plazo.md`](decisiones/ADR-0001-memoria-corto-plazo.md). Coherente con
-[`../README.md`](../README.md) y [`../PLAN.md`](../PLAN.md).
+[`../README.md`](../README.md) y [`../PLAN.md`](../docs/planes/historicos/plan_scaffold_20261127_1135.md).
 
 ---
 
@@ -112,7 +112,7 @@ flowchart TB
 
 > Convención del diagrama: líneas sólidas = flujo de petición/datos; línea punteada = proceso de
 > soporte o fallback. Las capacidades RAG/MCP quedan presentes pero **sin agente que las invoque aún**
-> (ver [`MEJORAS_FUTURAS.md`](MEJORAS_FUTURAS.md)).
+> (ver [`roadmap.md`](../docs/roadmap.md)).
 
 ---
 

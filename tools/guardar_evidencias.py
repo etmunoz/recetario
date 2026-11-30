@@ -44,7 +44,7 @@ PREGUNTAS_DEF = [
 
 
 def _con_encabezado(path: Path) -> None:
-    """Objetivo: poner el encabezado del grupo (CONVENCIONES.md) a una evidencia recién escrita.
+    """Objetivo: poner el encabezado del grupo (convenciones.md) a una evidencia recién escrita.
     Antes se escribían sin encabezado y `aplicar_encabezados.py --check` fallaba.
     Entradas: path (Path) del archivo. Salida: None (si la herramienta falla, solo avisa)."""
     try:

@@ -9,10 +9,10 @@
 """Inserta/actualiza el encabezado de grupo en los archivos del repo (idempotente).
 
 Si el archivo ya tiene el encabezado (al inicio), conserva la fecha de Creación y
-solo refresca la de Última modificación. Ver CONVENCIONES.md para el formato.
+solo refresca la de Última modificación. Ver convenciones.md para el formato.
 
 La detección y el borrado están anclados al INICIO del archivo (tras un posible
-shebang): así el script puede procesarse a sí mismo y a CONVENCIONES.md aunque su
+shebang): así el script puede procesarse a sí mismo y a convenciones.md aunque su
 cuerpo mencione los centinelas como texto.
 
 Uso:

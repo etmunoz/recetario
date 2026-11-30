@@ -1,5 +1,5 @@
 <!--encabezado-grupo-->
-> **Archivo:** `CONVENCIONES.md`  
+> **Archivo:** `convenciones.md`  
 > **Objetivo:** Convenciones de desarrollo del Recetario (encabezado de archivos + registro de prompts + commits)  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
 > **Creación:** 20261117 1430 · **Última modificación:** 20261129 1945
@@ -84,7 +84,7 @@ Reglas:
 - El **resultado** debe ser **completo y fiel**: lo probado, lo pendiente y lo que quedó sin verificar,
   por separado. Si algo falló, se dice.
 - La **evidencia** es la salida literal de un comando reproducible, con su encabezado de contexto
-  (ver [`evidencias/README.md`](evidencias/README.md)). **Nunca contiene secretos.**
+  (ver [`evidencias/README.md`](../../evidencias/README.md)). **Nunca contiene secretos.**
 - Si un prompt genera un PDF para compartir, se guarda junto al `.md` como `NNNN-slug.pdf`.
 
 ## 3. Commits y ramas
