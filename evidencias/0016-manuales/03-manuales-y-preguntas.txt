@@ -1,0 +1,12 @@
+# git mv: renombres puros, la historia se preserva
+ .../manuales/manual_despliegue.md                  |   0
+ docs/manuales/manual_tecnico.md                    | 167 +++++++++++++++++++++
+ 2 files changed, 167 insertions(+)
+
+# los seis manuales y la pregunta de cada uno
+  manual_administrador.md                ¿cómo configuro, opero y rescato el Recetario día a día?
+  manual_agentes.md                      ¿qué puede hacer el modelo en este sistema, qué no puede, y qué lo impide?
+  manual_despliegue.md                   ¿cómo pongo el Recetario en producción desde cero?
+  manual_resolucion_problemas.md         algo falló, ¿qué hago?
+  manual_tecnico.md                      ¿cómo está construido el Recetario y por qué de esta forma?
+  manual_usuario.md                      ¿cómo hago mi trabajo con esto?

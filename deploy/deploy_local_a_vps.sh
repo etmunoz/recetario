@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # --8<-- encabezado-grupo
 # Archivo: deploy/deploy_local_a_vps.sh
 # Objetivo: Desplegar el codigo LOCAL del repo a la VPS (web6), sin secretos ni bitacora,
@@ -5,7 +6,6 @@
 # Proyecto: Recetario para Servicios de Catering (aislado de t2c2-*).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # --8<-- fin-encabezado-grupo
-#!/usr/bin/env bash
 # Despliega el codigo del repo local a la VPS (web6). NO sube secretos (.env ni credenciales/),
 # BD ni la bitacora (prompts_ejecutados/, resultados/, evidencias/).
 #
@@ -116,6 +116,35 @@ SELLO="$SHA $(date '+%Y-%m-%d %H:%M') $RAMA"
 [[ $PERMITIR_SUCIO -eq 1 && ${#SUCIOS[@]} -gt 0 ]] && SELLO="$SELLO SUCIO(${#SUCIOS[@]}-archivos-sin-commitear)"
 ssh -o BatchMode=yes "${DEST%%:*}" "echo '$SELLO' > recetario/.desplegado" 2>/dev/null \
   || echo "Aviso: no pude escribir recetario/.desplegado en la VPS." >&2
+
+# ---------- Aviso: archivos que quedaron en la VPS y ya no estan en el repo ----------
+# rsync NO borra: un archivo que se renombro o se elimino sigue alla para siempre. Paso dos
+# veces en dos dias (PLAN.md, CONVENCIONES.md, MEJORAS_FUTURAS.md en el paso 4; ARQUITECTURA.txt
+# en el paso 5) y las dos veces se encontro por acordarse de mirar, que es justo lo que este
+# proyecto decidio no dejar en manos de la memoria.
+#
+# Solo AVISA. No borra: `--delete` limpiaria esto solo, pero si una exclusion esta mal escrita
+# borra datos del servidor, y esa decision es del PM, no un efecto colateral del despliegue.
+# Sin sustitucion de procesos: el shebang de este archivo esta en la linea 7 (despues del
+# encabezado del grupo), asi que al correrlo con `sh` no hay shebang que lo corrija y `<(...)`
+# fallaria. Dos archivos temporales y `comm` funcionan en cualquier shell POSIX.
+TMP_VPS=$(mktemp); TMP_REPO=$(mktemp)
+ssh -o BatchMode=yes "${DEST%%:*}" "cd ${DEST#*:} 2>/dev/null && find . -type f \
+    -not -path './.git/*' -not -path './.venv/*' -not -path './logs/*' \
+    -not -path '*/__pycache__/*' -not -name '*.pyc' -not -name '*.sqlite' \
+    -not -name '.env*' -not -path './credenciales/*' -not -path './.langgraph_api/*' \
+    -not -path './.pytest_cache/*' -not -name '.desplegado' -print" 2>/dev/null \
+  | sed 's|^\./||' | LC_ALL=C sort > "$TMP_VPS"
+git ls-files | LC_ALL=C sort > "$TMP_REPO"
+HUERFANOS=$(comm -23 "$TMP_VPS" "$TMP_REPO")
+rm -f "$TMP_VPS" "$TMP_REPO"
+if [ -n "$HUERFANOS" ]; then
+  echo
+  echo "AVISO · estos archivos estan en la VPS y YA NO en el repo (rsync no borra):" >&2
+  printf '  %s\n' $HUERFANOS >&2
+  echo "  Si sobran, borralos a mano:  ssh ${DEST%%:*} 'cd ${DEST#*:} && rm <archivo>'" >&2
+  echo "  (este aviso no borra nada a proposito: ver reglas §8.1)" >&2
+fi
 
 echo "OK · codigo desplegado a la VPS ($SHA)."
 echo "Reinicia los servicios afectados, por ejemplo:"

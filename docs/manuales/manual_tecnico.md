@@ -1,11 +1,37 @@
 <!--encabezado-grupo-->
-> **Archivo:** `docs/ARQUITECTURA.md`  
+> **Archivo:** `docs/manuales/manual_tecnico.md`  
 > **Objetivo:** Arquitectura técnica — Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
 > **Creación:** 20261118 1300 · **Última modificación:** 20261129 1609
 <!--/encabezado-grupo-->
 
 # Arquitectura técnica — Recetario para Servicios de Catering
+
+**Proyecto:** `etmunoz/recetario`
+**Autor:** Fabio Durán · Gustavo Reyes · Ezequiel Muñoz
+**Audiencia:** quien va a **modificar** el sistema, o necesita entender por qué está armado así antes de cambiar algo.
+**Contesta:** ¿cómo está construido el Recetario y por qué de esta forma?
+**Fecha de creación:** 2026-11-18
+**Última actualización:** 2026-11-29 — se renombró al esquema de manuales (paso 6 de la adopción). Antes se llamaba **ARQUITECTURA.md** y vivía suelto en `docs/`. El contenido no cambió.
+
+> **Este archivo se llamaba ARQUITECTURA.md** (suelto en `docs/`). Sigue siendo el **documento vivo** de la
+> arquitectura, y la regla 9 de [`AGENTS.md`](../../AGENTS.md) obliga a actualizarlo en el mismo
+> cambio que toque un agente, un servicio, una fuente de datos o un flujo.
+
+---
+
+## Antes de leer
+
+**Lo que NO está en este manual:**
+
+- Cómo usar el sistema → [`manual_usuario.md`](manual_usuario.md)
+- Cómo instalarlo en un servidor → [`manual_despliegue.md`](manual_despliegue.md)
+- Cómo operarlo día a día → [`manual_administrador.md`](manual_administrador.md)
+- **Qué puede disparar el modelo** → [`manual_agentes.md`](manual_agentes.md)
+- Algo falló → [`manual_resolucion_problemas.md`](manual_resolucion_problemas.md)
+- Qué está permitido al programar (normativo) → [`../reglas/reglas_desarrollo.md`](../reglas/reglas_desarrollo.md)
+
+---
 
 Documento **vivo**: refleja la complejidad actual del sistema y se actualiza con cada evolución.
 Este proyecto **deriva de `tarea_2_curso_2`** (mismo grupo): conserva toda la arquitectura del sistema
@@ -17,9 +43,9 @@ instancia del VPS es compartida y está en producción. Ya no hay archivos `.sql
 (`src/integraciones/mcp_langchain.py`) quedan **conservadas pero sin agente que las use aún**, listas para
 cuando se incorporen nuevos servicios de catering. El coordinador usa **`PostgresSaver`** (si hay
 `PG_DSN`; si falla, cae a `InMemorySaver`) sobre el PostgreSQL **compartido** del VPS, con **rol/base
-dedicados `recetario`** (aislados). Backlog en [`roadmap.md`](../docs/roadmap.md). Decisiones:
-[`decisiones/ADR-0001-memoria-corto-plazo.md`](decisiones/ADR-0001-memoria-corto-plazo.md). Coherente con
-[`../README.md`](../README.md) y [`../PLAN.md`](../docs/planes/historicos/plan_scaffold_20261127_1135.md).
+dedicados `recetario`** (aislados). Backlog en [`roadmap.md`](../roadmap.md). Decisiones:
+[`../decisiones/ADR-0001-memoria-corto-plazo.md`](../decisiones/ADR-0001-memoria-corto-plazo.md). Coherente con
+[`../../README.md`](../../README.md) y [`el plan de origen`](../planes/historicos/plan_scaffold_20261127_1135.md).
 
 ---
 
@@ -27,7 +53,7 @@ dedicados `recetario`** (aislados). Backlog en [`roadmap.md`](../docs/roadmap.md
 
 > **Mantén este diagrama al día.** Cada vez que una tarea agregue, quite o cambie un agente, una
 > herramienta con efecto externo, un servicio systemd, una fuente de datos (API/BD) o un flujo entre
-> componentes, **actualiza `docs/ARQUITECTURA.md` en el MISMO cambio**: el diagrama Mermaid, la tabla de
+> componentes, **actualiza `docs/manuales/manual_tecnico.md` en el MISMO cambio**: el diagrama Mermaid, la tabla de
 > componentes, la lista de fuentes externas y la línea "Última revisión". Regla de fidelidad: el
 > diagrama describe lo que está en el código (`src/…`, `deploy/systemd/…`, `langgraph.json`,
 > `src/fichas.py`), no lo aspiracional. Valida la sintaxis Mermaid (sin `end` como id de nodo;
@@ -112,7 +138,7 @@ flowchart TB
 
 > Convención del diagrama: líneas sólidas = flujo de petición/datos; línea punteada = proceso de
 > soporte o fallback. Las capacidades RAG/MCP quedan presentes pero **sin agente que las invoque aún**
-> (ver [`roadmap.md`](../docs/roadmap.md)).
+> (ver [`roadmap.md`](../roadmap.md)).
 
 ---
 
@@ -164,4 +190,16 @@ flowchart TB
 ## Despliegue
 
 `local (repo) → deploy/deploy_local_a_vps.sh (rsync) → VPS web6 → reinicio de servicios recetario-* → commit/push`.
-Detalle en [`deploy/README-RECETARIO.md`](../deploy/README-RECETARIO.md).
+Detalle en [`manual_despliegue.md`](manual_despliegue.md).
+
+---
+
+## Dónde sigue esto
+
+| Si ahora necesitás… | Andá a |
+|---|---|
+| Saber qué acciones puede desencadenar el modelo | [`manual_agentes.md`](manual_agentes.md) |
+| Ponerlo en producción | [`manual_despliegue.md`](manual_despliegue.md) |
+| Operarlo | [`manual_administrador.md`](manual_administrador.md) |
+| Diagnosticar una falla | [`manual_resolucion_problemas.md`](manual_resolucion_problemas.md) |
+| Las reglas de desarrollo | [`../reglas/reglas_desarrollo.md`](../reglas/reglas_desarrollo.md) |

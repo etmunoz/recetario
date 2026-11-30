@@ -20,7 +20,7 @@
 >    manual y qué se decidió no tocar.
 > 4. [`analisis.md`](analisis.md) — **qué debe llegar a ser este sistema**: la brecha contra el punto 6
 >    de la arquitectura del Agente Auditor, con 39 requerimientos identificados.
-> 5. [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — el diagrama vivo del sistema.
+> 5. [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md) — el diagrama vivo del sistema.
 > 6. El **manual central de ingeniería** (ver [Reglas de ingeniería](#reglas-de-ingeniería), al final).
 
 ## Por qué existe este archivo
@@ -70,11 +70,13 @@ Seis reglas duras. Las seis salen de algo que ya pasó o que ya costó caro.
 | Reglas de desarrollo | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) · convenciones de forma en [`convenciones.md`](docs/reglas/convenciones.md) |
 | Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
 | Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |
-| Arquitectura técnica (viva) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — **la única**; el diagrama ASCII de orientación rápida está en el [`README.md`](README.md) |
+| Arquitectura técnica (viva) | [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md) — **la única**; el diagrama ASCII de orientación rápida está en el [`README.md`](README.md) |
+| **Qué puede disparar el modelo** | [`docs/manuales/manual_agentes.md`](docs/manuales/manual_agentes.md) — las 10 herramientas, una sola escribe |
+| Los manuales (seis) | [`docs/manuales/`](docs/manuales/) — usuario · administrador · técnico · despliegue · agentes · resolución de problemas |
 | Decisiones tomadas | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 y ADR-0002 |
 | Plan de origen y backlog | [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) · [`docs/MEJORAS_FUTURAS.md`](docs/roadmap.md) |
 | Gotchas que ya costaron horas | [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) |
-| Despliegue y activación | [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) · [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
+| Despliegue y activación | [`docs/manuales/manual_despliegue.md`](docs/manuales/manual_despliegue.md) · [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
 | Bitácora | [`prompts_ejecutados/`](prompts_ejecutados/) · [`resultados/`](resultados/) · [`evidencias/`](evidencias/) |
 | Estado de la adopción | [`docs/adopcion_ingenieria.md`](docs/adopcion_ingenieria.md) |
 | Vista de usuario | [`README.md`](README.md) |
@@ -83,7 +85,7 @@ Sistema multi-agente **A2A nativo** (LangGraph) con un **gateway FastAPI** como 
 **web** (chat + voz) con login **multiusuario**, **correo**, **monitor** y **memoria** PostgreSQL (con
 InMem de fallback). Todo en **español**, horarios en `America/Santiago`. El proyecto **deriva de
 `tarea_2_curso_2`** (mismo grupo): conserva toda la arquitectura y deja **solo 2 agentes**. El detalle de
-despliegue está en [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) y la vista de usuario en
+despliegue está en [`docs/manuales/manual_despliegue.md`](docs/manuales/manual_despliegue.md) y la vista de usuario en
 [`README.md`](README.md).
 
 ## Piezas
@@ -189,7 +191,7 @@ flowchart TD
      `rsync` dice OK, sino cuando el servicio responde.
 
 9. **Arquitectura viva:** todo cambio que agregue/quite/modifique un agente, una herramienta con efecto
-   externo, un servicio, una fuente de datos o un flujo **actualiza [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**
+   externo, un servicio, una fuente de datos o un flujo **actualiza [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md)**
    en el mismo cambio (diagrama + tablas + "Última revisión"), siguiendo su "Prompt de mantención".
 
 ## Estructura
@@ -216,7 +218,7 @@ recetario/
   `models/gemini-embedding-001`.
 - Claves solo en `.env` (ignorado) o en el almacén de config. `.env.example` lista las variables.
 - Levantar los agentes: `uv run langgraph dev --host 127.0.0.1 --port 2024` (en local). En servidor:
-  servicios systemd `recetario-*` en `:2026` (ver `deploy/README-RECETARIO.md`).
+  servicios systemd `recetario-*` en `:2026` (ver `docs/manuales/manual_despliegue.md`).
 
 ## Reglas de ingeniería
 

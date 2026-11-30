@@ -120,7 +120,7 @@ principio §6 de la [constitución](docs/requerimientos/constitucion.md).
 ```
 
 El **detalle completo** —los 2 agentes, el flujo del coordinador nodo por nodo, las fuentes de datos,
-la seguridad y el despliegue— está en **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)**, que es el
+la seguridad y el despliegue— está en **[`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md)**, que es el
 documento **vivo**: la regla 9 de [`AGENTS.md`](AGENTS.md) obliga a actualizarlo con cada cambio de
 agente, servicio o flujo. Acá va solo la orientación, para que no haya dos versiones de la verdad.
 
@@ -132,6 +132,7 @@ agente, servicio o flujo. Acá va solo la orientación, para que no haya dos ver
 
 | Qué | Dónde |
 |---|---|
+| **Cómo se usa** — entrar, preguntar, voz, correo | [`docs/manuales/manual_usuario.md`](docs/manuales/manual_usuario.md) |
 | Los tres sitios en vivo | `recetario.etmk.cl` (chat y voz) · `monitorrecetario.etmk.cl` (observación) · `administradorrecetario.etmk.cl` (catálogo y claves) |
 | Qué hace y qué no | [Alcance y límites](#alcance-y-límites), más abajo |
 | Los principios que lo rigen | [`docs/requerimientos/constitucion.md`](docs/requerimientos/constitucion.md) |
@@ -142,8 +143,9 @@ agente, servicio o flujo. Acá va solo la orientación, para que no haya dos ver
 | Qué | Dónde |
 |---|---|
 | **Las reglas de desarrollo** — empezá por acá | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) |
+| **Qué puede disparar el modelo**, y qué lo impide | [`docs/manuales/manual_agentes.md`](docs/manuales/manual_agentes.md) |
 | Convenciones de forma (encabezados, commits, idioma) | [`docs/reglas/convenciones.md`](docs/reglas/convenciones.md) |
-| Arquitectura técnica (el documento vivo) | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) |
+| Arquitectura técnica (el documento vivo) | [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md) |
 | Decisiones ya tomadas, con su motivo | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 (memoria), ADR-0002 (persistencia) |
 | Qué debe llegar a ser: la brecha y sus 39 requerimientos | [`analisis.md`](analisis.md) |
 | Lo que se quiere a futuro | [`docs/roadmap.md`](docs/roadmap.md) |
@@ -154,8 +156,10 @@ agente, servicio o flujo. Acá va solo la orientación, para que no haya dos ver
 
 | Qué | Dónde |
 |---|---|
-| Despliegue, servicios, proxy y puertos | [`deploy/README-RECETARIO.md`](deploy/README-RECETARIO.md) |
-| Checklist de activación | [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
+| Instalar en un servidor nuevo, desde cero | [`docs/manuales/manual_despliegue.md`](docs/manuales/manual_despliegue.md) |
+| **Operarlo día a día** — reiniciar, usuarios, claves, catálogo | [`docs/manuales/manual_administrador.md`](docs/manuales/manual_administrador.md) |
+| **Algo falló, ¿qué hago?** | [`docs/manuales/manual_resolucion_problemas.md`](docs/manuales/manual_resolucion_problemas.md) |
+| Checklist de activación (artefacto operativo) | [`deploy/CHECKLIST-ACTIVACION.md`](deploy/CHECKLIST-ACTIVACION.md) |
 | Desplegar desde el repo local | `bash deploy/deploy_local_a_vps.sh` — **se niega** si hay algo sin commitear, si el commit no está en `origin`, o si el clon no tiene los hooks |
 | Qué commit corre en la VPS | `recetario/.desplegado`, en el servidor |
 
@@ -173,9 +177,28 @@ agente, servicio o flujo. Acá va solo la orientación, para que no haya dos ver
 
 ---
 
+### Los manuales
+
+Seis de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = una pregunta:**
+
+| Manual | Contesta |
+|---|---|
+| [`manual_usuario.md`](docs/manuales/manual_usuario.md) | ¿Cómo hago mi trabajo con esto? |
+| [`manual_administrador.md`](docs/manuales/manual_administrador.md) | ¿Cómo lo configuro, opero y rescato día a día? |
+| [`manual_tecnico.md`](docs/manuales/manual_tecnico.md) | ¿Cómo está construido y por qué así? |
+| [`manual_despliegue.md`](docs/manuales/manual_despliegue.md) | ¿Cómo lo pongo en producción desde cero? |
+| [`manual_agentes.md`](docs/manuales/manual_agentes.md) | ¿Qué puede hacer el modelo, qué no, y qué lo impide? |
+| [`manual_resolucion_problemas.md`](docs/manuales/manual_resolucion_problemas.md) | Algo falló, ¿qué hago? |
+
+**Tres faltan, y se dicen en vez de improvisarse:** `manual_seguridad` y `manual_riesgos` los escribe
+el **paso 8** de la adopción, que es donde se hace el modelo de amenaza; `manual_integracion` no
+existe porque **nadie integra el sistema desde afuera todavía** — el gateway tiene API, pero su único
+cliente es el BFF de este mismo proyecto, y está descrito en el manual técnico. Un manual escrito para
+llenar una casilla es peor que su ausencia, porque además afirma.
+
 ## Estructura del repositorio
 
-Solo lo que hace falta para orientarse; el árbol completo está en `docs/ARQUITECTURA.md`.
+Solo lo que hace falta para orientarse; el árbol completo está en `docs/manuales/manual_tecnico.md`.
 
 ```
 recetario/

@@ -1,0 +1,7 @@
+# Shebang en la primera linea (estaba en la 7 y la 8: un shebang asi no existe para el sistema)
+  ok  linea 1  deploy/deploy_local_a_vps.sh
+  ok  linea 1  deploy/set_redis_url.sh
+  ok  linea 1  tools/instalar_hooks.sh
+
+# sintaxis
+  bash -n OK

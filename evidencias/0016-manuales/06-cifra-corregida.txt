@@ -1,0 +1,5 @@
+# Error propio: el manual de agentes decia 12 herramientas, son 10
+# Se detecto contando el @tool REAL y comparandolo con las filas de la tabla.
+  @tool en cocinachilena: 5
+  @tool en administrador: 5
+  filas de herramienta en el manual: 10

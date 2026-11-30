@@ -1,9 +1,41 @@
 <!--encabezado-grupo-->
-> **Archivo:** `deploy/README-RECETARIO.md`  
-> **Objetivo:** Despliegue — Recetario para Servicios de Catering (web6)  
+> **Archivo:** `docs/manuales/manual_despliegue.md`  
+> **Objetivo:** Manual de despliegue — Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261127 1302 · **Última modificación:** 20261129 1609
+> **Creación:** 20261127 1302 · **Última modificación:** 20261129 2345
 <!--/encabezado-grupo-->
+
+# Manual de despliegue — Recetario para Servicios de Catering
+
+**Proyecto:** `etmunoz/recetario`
+**Autor:** Fabio Durán · Gustavo Reyes · Ezequiel Muñoz
+**Audiencia:** quien tiene que **poner el sistema en producción desde cero** en una máquina nueva, con acceso `sudo` al servidor.
+**Contesta:** ¿cómo pongo el Recetario en producción desde cero?
+**Fecha de creación:** 2026-11-27
+**Última actualización:** 2026-11-29 — se partió en dos: lo operativo del día a día pasó a [`manual_administrador.md`](manual_administrador.md).
+
+---
+
+## Antes de leer
+
+Acá está todo lo que hay que hacer **una vez**, en orden, para que el sistema quede corriendo en un
+servidor que no lo tenía: los servicios, los secretos, los units de systemd, la publicación por HTTPS
+y qué salidas de red necesita. Al terminar, el sistema responde en los tres sitios.
+
+**Lo que NO está en este manual:**
+
+- Reiniciar, detener o actualizar lo que ya está corriendo · administrar usuarios y claves →
+  [`manual_administrador.md`](manual_administrador.md)
+- Cómo está construido y por qué así → [`manual_tecnico.md`](manual_tecnico.md)
+- Algo falló, ¿qué hago? → [`manual_resolucion_problemas.md`](manual_resolucion_problemas.md)
+- Cómo se usa el sistema → [`manual_usuario.md`](manual_usuario.md)
+
+> **La lista de verificación paso a paso** para una activación está en
+> [`../../deploy/CHECKLIST-ACTIVACION.md`](../../deploy/CHECKLIST-ACTIVACION.md). Vive junto a los
+> units de systemd porque es un **artefacto operativo** que se va marcando mientras se activa, no un
+> documento que se lee.
+
+---
 
 # Despliegue — Recetario para Servicios de Catering (web6)
 
@@ -33,7 +65,10 @@ y deja **solo 2 agentes**.
   `API_KEY`, `SMTP_PASS` (y, a futuro, `REDIS_URL`) por el **almacén de config** (`/config` del monitor,
   o `deploy/set_redis_url.sh` para la `REDIS_URL`).
 - **Persistencia — TODA en PostgreSQL (durable) + InMem de fallback (tolerancia total):**
-  `PG_DSN=postgresql://recetario:***@localhost:5432/recetario`. Con él van a PostgreSQL la **memoria
+  ```bash
+  PG_DSN=postgresql://recetario:***@localhost:5432/recetario   # permitido-secreto: la clave va enmascarada, no es un valor
+  ```
+  Con él van a PostgreSQL la **memoria
   conversacional** (`src/memoria/bd.py`), el **almacén de config** y el **estado de la clave Gemini**
   (`src/config/`), los **usuarios del login** y el **catálogo de recetas**, y el coordinador usa
   `PostgresSaver` (el estado del hilo sobrevive reinicios). Si la conexión falla, cada almacén degrada a
@@ -47,7 +82,7 @@ y deja **solo 2 agentes**.
   # luego rotar la clave a una aleatoria y escribir PG_DSN en /etc/recetario.env (sin pasarla por el chat)
   ```
   Tras dejar `PG_DSN`, `sudo systemctl restart recetario-api`; el log muestra `[coordinador] checkpointer:
-  postgres` en la primera `/consulta`. Ver [`../docs/decisiones/ADR-0001-memoria-corto-plazo.md`](../docs/decisiones/ADR-0001-memoria-corto-plazo.md).
+  postgres` en la primera `/consulta`. Ver [`../decisiones/ADR-0001-memoria-corto-plazo.md`](../decisiones/ADR-0001-memoria-corto-plazo.md).
   > **No queda ningún SQLite en disco.** `config.sqlite`, `usuarios.sqlite` y `data/recetas_cl.sqlite`
   > se retiraron: son tablas de PostgreSQL. El catálogo de recetas se siembra solo desde los
   > diccionarios de `src/agente_cocinachilena/bd_recetas.py`.
@@ -135,18 +170,14 @@ Para que un endurecimiento futuro **no rompa** el sistema, estos son los accesos
 - Al activar el **RAG con Redis** (futuro), habrá que allowlistear el host:puerto del `REDIS_URL`
   (puerto no estándar); un bloqueo se nota como *timeout/conexión rechazada*.
 
-## Despliegue de código y reinicio
 
-```bash
-# desde el repo LOCAL
-bash deploy/deploy_local_a_vps.sh      # rsync del código (sin secretos, BD ni bitácora)
-# luego, en la VPS (con sudo):
-sudo systemctl restart recetario-web recetario-api recetario-monitor recetario-langgraph recetario-fichas
-```
+---
 
-## Detener / reiniciar
+## Dónde sigue esto
 
-```bash
-sudo systemctl restart recetario-api
-sudo systemctl stop recetario-admin recetario-monitor recetario-web recetario-api recetario-fichas recetario-langgraph   # orden inverso
-```
+| Si ahora necesitás… | Andá a |
+|---|---|
+| Operarlo: reiniciar, actualizar el código, usuarios y claves | [`manual_administrador.md`](manual_administrador.md) |
+| Entender por qué está armado así | [`manual_tecnico.md`](manual_tecnico.md) |
+| Arreglar algo que falló | [`manual_resolucion_problemas.md`](manual_resolucion_problemas.md) |
+| Saber qué puede y qué no puede hacer el modelo | [`manual_agentes.md`](manual_agentes.md) |

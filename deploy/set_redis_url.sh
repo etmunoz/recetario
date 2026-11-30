@@ -1,10 +1,10 @@
+#!/usr/bin/env bash
 # --8<-- encabezado-grupo
 # Archivo: deploy/set_redis_url.sh
 # Objetivo: Guardar el REDIS_URL (con clave) en el almacen de config SIN mostrarlo ni dejarlo en /etc.
 # Proyecto: Recetario para Servicios de Catering.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # --8<-- fin-encabezado-grupo
-#!/usr/bin/env bash
 # OPCIONAL / FUTURO: el RAG (que usa Redis) queda CONSERVADO pero sin agente que lo use aun. Este script
 # solo hace falta cuando se active el RAG con backend Redis (indice REDIS_INDEX, def. recetario_rag).
 # Lee el REDIS_URL de forma OCULTA (no se muestra en pantalla, no queda en el history ni en el chat)
