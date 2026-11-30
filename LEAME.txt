@@ -104,9 +104,9 @@ ARCHIVOS RELEVANTES (rutas)
     README.md .............. visión, integrantes/aportes, cómo instalar/levantar/probar
     plan_scaffold_20261127_1135.md ................ plan maestro del proyecto (qué se conserva, qué se poda)
     AGENTS.md .............. arquitectura y reglas de trabajo del sistema
-    docs/ARQUITECTURA.md ... arquitectura técnica: el documento VIVO y único. El diagrama
+    docs/manuales/manual_tecnico.md ... arquitectura técnica: el documento VIVO y único. El diagrama
                             ASCII de orientación rápida está en el README.md.
-    docs/ARQUITECTURA.md ... diagrama técnico (vivo, Mermaid): componentes, flujos, fuentes
+    docs/manuales/manual_tecnico.md ... diagrama técnico (vivo, Mermaid): componentes, flujos, fuentes
     docs/APRENDIZAJES.md ... aprendizajes acumulados del proyecto
     docs/decisiones/ADR-0001-memoria-corto-plazo.md ... decisión de memoria del coordinador
     docs/MEJORAS_FUTURAS.md  backlog de mejoras
@@ -125,7 +125,7 @@ ARCHIVOS RELEVANTES (rutas)
     src/integraciones/mcp_langchain.py ... adaptador MCP (CONSERVADO, aún sin agente que lo use)
 
   Despliegue:
-    deploy/README-RECETARIO.md ....... guía de despliegue (servicios systemd + proxy HTTPS)
+    docs/manuales/manual_despliegue.md ....... guía de despliegue (servicios systemd + proxy HTTPS)
     deploy/CHECKLIST-ACTIVACION.md ... checklist de activación en la VPS
     deploy/deploy_local_a_vps.sh ..... script de despliegue local -> VPS
 

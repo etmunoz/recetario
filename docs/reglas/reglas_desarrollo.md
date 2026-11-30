@@ -452,7 +452,7 @@ identificador sin repetir el enunciado.
 ### 10.3. La documentación es parte del cambio
 
 Un cambio no está terminado si la documentación que afecta sigue describiendo el estado anterior. Como
-mínimo: `README.md`, `AGENTS.md`, [`docs/ARQUITECTURA.md`](../ARQUITECTURA.md) —que es un documento
+mínimo: `README.md`, `AGENTS.md`, [`docs/manuales/manual_tecnico.md`](../manuales/manual_tecnico.md) —que es un documento
 **vivo** y se actualiza en el mismo cambio que agrega o quita un agente, un servicio o un flujo—,
 **este propio documento si cambió una convención**, y los manuales operativos de `deploy/`.
 
@@ -495,7 +495,7 @@ bash deploy/deploy_local_a_vps.sh                         # desplegar código a 
 ```
 
 En el servidor los procesos son los servicios systemd `recetario-*`; ver
-[`deploy/README-RECETARIO.md`](../../deploy/README-RECETARIO.md).
+[`docs/manuales/manual_despliegue.md`](../../docs/manuales/manual_despliegue.md).
 
 ---
 
@@ -521,7 +521,7 @@ hay que buscar en la sección 12 de este documento no es un límite. **Acá no s
 - [ ] **El cambio entra por pull request; no se commitea a `main`** (§8)
 - [ ] La bitácora completa: prompt, resultado y evidencia con el mismo número (§10.1)
 - [ ] Documentación afectada actualizada, incluido este documento si cambió una regla (§10.3)
-- [ ] `docs/ARQUITECTURA.md` actualizado si el cambio tocó un agente, un servicio o un flujo (§10.3)
+- [ ] `docs/manuales/manual_tecnico.md` actualizado si el cambio tocó un agente, un servicio o un flujo (§10.3)
 - [ ] Si una marca 🚧 dejó de corresponder porque el código existe **y se verificó**, se quitó (§3)
 - [ ] Si el trabajo nació de un error que costó tiempo: **mecanismo** que lo detecta, no solo el arreglo
       del síntoma, y la fila nueva en §11.1

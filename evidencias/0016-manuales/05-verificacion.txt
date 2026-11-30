@@ -1,0 +1,9 @@
+# Enlaces relativos en TODOS los documentos vivos, tras mover dos archivos
+  0 enlaces rotos
+
+# Cifras del README
+5 cifras en 1 documentos: 5 verificadas, 0 discrepan, 0 mal formadas, 0 no verificables.
+Todas las cifras declaradas coinciden con su comando.
+
+# Suite
+151 passed, 10 skipped in 4.79s

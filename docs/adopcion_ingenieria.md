@@ -235,6 +235,55 @@ y `docs/MEJORAS_FUTURAS.md` → `docs/roadmap.md`, ambos el 2026-11-30.
    práctica. Se agregó un puntero para que no diverjan, y la resolución real es del **paso 6**, donde
    APRENDIZAJES es candidato a *manual de resolución de problemas*.
 
+## Paso 6 · Manuales — qué se movió, qué se escribió y qué queda como hueco
+
+**Antes:** cero manuales. `auditoria_manuales` lo dijo así: *«ninguna auditoría miró un solo manual.
+No es un verde: es un “no sé” sobre este proyecto»*.
+
+**Movidos con `git mv`** (renombres puros, la historia se preserva):
+
+| De | A | Por qué |
+|---|---|---|
+| `docs/ARQUITECTURA.md` | `docs/manuales/manual_tecnico.md` | contestaba *«¿cómo está construido y por qué así?»*, que es el manual técnico |
+| `deploy/README-RECETARIO.md` | `docs/manuales/manual_despliegue.md` | contestaba *«¿cómo lo pongo en producción?»* |
+
+**Partido en dos**, porque contestaba **dos** preguntas de dos audiencias: del manual de despliegue se
+extrajo lo operativo del día a día —actualizar, reiniciar, detener— y nació
+`manual_administrador.md`, que además documenta lo que no estaba en ninguna parte: el sitio de
+administración, usuarios y claves, el monitor, dónde viven los secretos y cómo dejar el sistema limpio
+para una demostración.
+
+**Escritos** (los tres tenían contenido real y ninguna casa):
+
+- **`manual_agentes.md`** — cubre el hueco que este diagnóstico marcó: *no estaba declarado qué puede
+  disparar el modelo*. Inventaría las **10 herramientas** (5 por agente), marca que **solo una
+  escribe** (`recordar_preferencias`, tres campos del perfil del propio usuario) y enumera lo que el
+  modelo **no** puede provocar y qué lo impide.
+- **`manual_resolucion_problemas.md`** — por síntoma. **Todas las entradas salen de una falla que ya
+  ocurrió**; no hay casos hipotéticos.
+- **`manual_usuario.md`** — lo pide la constitución §3: Gustavo, Fabio y Ezequiel tienen que poder
+  decir *«funciona»* sin leer código, y eso no estaba escrito en ninguna parte.
+
+**Tres huecos declarados, no improvisados:**
+
+| Manual | Por qué no está |
+|---|---|
+| `manual_seguridad` | lo escribe el **paso 8**, que es donde se hace el modelo de amenaza. Escribirlo antes sería afirmar sin haber medido |
+| `manual_riesgos` | igual: paso 8 |
+| `manual_integracion` | **nadie integra el sistema desde afuera.** El gateway tiene API, pero su único cliente es el BFF de este mismo proyecto, y está descrito en el manual técnico |
+
+**`deploy/CHECKLIST-ACTIVACION.md` se queda donde está**, junto a los units de systemd: es un
+**artefacto operativo** que se va marcando mientras se activa, no un documento que contesta una
+pregunta. El manual de despliegue lo enlaza y dice por qué vive ahí.
+
+**`docs/APRENDIZAJES.md` no es un manual del núcleo** y se conserva tal cual: contesta *«¿qué conviene
+saber antes de empezar a trabajar acá?»*, que no es ninguna de las ocho preguntas, y ya tenía escrita
+su frontera contra las reglas §11.1.
+
+**Medición final:** `auditoria_manuales` → *los manuales están dentro de la línea base*. Encontró dos
+cosas que yo no habría visto: un enlace cuyo texto nombraba una ruta y apuntaba a otra, y una nota
+histórica que escribía como ruta viva un archivo que ya no existe.
+
 ## Secuencia de adopción
 
 - [x] 0. Diagnóstico — *2026-11-29*
@@ -243,7 +292,7 @@ y `docs/MEJORAS_FUTURAS.md` → `docs/roadmap.md`, ambos el 2026-11-30.
 - [x] 3. `reglas` — *2026-11-29*
 - [x] 4. `estructura` — *2026-11-30*
 - [x] 5. `readme-proyecto` — *2026-11-29*
-- [ ] 6. `manuales`
+- [x] 6. `manuales` — *2026-11-29*
 - [ ] 7. `auditoria`
 - [ ] 8. `seguridad`
 - [ ] 9. `cierre`

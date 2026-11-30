@@ -1,0 +1,10 @@
+# El aviso de huerfanos encontro dos archivos REALES en su primera corrida
+#   tests/test_tarea2.py   -> el que rompia el comando del README (0015)
+#   tools/monitor_puente.py -> el que el PM pidio borrar en la desvinculacion
+# (mas ZZ_huerfano_prueba.txt, la semilla de la prueba)
+
+# Comprobacion despues de limpiar:
+  archivos en la VPS: 119
+  huerfanos:
+    deploy/README-RECETARIO.md
+    docs/ARQUITECTURA.md

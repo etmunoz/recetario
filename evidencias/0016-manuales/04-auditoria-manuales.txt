@@ -1,0 +1,8 @@
+# auditoria_manuales: antes cero manuales, ahora dentro de la linea base
+$ auditoria_manuales.py
+    NO APLICA: este proyecto no expone una aplicacion HTTP importable (backend)
+
+==============================================================================
+11 auditorias: 9 corridas, 2 que no aplican a este proyecto
+AVISO: 1 auditoria(s) corrieron sobre universo 0: no miraron ningun manual.
+RESULTADO: los manuales estan dentro de la linea base
