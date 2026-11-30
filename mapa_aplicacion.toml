@@ -1,0 +1,28 @@
+# Declaración de la estructura del Recetario para `mapa_aplicacion.py` (paso 7 de la adopción).
+#
+# Qué es cada superficie en ESTE proyecto, y por qué algunas van como `sin_medir`:
+# el sistema no tiene framework de rutas por archivos — los tres sitios son módulos Python
+# sobre `http.server` que despachan a mano sobre la ruta. No hay árbol que leer, y decirlo
+# es distinto de afirmar que no hay pantallas: las hay, esta herramienta no las puede leer.
+
+# El gateway FastAPI es la única aplicación HTTP importable del proyecto, y el único acceso
+# a los agentes. Los tres sitios (web, monitor, admin) NO son aplicaciones ASGI/WSGI.
+[http]
+aplicaciones = ["src.api.app:app"]
+
+# Los tres sitios generan su HTML en Python y despachan comparando `self.path` dentro de un
+# `BaseHTTPRequestHandler`. No hay directorio de pantallas.
+[pantallas]
+sin_medir = "los tres sitios (web :8811, monitor :8812, admin :8813) renderizan HTML inline en Python sobre http.server y despachan a mano sobre la ruta; no hay arbol de archivos de rutas que leer"
+
+# El BFF es `src/canales/web.py`: un modulo, no un arbol de handlers por archivo.
+[bff]
+sin_medir = "el BFF es un solo modulo (src/canales/web.py) que agrega X-API-Key y X-Usuario del lado del servidor; no hay arbol de handlers por archivo"
+
+# No hay una CLI del proyecto: cada herramienta de tools/ trae su propio argparse y se
+# invoca por separado. Declararlo vacio afirmaria que no hay ninguna linea de comandos.
+[cli]
+sin_medir = "no hay una CLI unica; cada script de tools/ construye su propio argparse y se invoca por separado"
+
+[codigo]
+directorios = ["src", "tests", "tools", "deploy", "docs"]

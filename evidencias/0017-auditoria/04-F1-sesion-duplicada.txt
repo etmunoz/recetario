@@ -1,0 +1,9 @@
+# F1: web.py NO usa sesion.py y reimplementa su mecanica
+  canal          usa las constantes     importa sesion
+  web.py         0                      0
+  monitor.py     3                      1
+  admin.py       4                      1
+
+# Los valores, duplicados (coinciden HOY):
+  sesion.py  TTL=TTL = 8 * 3600            MAX_FALLOS=MAX_FALLOS = 6  VENTANA=VENTANA_FALLOS = 300
+  web.py     SESION_TTL = 8 * 3600    MAX_FALLOS = 6  VENTANA_FALLOS = 300

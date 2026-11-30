@@ -1,0 +1,13 @@
+# referencias_cruzadas: primero SIN config, para confirmar que el conteo es plausible
+#   'cero hallazgos sobre nada no es cero'
+  archivos .py versionados: 78
+  documentos .md versionados: 54
+
+$ referencias_cruzadas.py   (sin config, autodeteccion)
+Objetos: 892 | Aristas: 5496 | Hallazgos nuevos: 5 | declarados: 22
+HALLAZGOS NUEVOS (5), que nadie declaro:
+
+$ referencias_cruzadas.py --config referencias_cruzadas.toml   (calibrada)
+Objetos: 892 | Aristas: 5496 | Hallazgos nuevos: 5 | declarados: 22
+HALLAZGOS NUEVOS (5), que nadie declaro:
+  codigo de salida: 1  (1 = hay hallazgos nuevos; por eso el hook sigue apagado)

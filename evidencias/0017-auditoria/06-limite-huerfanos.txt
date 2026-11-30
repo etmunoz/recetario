@@ -1,0 +1,13 @@
+# Limite declarado: la lista de huerfanos SUB-REPORTA
+# Los 4 del paso 2 no salen como huerfanos, y tienen 0 importaciones reales:
+  exportar_pdf.py    importaciones reales: 0
+  probar_gemini.py   importaciones reales: 0
+  qa_entrega.py      importaciones reales: 0
+  txt_a_png.py       importaciones reales: 0
+
+# Hipotesis probada y REFUTADA: no es el if __name__ == '__main__' (los dos grupos lo tienen)
+  tools/exportar_pdf.py          __main__: 1
+  tools/qa_entrega.py            __main__: 0
+  tools/coordinador_web.py       __main__: 1
+  tools/monitor_web.py           __main__: 1
+  -> NO SE cual es el criterio. Queda dicho, no inventado.

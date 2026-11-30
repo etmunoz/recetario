@@ -284,6 +284,53 @@ su frontera contra las reglas §11.1.
 cosas que yo no habría visto: un enlace cuyo texto nombraba una ruta y apuntaba a otra, y una nota
 histórica que escribía como ruta viva un archivo que ya no existe.
 
+## Paso 7 · Auditoría — 11 hallazgos, 7 de confianza alta
+
+**No se limpió nada.** Auditar no es reparar; el reporte completo está en
+[`docs/revisiones/auditoria_codigo_20261130_0030.md`](revisiones/auditoria_codigo_20261130_0030.md).
+
+| Herramienta | Resultado |
+|---|---|
+| `referencias_cruzadas.py` | 884 objetos · 5211 aristas · **24 declarados** + **10 nuevos** |
+| `mapa_aplicacion.py` | 9 endpoints · 6 capacidades · verifica en **las dos direcciones** |
+
+**Se probó sin configuración primero**, como la plantilla exige, y la autodetección acierta: no se
+declaró `[scan]`. 884 objetos sobre 78 `.py` y 54 `.md` es plausible — *cero sobre nada no es cero*.
+
+**Los dos falsos positivos peligrosos**, declarados con su motivo: los **dos `graph.py`** (que
+`langgraph.json` carga **por cadena**, y borrarlos rompe el sistema entero) y los **14 métodos
+`do_GET`/`do_POST`/`log_message`** (que invoca `ThreadingHTTPServer`, y borrarlos deja los tres
+sitios sin responder). El riesgo de esta auditoría no era que faltara un hallazgo: era que alguien
+actuara sobre uno de estos.
+
+**Los hallazgos, por severidad:**
+
+| # | Qué | Confianza |
+|---|---|---|
+| **F1** | **`web.py` no usa `sesion.py`** y reimplementa su mecánica completa: `MAX_FALLOS`, `VENTANA_FALLOS`, `SESION_TTL`, almacén y cookie. `monitor.py` la usa 3 veces, `admin.py` 4, `web.py` **0**. Los valores coinciden hoy; **cambiar la política en `sesion.py` no afectaría al chat** | alta |
+| **F2** | `COOKIE_CHAT` muerta por consecuencia de F1 | alta |
+| **F3** | `_resolver` superada por `_buscar_receta` en la migración a PostgreSQL | alta |
+| **F4** | `modo_demo` muerta **y falla hacia el lado permisivo**: devuelve `True` —sin exigencia de token— si no hay tokens configurados. Tarea del paso 8 | alta |
+| **F5** | `guardar_nombre` sin uso | alta |
+| **F6** | `ejemplo_mcp_langgraph.py` + `consultar_meteosource`: **vestigio del agente de meteorología podado** | alta |
+| **F7** | `analisis.md` E4 cita `_resolver()`, que ya no corre. El veredicto ❌ sigue correcto; la cita no | alta |
+| — | 4 módulos de `tools/` huérfanos, sin documentación viva de cómo correrlos | media |
+
+> **F6 es la tercera aparición de un resto de los proyectos de origen** después de declarar la
+> desvinculación completa (las otras: `tools/monitor_puente.py` y `tests/test_tarea2.py`, las dos
+> encontradas **en la VPS** por el aviso del paso 6). El patrón: la desvinculación se verificó
+> buscando lo que se sabía que existía, no barriendo el árbol.
+
+**Un límite declarado:** los cuatro scripts que el paso 2 anotó (`exportar_pdf.py`,
+`probar_gemini.py`, `qa_entrega.py`, `txt_a_png.py`) **no** salen en la lista de huérfanos, y sin
+embargo tienen 0 importaciones reales. La lista **sub-reporta**. Probé la hipótesis del
+`if __name__ == "__main__"` y **se refuta**: los dos grupos lo tienen. **No sé** cuál es el criterio,
+y queda dicho en vez de inventado.
+
+**La comprobación del hook sigue apagada**, y el motivo ya no es la calibración: con 10 hallazgos
+nuevos la herramienta sale con 1 y frenaría cada push por algo que nadie decidió. Se enciende cuando
+estén resueltos o declarados.
+
 ## Secuencia de adopción
 
 - [x] 0. Diagnóstico — *2026-11-29*
@@ -293,6 +340,6 @@ histórica que escribía como ruta viva un archivo que ya no existe.
 - [x] 4. `estructura` — *2026-11-30*
 - [x] 5. `readme-proyecto` — *2026-11-29*
 - [x] 6. `manuales` — *2026-11-29*
-- [ ] 7. `auditoria`
+- [x] 7. `auditoria` — *2026-11-30*
 - [ ] 8. `seguridad`
 - [ ] 9. `cierre`

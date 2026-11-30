@@ -1,0 +1,15 @@
+# mapa_aplicacion: verifica en LAS DOS direcciones
+$ mapa_aplicacion.py  (con PG_DSN vacio: el mapa lee rutas, no datos)
+Estructura: declarada en /Users/ezequielmunoz/proyectos/recetario/mapa_aplicacion.toml
+  endpoints: 9
+  bff: NO SE MIDE, declarado: el BFF es un solo modulo (src/canales/web.py) que agrega X-API-Key y X-Usuario del lado del servidor; no hay arbol de handlers por archivo
+  pantallas: NO SE MIDE, declarado: los tres sitios (web :8811, monitor :8812, admin :8813) renderizan HTML inline en Python sobre http.server y despachan a mano sobre la ruta; no hay arbol de archivos de rutas que leer
+  cli: NO SE MIDE, declarado: no hay una CLI unica; cada script de tools/ construye su propio argparse y se invoca por separado
+  archivos: 128 en src, tests, tools, deploy, docs
+Capacidades: 6
+
+El mapa no cita nada inexistente.
+
+El mapa declara todas las superficies reales.
+
+No se verifico, por declaracion del proyecto: bff (el BFF es un solo modulo (src/canales/web.py) que agrega X-API-Key y X-Usuario del lado del servidor; no hay arbol de handlers por archivo); pantallas (los tres sitios (web :8811, monitor :8812, admin :8813) renderizan HTML inline en Python sobre http.server y despachan a mano sobre la ruta; no hay arbol de archivos de rutas que leer); cli (no hay una CLI unica; cada script de tools/ construye su propio argparse y se invoca por separado). Lo de arriba es sobre las demas superficies.
