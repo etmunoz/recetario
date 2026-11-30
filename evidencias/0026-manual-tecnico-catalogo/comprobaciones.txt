@@ -1,0 +1,22 @@
+=== rutas que el manual tecnico nombra ===
+  existe    src
+  existe    deploy/systemd
+  existe    langgraph.json
+  existe    src/fichas.py
+  existe    prompts_ejecutados
+  existe    resultados
+  existe    evidencias
+  NO existe respuestas   <- por eso se corrigio la referencia
+
+=== sintaxis Mermaid ===
+  subgraph: 8   end: 8   balanceado
+  'end' usado como id de nodo: no
+=== las 5 tablas del catalogo, nombradas en el manual ===
+  si  recetas
+  si  ingredientes
+  si  receta_items
+  si  ingrediente_componentes
+  si  ingrediente_sinonimos
+
+=== linea de revision ===
+8:**Última revisión:** 2026-11-30 — se documentó el esquema del catálogo (5 tablas) y las tres columnas de seguridad alimentaria de `ingredientes`.
