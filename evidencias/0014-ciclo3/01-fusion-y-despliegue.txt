@@ -1,0 +1,10 @@
+# Ciclo 3 · fusion y despliegue
+$ git log --oneline -1 main
+76b893b Merge PR #1: estructura(paso 4) + guardas de despliegue y de rama protegida
+
+$ cat recetario/.desplegado   (en la VPS)
+76b893b 2026-11-29 22:30 main
+
+# md5 del codigo en la VPS vs. el commit (el rsync diciendo OK no es verificacion)
+  identico  src/memoria/almacen.py
+  identico  deploy/deploy_local_a_vps.sh

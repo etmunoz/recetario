@@ -1,0 +1,19 @@
+# Limpieza, con la comprobacion ANTES de borrar
+# Los tres archivos de la VPS eran byte a byte identicos a su version en f237c60:
+  PLAN.md                  b4133b6ec7f7f6f3486aaac33e835e05
+  CONVENCIONES.md          755c1abda7f9a9cf9cf6147d864bbbf7
+  docs/MEJORAS_FUTURAS.md  c21f515c596fcb626a901ba2368fc680
+
+$ (en la VPS, despues de borrar)
+  ok borrado: PLAN.md
+  ok borrado: CONVENCIONES.md
+  ok borrado: docs/MEJORAS_FUTURAS.md
+  ok presente: docs/planes/historicos/plan_scaffold_20261127_1135.md
+  ok presente: docs/reglas/convenciones.md
+  ok presente: docs/roadmap.md
+
+# La rama: 0 commits fuera de main antes de borrarla
+$ git branch -a
+* ciclo3-cierre-paso4
+  main
+  remotes/origin/main

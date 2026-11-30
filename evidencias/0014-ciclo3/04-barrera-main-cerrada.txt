@@ -1,0 +1,7 @@
+# El limite del 0012 §4, cerrado por la fusion: ahora el hook SI protege main
+# (probado con un commit real en main, despues de fusionar)
+  resultado: COMMIT FRENADO -- main siguio en 76b893b
+
+# Hallazgo extra: tambien frena el BORRADO de main
+  borrar main      -> salida 1 (esperado 1)
+  borrar otra rama -> salida 0 (esperado 0)
