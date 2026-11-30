@@ -326,14 +326,16 @@ dejar registro hace que el resultado no se pueda explicar.
   manual central, porque esos se sobrescriben al actualizarlo, y la comprobación
   `!hooks de proyecto` falla si una actualización se lleva la invocación.
 
-- **Los colaboradores entran con permiso `Triage`, no `Write`.** Lo decidió el PM el 2026-11-29. Con
-  `Triage` **no pueden empujar** al repositorio: trabajan por *fork* + pull request. Es el **único
-  control de servidor gratis** que queda, y el único que no depende de que cada clon haya instalado
-  los hooks. Cuesta más fricción —un fork por persona— y se acepta a cambio de que `main` no dependa
-  de la disciplina de nadie.
+- **El PM decidió que los colaboradores entren con `Triage`, no `Write`** (2026-11-29), para que no
+  puedan empujar y trabajen por *fork* + PR. **No se pudo aplicar:** la API responde *«You can only
+  give write access to user-owned repositories»* (422) — los roles `triage` y `maintain` existen solo
+  en repositorios de **organización**, no en uno personal. En esta repo un colaborador tiene `write`
+  o no está.
 
-  > **Consecuencia práctica:** quien tenga `Triage` no puede empujar ni su propia rama al repositorio.
-  > El flujo del §8.1 se cumple igual, con el *fork* como origen de la rama y el PR *cross-fork*.
+  > **Estado real, y hay que asumirlo:** `hbkfabio` y `guswolf-007` están invitados con `write`. **No
+  > hay ningún control de servidor sobre `main`**: lo único que lo protege son los dos hooks locales,
+  > y solo en los clones donde se corrió `tools/instalar_hooks.sh`. Las tres salidas con su precio
+  > están en [`resultados/0013`](../../resultados/0013-barreras-locales.md) §7; la decisión es del PM.
 
   > **El control de servidor no se puede tener hoy, y está medido.** La API de GitHub responde
   > *«Upgrade to GitHub Pro or make this repository public to enable this feature»* (403) tanto para

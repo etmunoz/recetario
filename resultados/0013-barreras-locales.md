@@ -107,6 +107,25 @@ Es el **unico control de servidor gratis** que queda en una repo privada sin Pro
 depende de que cada clon haya corrido `tools/instalar_hooks.sh`. El costo es friccion: cada uno
 necesita su *fork*, y los PR son *cross-fork*. Queda como regla en §8.1.
 
-**Pendiente de ejecucion:** falta agregarlos. No se hizo en este registro porque **no se tienen sus
-nombres de usuario de GitHub**, y adivinarlos significaria invitar a un desconocido a una repo
-privada. Se le piden al PM.
+### La decision NO se pudo ejecutar, y el motivo importa
+
+El PM envio las invitaciones a `hbkfabio` y `guswolf-007`. Salieron con **`write`**, no `triage`. Al
+intentar corregirlas, la API respondio:
+
+> **422 Validation Failed** — *«You can only give write access to user-owned repositories»*
+
+**El rol `Triage` no existe en un repositorio de usuario.** Los roles intermedios —`triage`,
+`maintain`— son solo de repositorios de **organizacion**. En una repo personal un colaborador tiene
+`write` o no esta. Las dos invitaciones quedaron pendientes con `write`.
+
+Asi que no hay ningun control de servidor disponible en la configuracion actual, y las opciones
+tienen todas un costo:
+
+| Opcion | Que da | Que cuesta |
+|---|---|---|
+| **Transferir la repo a una organizacion** (gratis) | `Triage` pasa a existir: no pueden empujar nada, trabajan por *fork* + PR | crear la org y mover la repo; la *branch protection* seguiria necesitando plan Team |
+| **GitHub Pro** | *branch protection* sobre `main` en esta misma repo, conservando `write` | ~US$4/mes |
+| **Dejar `write`** | nada del lado del servidor | `main` depende de que cada clon haya corrido `tools/instalar_hooks.sh` |
+
+Queda como **decision abierta del PM**, con los tres precios medidos. Mientras no se decida, las dos
+invitaciones siguen pendientes con `write`: si las aceptan, pueden empujar a `main` directo.
