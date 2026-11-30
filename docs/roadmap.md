@@ -2,7 +2,7 @@
 > **Archivo:** `docs/roadmap.md`
 > **Objetivo:** Hoja de ruta del Recetario — hacia dónde va el sistema, con el motivo y quién lo pidió
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261130 0030 · **Última modificación:** 20261130 0030
+> **Creación:** 20261130 0030 · **Última modificación:** 20261130 1358
 <!--/encabezado-grupo-->
 
 # Hoja de ruta — `Recetario para Servicios de Catering`
@@ -155,3 +155,30 @@ fecha** — por eso vive acá y no en un plan.
 comprobaciones de herramientas que no existen**, porque devolverían `NO SÉ` y eso no protege, solo
 parece. Así que el orden es: instalar, calibrar sobre el código que ya hay —un linter recién puesto
 sobre un proyecto existente reporta cientos de avisos—, y **recién entonces** declararlo en el hook.
+
+## Una comprobación que ate el esquema de la base al manual técnico
+
+**Qué:** una comprobación de `pre-push` que falle si el diff toca el DDL del proyecto —las listas
+`_ddl()` y `_COLS_NUEVAS` de `src/agente_cocinachilena/bd_recetas.py`, `src/memoria/`, `src/config/`—
+y **no** toca `docs/manuales/manual_tecnico.md`.
+
+**Por qué:** la **regla 9 de `AGENTS.md`** ya pide actualizar el manual técnico en el mismo cambio que
+modifica una fuente de datos. El 2026-11-30 **no se cumplió**, en el PR 14: se agregó la columna
+`ficha_proveedor` y se sembraron dos tablas nuevas, y el manual siguió describiendo el catálogo como
+«tablas recetas/ingredientes/items» hasta que una revisión posterior lo notó (bitácora 0026). **Nada
+lo detectó, porque la regla sólo está escrita.** Una regla que depende de que alguien se acuerde se
+incumple; la disciplina no es un mecanismo.
+
+**Quién lo pidió:** sale de la propia deuda del 2026-11-30, no de una petición del PM.
+
+**Lo que hay que saber antes de empezar:** la comprobación es **heurística, y hay que decidir en qué
+dirección falla**. Un `git diff --name-only` contra `origin/main` es barato y no tiene falsos
+negativos relevantes, pero sí **falsos positivos**: renombrar una variable dentro de `_ddl()` no
+cambia el esquema y pediría tocar el manual igual. Una comprobación mitad ruido enseña a ignorar el
+hook entero, así que conviene que el mensaje ofrezca la salida explícita —una variable de entorno con
+motivo, como las que ya usan los hooks de rama— en vez de obligar a `--no-verify`, que apaga **todos**
+los controles.
+
+**Candidata a subir al manual central:** la forma general —*una regla documental que no tiene
+comprobación se incumple, y el control barato es atar los dos archivos por el diff*— es
+independiente de este dominio. Va con la plantilla `propuesta_al_manual.md`.

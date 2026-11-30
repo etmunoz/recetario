@@ -2,8 +2,10 @@
 > **Archivo:** `docs/manuales/manual_tecnico.md`  
 > **Objetivo:** Arquitectura técnica — Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261118 1300 · **Última modificación:** 20261129 1609
+> **Creación:** 20261118 1300 · **Última modificación:** 20261130 1355
 <!--/encabezado-grupo-->
+
+**Última revisión:** 2026-11-30 — se documentó el esquema del catálogo (5 tablas) y las tres columnas de seguridad alimentaria de `ingredientes`.
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -58,7 +60,7 @@ dedicados `recetario`** (aislados). Backlog en [`roadmap.md`](../roadmap.md). De
 > diagrama describe lo que está en el código (`src/…`, `deploy/systemd/…`, `langgraph.json`,
 > `src/fichas.py`), no lo aspiracional. Valida la sintaxis Mermaid (sin `end` como id de nodo;
 > `subgraph`/`end` balanceados) antes de commitear. Mantén los IDs de nodo estables para que el diff sea
-> legible. Deja traza en `prompts_ejecutados/` + `respuestas/` como el resto de los cambios.
+> legible. Deja traza en `prompts_ejecutados/` + `resultados/` + `evidencias/` como el resto de los cambios (los tres, con el mismo correlativo: `convenciones.md` §2).
 
 ---
 
@@ -111,7 +113,7 @@ flowchart TB
       PG["PostgreSQL PRIMARIO (durable)<br/>rol/base dedicados 'recetario' (compartido/aislado)<br/>memoria + checkpointer del coordinador (PG_DSN)"]
       INMEM["InMem (sqlite3 :memory:) FALLBACK volatil<br/>si Postgres falla, degrada sin romperse"]
       CFG["Config + estado Gemini (tablas config/estado)<br/>GOOGLE_API_KEY, API_KEY, SMTP_PASS, (REDIS_URL)"]
-      REC["Catalogo de recetas (tablas recetas/ingredientes/items)<br/>sembrado desde el codigo"]
+      REC["Catalogo de recetas (5 tablas: recetas, ingredientes, receta_items,<br/>ingrediente_componentes, ingrediente_sinonimos)<br/>sembrado desde el codigo; administrable por el sitio de administracion"]
       USR["Usuarios del login (tabla usuarios)<br/>PBKDF2; cache de solo lectura si PG cae"]
     end
 
@@ -156,6 +158,39 @@ flowchart TB
 | Memoria | — | — | `src/memoria/bd.py` | PostgreSQL primario (durable) + InMem fallback: conversaciones, allowlist, despachos, accesos, eventos, perfiles |
 | Config / Usuarios | — | — | `src/config/` | `ajustes.py` (tabla `config`), `bootstrap.py`, `usuarios.py` (tabla `usuarios`), `estado.py` (tabla `estado`) |
 | RAG (infra reusable) | — | — | `src/rag/` | API `cargar/buscar/disponible`; backend local InMemoryVectorStore o Redis. **CONSERVADO, sin agente aún** |
+
+### El catálogo de recetas, y por qué su esquema no es un detalle
+
+`src/agente_cocinachilena/bd_recetas.py`, cinco tablas en el esquema `recetario`:
+
+| Tabla | Qué guarda |
+|---|---|
+| `recetas` | nombre (clave), porciones base, descripción |
+| `ingredientes` | nombre (clave), unidad, precio CLP, kcal, grupo, aptitudes, **`alergenos`**, **`alergenos_estado`**, **`ficha_proveedor`** |
+| `receta_items` | qué cantidad de qué ingrediente lleva cada receta |
+| `ingrediente_componentes` | un ingrediente **se compone** de otros, y hereda sus alérgenos (E3) |
+| `ingrediente_sinonimos` | nombre comercial o regional → ingrediente del catálogo (E4) |
+
+**Las tres columnas en negrita son seguridad alimentaria, no dato descriptivo**, y el esquema está
+hecho para que no se puedan confundir tres preguntas distintas:
+
+- `alergenos` — *qué* alérgenos tiene (CSV del vocabulario del RSA, DS 977 art. 107).
+- `alergenos_estado` — **¿tenemos el dato?** `declarado` o `sin_dato`. Con `declarado` y lista vacía,
+  el ingrediente **no tiene** alérgenos; con `sin_dato`, **no se sabe** y el sistema no afirma
+  ausencia de nada en ninguna receta que lo use. *Hasta el 2026-11-30 esta columna no existía y la
+  lista vacía significaba las dos cosas: 30 de 37 ingredientes se presentaban como seguros sin que
+  nadie lo hubiera verificado. El defecto no estaba en el código que leía el dato, sino en el tipo —
+  un booleano no puede representar «no sé».*
+- `ficha_proveedor` — **¿quién es la autoridad sobre el resto?** En un producto elaborado la fórmula
+  la decide la marca: lo declarado es lo que ese tipo de producto lleva siempre, y el sistema pide
+  confirmar la ficha. **No** apaga la afirmación; es un eje distinto de `alergenos_estado`.
+
+**La herencia de `ingrediente_componentes` propaga la incertidumbre hacia arriba**: un compuesto con
+un componente en `sin_dato` queda él mismo en `sin_dato`. Lo contrario habría vuelto a convertir el
+desconocimiento en seguridad, un nivel más abajo y más difícil de ver. Es a prueba de ciclos.
+
+**Quien cambie este esquema** lee primero **R-11** en [`manual_riesgos.md`](manual_riesgos.md): es el
+único riesgo del registro cuyo daño es físico.
 | Adaptador MCP | — | externo | `src/integraciones/mcp_langchain.py` | Cliente MCP asíncrono → `StructuredTool`. **CONSERVADO, sin agente aún** |
 
 ## Agentes y sus fuentes de datos
