@@ -235,6 +235,19 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   El arreglo: `PYTHONUNBUFFERED=1` en las seis unidades, y `tools/ver_estado_catalogo.py`, que le
   pregunta a los datos y sale con **2 (NO SÉ)** si el backend no es durable.
 
+- **Una herramienta de diagnóstico que escribe convierte la verificación en una intervención.**
+  `ver_estado_catalogo.py` llamaba a `asegurar_bd()` —`ALTER TABLE` y los `UPDATE` del poblado— y su
+  encabezado decía «sin escribir una sola fila». Iba a correrse con `sudo` contra producción: después
+  de eso, el estado que informa es el que ella creó, y ya no se puede saber cuál era. **Si una tool
+  dice que no escribe, hay que abrir lo que llama**, no leer su encabezado.
+
+- **Un comando para producción se escribe desde lo que ve quien lo ejecuta, no desde la propia sesión.**
+  Tres erratas seguidas el 2026-12-01, todas de esa forma: `~web6` es el raíz web de ISPConfig y no el
+  home del usuario de shell; **el glob lo expande el shell del usuario** y `administrator` no puede
+  atravesar un directorio `drwxr-x--- web6:client1` (la salida es meter todo en `sudo bash -c '…'`
+  para que lo expanda root); y `web6` no puede leer `/etc/recetario.env`, que systemd lee como root y
+  le inyecta. Probar el comando en la propia sesión da verde y no prueba nada.
+
 - **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.

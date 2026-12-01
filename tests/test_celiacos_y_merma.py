@@ -12,6 +12,8 @@ Sin API key, sin red y sin PostgreSQL (el `conftest` deja todo en el fallback vo
 """
 import pytest
 
+import pathlib
+
 from src.agente_cocinachilena import bd_recetas as bd
 from src.agente_cocinachilena.prompts import SYSTEM_COCINA
 
@@ -306,6 +308,38 @@ def test_un_solo_dato_propio_en_la_columna_la_deja_intacta(columna):
     assert all(i[columna] == defecto for i in otros), "se pobló una columna que alguien ya tocaba"
 
 
+def _cargar_el_verificador():
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location("ver_estado", "tools/ver_estado_catalogo.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def test_el_verificador_no_modifica_lo_que_viene_a_medir(monkeypatch, capsys):
+    """La primera versión de la herramienta llamaba a `asegurar_bd()` **y se describía como «sin
+    escribir una sola fila»**: las dos cosas no podían ser verdad a la vez, porque `asegurar_bd()`
+    hace `ALTER TABLE` y los `UPDATE` del poblado. Una herramienta de diagnóstico que se corre con
+    sudo contra producción no puede cambiar lo que mide.
+
+    La prueba: se deja una columna entera en su valor por defecto y se comprueba que el verificador
+    **la reporta y no la puebla**."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:
+        db.execute("UPDATE ingredientes SET vida_util_dias = 0")
+    assert not any(i["vida_util_dias"] for i in bd.listar_ingredientes()), "la prueba no mide nada"
+
+    monkeypatch.setattr("sys.argv", ["ver_estado"])
+    _cargar_el_verificador().main()
+    capsys.readouterr()
+
+    assert not any(i["vida_util_dias"] for i in bd.listar_ingredientes()), \
+        "el verificador pobló la columna que venía a medir"
+    assert "asegurar_bd(" not in pathlib.Path("tools/ver_estado_catalogo.py").read_text(
+        encoding="utf-8").replace("`asegurar_bd()`", ""), "volvió a llamar a asegurar_bd"
+
+
 def test_el_verificador_de_estado_no_afirma_sobre_produccion_sin_postgres():
     """`tools/ver_estado_catalogo.py` existe porque buscar en el journal una línea de arranque falló
     por dos motivos a la vez —el servicio equivocado y el stdout sin flush—, y **un log que no salió
@@ -317,4 +351,6 @@ def test_el_verificador_de_estado_no_afirma_sobre_produccion_sin_postgres():
     r = subprocess.run([sys.executable, "tools/ver_estado_catalogo.py"],
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 2, f"salió {r.returncode}:\n{r.stdout[-600:]}"
-    assert "NO ES producción" in r.stdout or "NO SÉ" in r.stdout
+    assert "«mem»" in r.stdout, r.stdout[:300]
+    assert "NO es producción" in r.stdout, "la primera línea tiene que decirlo, no sólo el código"
+    assert "NO SÉ" in r.stdout, "el veredicto tiene que estar escrito, no sólo en el código de salida"
