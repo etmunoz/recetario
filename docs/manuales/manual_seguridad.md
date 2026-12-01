@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_seguridad.md`  
 > **Objetivo:** Manual de seguridad — modelo de amenaza, superficie y verificación medida  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261130 1040 · **Última modificación:** 20261130 1040
+> **Creación:** 20261130 1040 · **Última modificación:** 20261201 1049
 <!--/encabezado-grupo-->
 
 # Manual de seguridad — Recetario para Servicios de Catering
@@ -92,7 +92,8 @@ escribirlo, porque de acá sale que **la `API_KEY` vale tanto como todas las cue
 Los alérgenos y las aptitudes salen del catálogo. Un dato mal cargado **puede dañar a una persona**.
 
 Y hoy el sistema **no distingue «sin dato» de «sin alérgenos»** — [`analisis.md`](../../analisis.md),
-requisitos C2, C3 y C5, los tres en ❌. Es R-11, y es el único riesgo del registro cuyo daño es
+requisitos C2, C3 y C5. **E1/E3/E4 se cerraron el 2026-11-30 y el PM aceptó R-11 el 2026-12-01**;
+C3 y C5 siguen abiertos. Es el único riesgo del registro cuyo daño es
 físico.
 
 ---

@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_administrador.md`  
 > **Objetivo:** Manual de administración — operar el Recetario día a día  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2345 · **Última modificación:** 20261130 2225
+> **Creación:** 20261129 2345 · **Última modificación:** 20261201 1049
 <!--/encabezado-grupo-->
 
 # Manual de administración — Recetario para Servicios de Catering
@@ -154,7 +154,8 @@ sólo la conoce la planta. **Un alimento íntegro no se marca**: una papa es una
 > las escribió el agente desde la composición de cada alimento y las revisó un segundo modelo, **no un
 > proveedor ni un nutricionista**. Antes de usar esto para decidir qué se le sirve a una persona con alergia,
 > **revísalas una por una** con la etiqueta a la vista. Es el único paso del sistema que no se puede
-> delegar, y es el motivo de que R-11 siga abierto en
+> delegar. El PM **aceptó ese riesgo el 2026-12-01** con las 103 declaraciones tal como están
+> (R-11, ahora en la sección de aceptados de
 > [`manual_riesgos.md`](manual_riesgos.md).
 
 **Lo que esta pantalla todavía no permite** (el mecanismo existe en la base, la pantalla no):

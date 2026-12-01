@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_riesgos.md`  
 > **Objetivo:** Registro de riesgos — qué puede salir mal, qué se hizo y qué sigue abierto  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261130 1045 · **Última modificación:** 20261130 1608
+> **Creación:** 20261130 1045 · **Última modificación:** 20261201 1049
 <!--/encabezado-grupo-->
 
 # Registro de riesgos — Recetario para Servicios de Catering
@@ -12,8 +12,8 @@
 **Audiencia:** el PM y quien opere el sistema.
 **Contesta:** ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-11-30 — **R-01 pasó a mitigado**, con la verificación de punta a punta;
-**R-11 quedó parcialmente mitigado** (el mecanismo de «no sé», verificado; falta completar el catálogo).
+**Última actualización:** 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
+tal como están. Quedan **5 abiertos**, ninguno con daño físico.
 
 ---
 
@@ -117,80 +117,6 @@ privilegios en una instancia compartida en producción. **No sé** si están aco
 suponerlo.
 
 **Qué lo cierra:** que el administrador revise `\du`, `\l` y los `GRANT` del rol.
-
----
-
-### R-11 · El catálogo es seguridad alimentaria y no distingue «sin dato» de «sin alérgenos»
-
-**Impacto: alto · Probabilidad: BAJA (era media) · Estado: ABIERTO (en lo que falta: revisión humana) · 2026-11-30**
-
-Un dato faltante se presenta igual que un dato negativo: **«no tiene registrados alérgenos» se lee
-como «no tiene alérgenos»**, y eso puede dañar a una persona.
-
-**Es el único riesgo del registro cuyo daño es físico y no informático.** Por eso su estado se
-mantiene en la columna de abiertos aunque el mecanismo esté corregido: en un riesgo de este tipo, la
-duda se resuelve del lado conservador.
-
-**Cuánto era, medido.** Al sembrar el catálogo, **30 de 37 ingredientes no tenían dato de alérgenos**
-y los 30 se presentaban como si no tuvieran: el **81 % de lo desconocido se afirmaba como seguro**.
-
-**Lo que se corrigió y está verificado (2026-11-30, rama `alergenos-sin-dato`):**
-
-- El dato tiene **tres valores, no dos**. `alergenos_estado` distingue `declarado` de `sin_dato`, y
-  la clasificación devuelve `si` / `no` / `no_se` en vez de un booleano. *Un booleano no puede
-  representar «no sé», y ahí estaba el defecto: no en el código que lo leía, sino en el tipo.*
-- **La recomendación ya no cuela lo no confirmable**, y `ver_receta` **también** lleva los alérgenos
-  y la advertencia — antes la vía más natural de consulta era la única sin el dato de seguridad.
-- **La incertidumbre se hereda hacia arriba** en los compuestos (20 relaciones, 15 compuestos). Lo
-  contrario —heredar sólo lo declarado— habría vuelto a convertir el desconocimiento en seguridad,
-  un nivel más abajo y más difícil de ver.
-- **El catálogo se completó**, que era la mitad que faltaba: **103 de 103 ingredientes con el dato
-  declarado**, con el vocabulario del **RSA (DS 977, art. 107)** y sus 13 alérgenos cubiertos.
-- **40 pruebas de regresión** sobre estas propiedades. Suite completa: **189 en verde, 10 saltadas**
-  (`.venv/bin/python -m pytest -q`, 2026-11-30).
-
-**El surtido quedó, además, en condiciones de servir a cada comensal** — 76 recetas: 46 sin gluten,
-51 sin lactosa, 33 vegetarianas, 21 veganas, 46 sin huevo, 60 sin frutos secos ni maní.
-
-**Lo que el dato completo destapó:** el **mote con huesillo lleva gluten** —el mote es de trigo— y se
-ofrece en todas partes como si fuera inocuo; y el **cubo de caldo arrastra gluten, apio y soya**, la
-trampa clásica de una cocina «sin gluten». Las dos tienen prueba propia.
-
-**Por qué sigue ABIERTO, y esto es lo que hay que leer antes de usarlo con un cliente real:**
-
-0. **Hecho el 2026-11-30: la revisión independiente.** Las declaraciones se pasaron a **otro modelo
-   de lenguaje**, porque el que las escribió no puede ser el que las valide. Devolvió **14
-   correcciones**, todas aplicadas, y encontró **dos contradicciones internas** que las pruebas de
-   este proyecto no veían:
-
-   - `pancutras` declaraba `huevo` —en alérgenos **y** como componente— y estaba marcada **apta para
-     veganos**. La prueba que existía cruzaba el *grupo* con la aptitud, y `pancutras` es grupo
-     `cereal`: el huevo entraba por dentro.
-   - el sinónimo **«caldo de pollo» resolvía a «caldo de verduras»**, que está marcado vegano.
-
-   Las dos tienen ahora prueba de invariante, y la segunda destapó además **dos huecos en
-   `tools/actualizar_catalogo.py`**: no marcaba la ficha de proveedor si los alérgenos no cambiaban,
-   y **nunca quitaba un sinónimo** que hubiera dejado de ser correcto.
-
-   **Lo que la revisión NO cierra, y conviene no confundir:** que dos modelos coincidan **no prueba
-   que algo esté bien** —pueden compartir el mismo error—; lo que aporta es que un desacuerdo señala
-   dónde mirar. Y una segunda opinión **no es la ficha de un proveedor**.
-
-1. **Las 103 declaraciones las escribió el agente**, desde la composición de cada alimento — no un
-   proveedor ni un nutricionista. Para un alimento íntegro (una papa, una cebolla, un trozo de posta)
-   eso es una propiedad del alimento y se sostiene. **Una persona tiene que revisarlas antes de que
-   esto decida qué se le sirve a alguien con alergia.** Es el único paso que no puede delegarse.
-2. **En un producto elaborado la fórmula la decide la marca.** Los **39** de esa clase quedaron con
-   `ficha_proveedor=1`, y el sistema pide confirmar la ficha. Lo declarado ahí es lo que ese tipo de
-   producto lleva *siempre*; la marca puede agregar más, y la contaminación cruzada no la sabe nadie
-   más que la planta.
-3. **No existe el bloqueo formal de la entrega.** Hoy el sistema **no afirma** lo que no sabe, pero no
-   hay un objeto «entrega» que se pueda *retener*; eso es la fase 4 de [`analisis.md`](../../analisis.md).
-4. **Falta la pantalla del administrador** para editar compuestos y sinónimos: existen y el agente ya
-   los usa, pero hoy se cargan por código o por SQL.
-
-**Medido:** [`analisis.md`](../../analisis.md) — **E1, E3 y E4 pasaron a ✅**; **E2 a 🟡**. C3 y C5 siguen
-en ❌ (caducidad y trazabilidad, que son otra cosa).
 
 ---
 
@@ -467,6 +393,97 @@ solo queda la capa 3.
 
 ## Aceptados
 
+### R-11 · El catálogo es seguridad alimentaria y no distingue «sin dato» de «sin alérgenos»
+
+**Impacto: alto · Probabilidad: baja · Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-12-01**
+
+Palabras del PM: *«apruebo el r-11 con los 103»*.
+
+Un dato faltante se presenta igual que un dato negativo: **«no tiene registrados alérgenos» se lee
+como «no tiene alérgenos»**, y eso puede dañar a una persona.
+
+**Es el único riesgo del registro cuyo daño es físico y no informático.** Por eso su estado se
+mantiene en la columna de abiertos aunque el mecanismo esté corregido: en un riesgo de este tipo, la
+duda se resuelve del lado conservador.
+
+**Cuánto era, medido.** Al sembrar el catálogo, **30 de 37 ingredientes no tenían dato de alérgenos**
+y los 30 se presentaban como si no tuvieran: el **81 % de lo desconocido se afirmaba como seguro**.
+
+**Lo que se corrigió y está verificado (2026-11-30, rama `alergenos-sin-dato`):**
+
+- El dato tiene **tres valores, no dos**. `alergenos_estado` distingue `declarado` de `sin_dato`, y
+  la clasificación devuelve `si` / `no` / `no_se` en vez de un booleano. *Un booleano no puede
+  representar «no sé», y ahí estaba el defecto: no en el código que lo leía, sino en el tipo.*
+- **La recomendación ya no cuela lo no confirmable**, y `ver_receta` **también** lleva los alérgenos
+  y la advertencia — antes la vía más natural de consulta era la única sin el dato de seguridad.
+- **La incertidumbre se hereda hacia arriba** en los compuestos (20 relaciones, 15 compuestos). Lo
+  contrario —heredar sólo lo declarado— habría vuelto a convertir el desconocimiento en seguridad,
+  un nivel más abajo y más difícil de ver.
+- **El catálogo se completó**, que era la mitad que faltaba: **103 de 103 ingredientes con el dato
+  declarado**, con el vocabulario del **RSA (DS 977, art. 107)** y sus 13 alérgenos cubiertos.
+- **40 pruebas de regresión** sobre estas propiedades. Suite completa: **189 en verde, 10 saltadas**
+  (`.venv/bin/python -m pytest -q`, 2026-11-30).
+
+**El surtido quedó, además, en condiciones de servir a cada comensal** — 76 recetas: 46 sin gluten,
+51 sin lactosa, 33 vegetarianas, 21 veganas, 46 sin huevo, 60 sin frutos secos ni maní.
+
+**Lo que el dato completo destapó:** el **mote con huesillo lleva gluten** —el mote es de trigo— y se
+ofrece en todas partes como si fuera inocuo; y el **cubo de caldo arrastra gluten, apio y soya**, la
+trampa clásica de una cocina «sin gluten». Las dos tienen prueba propia.
+
+**Qué se aceptó exactamente**, porque un riesgo aceptado se acepta con nombre y con alcance:
+
+0. **Hecho el 2026-11-30: la revisión independiente.** Las declaraciones se pasaron a **otro modelo
+   de lenguaje**, porque el que las escribió no puede ser el que las valide. Devolvió **14
+   correcciones**, todas aplicadas, y encontró **dos contradicciones internas** que las pruebas de
+   este proyecto no veían:
+
+   - `pancutras` declaraba `huevo` —en alérgenos **y** como componente— y estaba marcada **apta para
+     veganos**. La prueba que existía cruzaba el *grupo* con la aptitud, y `pancutras` es grupo
+     `cereal`: el huevo entraba por dentro.
+   - el sinónimo **«caldo de pollo» resolvía a «caldo de verduras»**, que está marcado vegano.
+
+   Las dos tienen ahora prueba de invariante, y la segunda destapó además **dos huecos en
+   `tools/actualizar_catalogo.py`**: no marcaba la ficha de proveedor si los alérgenos no cambiaban,
+   y **nunca quitaba un sinónimo** que hubiera dejado de ser correcto.
+
+   **Lo que la revisión NO cierra, y conviene no confundir:** que dos modelos coincidan **no prueba
+   que algo esté bien** —pueden compartir el mismo error—; lo que aporta es que un desacuerdo señala
+   dónde mirar. Y una segunda opinión **no es la ficha de un proveedor**.
+
+1. **Las 103 declaraciones las escribió el agente**, desde la composición de cada alimento — no un
+   proveedor ni un nutricionista— y las revisó un segundo modelo. Para un alimento íntegro (una papa,
+   una cebolla, un trozo de posta) eso es una propiedad del alimento y se sostiene.
+
+   **Lo aceptado el 2026-12-01 es precisamente esto: que ninguna persona las revisó una por una con
+   la etiqueta a la vista**, y que el sistema se usa igual. Es una decisión del PM, tomada con la
+   información de arriba a la vista y después de que se le planteara más de una vez.
+2. **En un producto elaborado la fórmula la decide la marca.** Los **39** de esa clase quedaron con
+   `ficha_proveedor=1`, y el sistema pide confirmar la ficha. Lo declarado ahí es lo que ese tipo de
+   producto lleva *siempre*; la marca puede agregar más, y la contaminación cruzada no la sabe nadie
+   más que la planta.
+3. **No existe el bloqueo formal de la entrega.** Hoy el sistema **no afirma** lo que no sabe, pero no
+   hay un objeto «entrega» que se pueda *retener*; eso es la fase 4 de [`analisis.md`](../../analisis.md).
+4. **Falta la pantalla del administrador** para editar compuestos y sinónimos: existen y el agente ya
+   los usa, pero hoy se cargan por código o por SQL.
+
+**Residual que queda vivo, aunque el riesgo esté aceptado:**
+
+- El sistema **no afirma** lo que no sabe: un ingrediente sin dato vuelve toda su receta «no
+  confirmable», y eso no cambia con la aceptación.
+- Los **39 elaborados** siguen pidiendo la ficha del proveedor en cada respuesta.
+- La aceptación **es del catálogo de hoy, con sus 103 declaraciones**. Un ingrediente nuevo cargado
+  desde el administrador arranca en `sin_dato` y **no queda cubierto por esta decisión**: quien lo
+  cree marca la casilla, y marcarla es afirmar un hecho sobre un alimento.
+- **Esto no es apto para un cliente real sin revisión profesional.** La constitución ya dice que el
+  sistema no se usa con datos reales de personas (R-13); esto es su equivalente en el dominio
+  alimentario, y conviene leerlos juntos.
+
+**Medido:** [`analisis.md`](../../analisis.md) — **E1, E3 y E4 pasaron a ✅**; **E2 a 🟡**. C3 y C5 siguen
+en ❌ (caducidad y trazabilidad, que son otra cosa).
+
+---
+
 ### R-13 · No hay tratamiento especial de datos personales
 
 **Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-11-29**
@@ -493,17 +510,21 @@ mensaje de cada hook.
 
 | Estado | Cuántos | Cuáles |
 |---|---|---|
-| **Abiertos** | 6 | R-02, R-03, R-04, R-06, R-07, R-11 |
+| **Abiertos** | 5 | R-02, R-03, R-04, R-06, R-07 |
 | **Mitigados** | 10 | R-01, **R-05**, R-08, R-09, R-10, R-12, R-15, R-16, R-17, **R-18** |
-| **Aceptados** | 2 | R-13, R-14 |
+| **Aceptados** | 3 | **R-11**, R-13, R-14 |
 
 **Total: 18 riesgos.**
 
 **R-01, R-05 y R-18 se cerraron el 2026-11-30**, y R-06 quedó parcialmente mitigado con CI.
-**R-11 — el único con daño físico posible — quedó muy reducido ese mismo día:** el sistema ya no
-presenta como seguro lo que no sabe, el catálogo se completó (103 de 103, revisado por un segundo
-modelo) y el surtido creció a 76
-recetas con cobertura para cada comensal. Se mantiene **abierto a propósito**: lo que falta no es
-código sino que **una persona revise las 103 declaraciones de alérgenos**: las escribió un modelo y
-las revisó otro, y eso no equivale a una revisión humana.
-En un riesgo de daño físico, la duda se resuelve del lado conservador.
+
+**R-11 — el único con daño físico posible — pasó a ACEPTADO el 2026-12-01**, por decisión del PM
+(*«apruebo el r-11 con los 103»*). Lo que se hizo sí está mitigado y verificado: el sistema ya no
+presenta como seguro lo que no sabe, el catálogo se completó (103 de 103), lo revisó un segundo
+modelo que encontró dos contradicciones reales, y el surtido creció a 76 recetas con cobertura para
+cada comensal.
+
+**Lo que se acepta es lo que no se hizo:** que ninguna persona revisó las 103 declaraciones una por
+una con la etiqueta a la vista. **No deja de ser cierto porque esté aceptado** — por eso el riesgo
+sigue en el registro, con nombre y fecha, en vez de desaparecer. Y la aceptación **es del catálogo de
+hoy**: un ingrediente nuevo arranca en `sin_dato` y no queda cubierto por ella.

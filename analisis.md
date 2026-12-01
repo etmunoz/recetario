@@ -2,7 +2,7 @@
 > **Archivo:** `analisis.md`
 > **Objetivo:** Brecha entre el recetario actual y el punto 6 de la arquitectura del Agente Auditor (qué hay, qué falta)
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 1900 · **Última modificación:** 20261130 2230
+> **Creación:** 20261129 1900 · **Última modificación:** 20261201 1049
 <!--/encabezado-grupo-->
 
 # Qué nos falta para cumplir el punto 6 del Agente Auditor
@@ -225,7 +225,9 @@ crítico que el auditor busca.
 > elaborado** la fórmula la decide la marca: esos **39 ingredientes** quedaron marcados con
 > `ficha_proveedor`, y el sistema pide confirmar la ficha antes de servir a alguien con alergia.
 > **Antes de usar esto con un cliente real, una persona tiene que revisar las 103 declaraciones.**
-> Por eso R-11 sigue abierto y no mitigado.
+> **R-11 pasó a ACEPTADO el 2026-12-01**, por decisión del PM, con las 103 declaraciones tal como
+> están. Lo que se acepta es que ninguna persona las revisó una por una con la etiqueta a la vista;
+> el riesgo sigue en el registro —con nombre y fecha— porque aceptarlo no lo vuelve falso.
 
 ## 7.3 La frontera del 5 % y el scorecard
 
