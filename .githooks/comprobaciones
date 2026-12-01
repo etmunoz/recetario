@@ -47,3 +47,12 @@ pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit 
 # Se enciende cuando los 10 esten resueltos o declarados. Estan en
 # docs/revisiones/auditoria_codigo_20261130_0030.md
 # !referencias cruzadas|.venv/bin/python "$REFS_CRUZADAS" --config referencias_cruzadas.toml
+
+# Secretos DENTRO de los documentos (PDF, PPTX, DOCX). El hook de secretos trabaja
+# linea a linea sobre TEXTO, y eso deja un hueco medido el 2026-12-01: el mismo
+# senuelo en un .md frena el commit, y en un .pdf pasa sin que nada lo vea.
+# Importa desde que work/ se versiona para pasar material entre equipos: es la
+# carpeta por donde entran documentos de afuera, y nadie los abre a revisarlos.
+# Sale con 2 (NO SE) si falta pypdf o un documento no se pudo leer: un documento
+# ilegible no es un documento limpio.
+documentos sin secretos|uv run --no-sync python tools/revisar_secretos_en_documentos.py
