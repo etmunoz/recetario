@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 1624
+# Última modificación: 20261130 2125
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -15,8 +15,12 @@ se escala la cantidad por `N / porciones_base`.
 
 Tablas:
   recetas(nombre, porciones_base, descripcion)
-  ingredientes(nombre, unidad, precio_clp)        -- precio por 1 <unidad> (sin conversión)
-  receta_items(receta, ingrediente, cantidad)      -- cantidad en la unidad del ingrediente
+  ingredientes(nombre, unidad, precio_clp, …, merma) -- precio por 1 <unidad> (sin conversión);
+                                                     merma = fracción que se pierde al preparar
+  receta_items(receta, ingrediente, cantidad)      -- cantidad NETA en la unidad del ingrediente
+
+El costo usa la cantidad **bruta** (`neta / (1 − merma)`): lo que hay que comprar. Con merma 0, que
+es como parte todo ingrediente, coincide con la neta.
 
 Persistencia: **PostgreSQL** (`PG_DSN`) con **fallback volátil InMem** si la conexión falla — ver
 `src/memoria/almacen.py`. Antes era el archivo `data/recetas_cl.sqlite` (`BD_RECETAS`), ya retirado:
@@ -64,12 +68,43 @@ _COLS_NUEVAS = (
     # producto lleva siempre, y la ficha del proveedor puede agregar mas. No es un tercer estado del
     # dato —el dato lo tenemos— sino quien es la autoridad sobre el resto.
     ("ficha_proveedor", "INTEGER NOT NULL DEFAULT 0"),
+    # CAT-A3 · Merma: fracción (0 a MERMA_MAXIMA) que se pierde al preparar el ingrediente (cáscara,
+    # hueso, evaporación). Parte en 0 —el costeo de siempre— porque la semilla NO inventa mermas:
+    # el dato lo carga quien administra, ingrediente por ingrediente.
+    ("merma", "REAL NOT NULL DEFAULT 0"),
 )
 
 # Los dos valores posibles de alergenos_estado. No hay un tercero a proposito: o el dato esta
 # declarado (y la lista, aunque este vacia, es la verdad) o no se sabe.
 ESTADO_DECLARADO = "declarado"
 ESTADO_SIN_DATO = "sin_dato"
+
+# CAT-C2 (auditoría AUD-2E9A9EA757, 2026-11-30) · «sin gluten» se decide SOLO por la composición:
+# que ningún ingrediente, ni sus componentes, declare gluten. La contaminación cruzada en la cocina
+# —utensilios, superficies, frituras compartidas— NO se evalúa, porque depende de cada catering y el
+# sistema no tiene ese dato. Afirmar «apto para celíacos» sería afirmar lo que no se controla (§6 de
+# la constitución), y es exactamente lo que el auditor marcó como Contradice. Por eso toda receta
+# «sin gluten» viaja con este aviso, y ninguna descripción del catálogo puede prometer aptitud.
+AVISO_CONTAMINACION_CRUZADA = (
+    "Sin ingredientes con gluten según su composición. NO se evalúa la contaminación cruzada "
+    "(utensilios, superficies o frituras compartidas en la cocina): para una persona celíaca, la "
+    "cocina del catering debe confirmar que la prepara en una línea separada sin gluten.")
+
+# Textos que el catálogo NO puede afirmar en una descripción: prometen aptitud para celíacos.
+# Se comparan sobre `_comparable()` (sin tildes ni mayúsculas): «Celíacos» y «celiaco» caen igual.
+_PROMESAS_CELIACOS = ("celiac",)
+
+# Descripciones de la semilla que se corrigieron después de sembrar. Un catálogo ya poblado no se
+# vuelve a sembrar, así que el arreglo no llegaría solo: se reemplaza SOLO si la descripción sigue
+# siendo exactamente la de la semilla vieja. Si alguien la editó en el administrador, se respeta.
+_DESCRIPCIONES_CORREGIDAS = {
+    "Empanadas de pino sin gluten": (
+        "El mismo pino, con masa de premezcla sin gluten: la opción para comensales celíacos.",
+        "El mismo pino, con masa de premezcla: sin ingredientes con gluten."),
+}
+
+# CAT-A3 · Merma máxima admitida (fracción). Una merma de 1 dejaría la cantidad bruta infinita.
+MERMA_MAXIMA = 0.95
 
 
 def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan id autoincremental
@@ -255,7 +290,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
     # ---------- fondos y guisos con carne ----------
     "Empanadas de pino": (6, "Empanadas al horno rellenas de pino (carne, cebolla, huevo, aceituna).",
         [("harina", 500), ("carne molida", 300), ("cebolla", 3), ("huevo", 3), ("aceitunas", 6), ("pasas", 30), ("comino", 5), ("aceite", 50)]),
-    "Empanadas de pino sin gluten": (6, "El mismo pino, con masa de premezcla sin gluten: la opción para comensales celíacos.",
+    "Empanadas de pino sin gluten": (6, "El mismo pino, con masa de premezcla: sin ingredientes con gluten.",
         [("harina sin gluten", 500), ("carne molida", 300), ("cebolla", 3), ("huevo", 3), ("aceitunas", 6), ("comino", 5), ("aceite", 60)]),
     "Empanadas de queso": (6, "Empanadas fritas de queso.",
         [("harina", 500), ("queso", 400), ("aceite", 400), ("sal", 8)]),
@@ -580,6 +615,21 @@ def _rellenar_parametros(db) -> int:
     return n
 
 
+def _corregir_descripciones(db) -> int:  # noqa: ANN001
+    """Objetivo: llevar a un catálogo ya poblado las descripciones corregidas de la semilla (CAT-C2).
+    Entradas: db (conexión activa). Salida: int — descripciones reemplazadas.
+
+    Solo reemplaza si la descripción sigue siendo **exactamente** la vieja de la semilla: si alguien
+    la editó en el administrador, es su dato y no se toca. Idempotente: la segunda vez no encuentra
+    el texto viejo y no hace nada."""
+    n = 0
+    for receta, (vieja, nueva) in _DESCRIPCIONES_CORREGIDAS.items():
+        cur = db.execute("UPDATE recetas SET descripcion = %s WHERE nombre = %s AND descripcion = %s",
+                         (nueva, receta, vieja))
+        n += max(cur.rowcount or 0, 0)
+    return n
+
+
 def asegurar_bd(forzar: bool = False) -> str:
     """Objetivo: sembrar el catálogo en el backend activo si está vacío (o si `forzar`), y mantener
     el esquema al día (columnas paramétricas).
@@ -618,6 +668,7 @@ def asegurar_bd(forzar: bool = False) -> str:
                                (nombre, ing, cant))
         else:
             _rellenar_parametros(db)
+            _corregir_descripciones(db)
         _SEMBRADO[db.backend] = True
         return db.backend
 
@@ -706,7 +757,7 @@ def ver_receta(nombre: str) -> dict:
     # advertencia: la via mas natural de consulta era la unica sin el dato de seguridad.
     c = clasificar(r["nombre"])
     for clave in ("alergenos_declarados", "sin_gluten", "vegetariano", "vegano",
-                  "dato_de_alergenos_completo", "ingredientes_sin_dato", "advertencia",
+                  "dato_de_alergenos_completo", "ingredientes_sin_dato", "advertencia", "aviso_celiacos",
                   "ingredientes_a_verificar_con_proveedor", "nota_proveedor"):
         if clave in c:
             salida[clave] = c[clave]
@@ -714,8 +765,15 @@ def ver_receta(nombre: str) -> dict:
 
 
 def costear_receta(nombre: str, personas: int = 4) -> dict:
-    """Costo de producir una receta para `personas` (por defecto 4): costo por ingrediente
-    (cantidad escalada × precio por su unidad), costo total y por persona, en CLP."""
+    """Objetivo: costo de producir una receta para `personas` (por defecto 4), en CLP.
+    Entradas: nombre (str, exacto o parcial), personas (int).
+    Salida: dict — {receta, personas, porciones_base, detalle:[{ingrediente, cantidad (neta),
+    cantidad_bruta, merma_pct, unidad, precio_unitario_clp, costo_clp}], total_clp,
+    por_persona_clp, nota_merma?} o {nota} si la receta no existe.
+
+    CAT-A3 · La cantidad de la receta es **neta** (lo que llega al plato). Lo que hay que comprar —y
+    por tanto lo que se paga— es la **bruta**: `neta / (1 − merma)`. Con merma 0 ambas coinciden, que
+    es el costeo de siempre. El escalamiento sigue siendo `personas / porciones_base` sobre la neta."""
     asegurar_bd()
     with _conn() as db:
         r = _buscar_receta(db, nombre)
@@ -724,17 +782,27 @@ def costear_receta(nombre: str, personas: int = 4) -> dict:
         base = r["porciones_base"] or personas
         factor = personas / base
         filas = db.execute(
-            "SELECT i.ingrediente, i.cantidad, g.unidad, g.precio_clp FROM receta_items i "
+            "SELECT i.ingrediente, i.cantidad, g.unidad, g.precio_clp, g.merma FROM receta_items i "
             "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
-        detalle, total = [], 0.0
+        detalle, total, con_merma = [], 0.0, 0
         for f in filas:
-            cant = f["cantidad"] * factor
-            costo = cant * f["precio_clp"]            # sin conversión: solo multiplicación
+            merma = min(max(float(f["merma"] or 0), 0.0), MERMA_MAXIMA)
+            neta = f["cantidad"] * factor
+            bruta = neta / (1 - merma)
+            costo = bruta * f["precio_clp"]            # sin conversión: solo multiplicación
             total += costo
-            detalle.append({"ingrediente": f["ingrediente"], "cantidad": round(cant, 2), "unidad": f["unidad"],
-                            "precio_unitario_clp": f["precio_clp"], "costo_clp": round(costo)})
-        return {"receta": r["nombre"], "personas": personas, "porciones_base": base,
-                "detalle": detalle, "total_clp": round(total), "por_persona_clp": round(total / personas)}
+            con_merma += 1 if merma > 0 else 0
+            detalle.append({"ingrediente": f["ingrediente"], "cantidad": round(neta, 2),
+                            "cantidad_bruta": round(bruta, 2), "merma_pct": round(merma * 100, 1),
+                            "unidad": f["unidad"], "precio_unitario_clp": f["precio_clp"],
+                            "costo_clp": round(costo)})
+        out = {"receta": r["nombre"], "personas": personas, "porciones_base": base,
+               "detalle": detalle, "total_clp": round(total), "por_persona_clp": round(total / personas)}
+        if not con_merma:
+            # No se afirma que la merma sea 0: se dice que no está declarada.
+            out["nota_merma"] = ("Ningún ingrediente de esta receta tiene merma declarada: el costo "
+                                 "usa la cantidad neta, sin pérdidas de preparación.")
+        return out
 
 
 # ── restricciones y nutrición ───────────────────────────────────────────────────────────────────
@@ -863,6 +931,10 @@ def clasificar(nombre: str) -> dict:
         "alergenos_declarados": sorted(alergenos),
         "dato_de_alergenos_completo": not sin_dato,
     }
+    # CAT-C2 · «si» habla de la composición, no de la cocina: viaja SIEMPRE con el aviso, para que
+    # ninguna vía de consulta (ver, recomendar, clasificar) lo presente como apto para celíacos.
+    if sin_gluten == "si":
+        out["aviso_celiacos"] = AVISO_CONTAMINACION_CRUZADA
     # No es lo mismo «no sabemos» que «lo sabemos, y la marca puede agregar mas». Lo segundo no
     # impide afirmar: impide afirmar SIN leer la ficha, y por eso viaja aparte y no apaga el «si».
     if con_ficha:
@@ -944,6 +1016,9 @@ def recetas_por_restriccion(restriccion: str, personas: int = 4, umbral_clp: int
     salida.sort(key=lambda x: x["por_persona_clp"])
 
     out: dict = {"restriccion": r, "personas": personas, "recetas": salida}
+    if es_sg:
+        # CAT-C2 · La lista «sin gluten» es por composición; la cocina no se evalúa.
+        out["aviso_celiacos"] = AVISO_CONTAMINACION_CRUZADA
     if not salida:
         out["nota"] = "No encontré recetas que cumplan esa restricción."
     if no_confirmables:
@@ -986,7 +1061,7 @@ def listar_ingredientes() -> list[dict]:
     with _conn() as db:
         return [dict(r) for r in db.execute(
             "SELECT nombre, unidad, precio_clp, kcal, grupo, apto_vegetariano, apto_vegano, alergenos, "
-            "alergenos_estado, ficha_proveedor "
+            "alergenos_estado, ficha_proveedor, merma "
             "FROM ingredientes ORDER BY nombre").fetchall()]
 
 
@@ -1001,12 +1076,15 @@ def usos_de_ingrediente(nombre: str) -> list[str]:
 
 def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str = "otro",
                         apto_vegetariano=1, apto_vegano=1, alergenos: str = "",
-                        dato_verificado=0, ficha_proveedor=0) -> dict:
+                        dato_verificado=0, ficha_proveedor=0, merma_pct=None) -> dict:
     """Objetivo: crear o actualizar un ingrediente con todos sus parámetros.
     Entradas: nombre y unidad (texto), precio_clp y kcal (número ≥ 0), grupo (de GRUPOS),
     apto_vegetariano/apto_vegano (0|1), alergenos (CSV libre, p. ej. 'gluten,lactosa'),
-    dato_verificado (0|1), ficha_proveedor (0|1).
+    dato_verificado (0|1), ficha_proveedor (0|1), merma_pct (0 a 95, en %; None = no cambiarla).
     Salida: dict — {ok: True, nombre} o {ok: False, error}.
+
+    CAT-A3 · `merma_pct=None` **no toca** la merma guardada: así un llamador que no conoce el campo
+    no la devuelve a 0 sin querer. Un ingrediente nuevo parte en 0 (el DEFAULT de la columna).
 
     **`dato_verificado` es lo que distingue «sin alérgenos» de «sin dato» (E1).** Con 0, el
     ingrediente queda en `sin_dato` y el sistema NO afirma ausencia de nada en las recetas que lo
@@ -1026,6 +1104,12 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
         return {"ok": False, "error": "Las kcal deben ser un número mayor o igual a 0."}
     if grupo not in GRUPOS:
         return {"ok": False, "error": f"Grupo inválido. Opciones: {', '.join(GRUPOS)}."}
+    merma = None
+    if merma_pct is not None and str(merma_pct).strip() != "":
+        m = _numero(str(merma_pct).replace(",", "."))
+        if m is None or m > MERMA_MAXIMA * 100:
+            return {"ok": False, "error": f"La merma debe ser un porcentaje entre 0 y {int(MERMA_MAXIMA * 100)}."}
+        merma = m / 100
     # vegano implica vegetariano: si no es apto vegetariano, tampoco puede ser vegano
     veg = 1 if str(apto_vegetariano) in ("1", "True", "true", "on") else 0
     vegano = 1 if str(apto_vegano) in ("1", "True", "true", "on") else 0
@@ -1045,6 +1129,8 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
                    "alergenos=EXCLUDED.alergenos, alergenos_estado=EXCLUDED.alergenos_estado, "
                    "ficha_proveedor=EXCLUDED.ficha_proveedor",
                    (nombre, unidad, precio, kc, grupo, veg, vegano, alerg, estado, ficha))
+        if merma is not None:
+            db.execute("UPDATE ingredientes SET merma = %s WHERE nombre = %s", (merma, nombre))
     return {"ok": True, "nombre": nombre}
 
 
@@ -1075,6 +1161,12 @@ def guardar_receta(nombre: str, porciones_base, descripcion: str = "") -> dict:
         return {"ok": False, "error": "El nombre de la receta es obligatorio."}
     if porciones is None:
         return {"ok": False, "error": "Las porciones base deben ser un número mayor o igual a 1."}
+    if any(p in _comparable(desc) for p in _PROMESAS_CELIACOS):
+        # CAT-C2 · El sistema no evalúa la contaminación cruzada: una descripción no puede prometer
+        # aptitud para celíacos. Se frena acá, en la escritura, y no solo en la semilla.
+        return {"ok": False, "error": "La descripción no puede prometer aptitud para celíacos: el "
+                                      "sistema no evalúa la contaminación cruzada. Escribe «sin "
+                                      "ingredientes con gluten»."}
     asegurar_bd()
     with _conn() as db:
         db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s) "

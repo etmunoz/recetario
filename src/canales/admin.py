@@ -3,7 +3,7 @@
 # Objetivo: Sitio de administración (:8813): CRUD del catálogo paramétrico y claves por web, solo para admins.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261129 1700
-# Última modificación: 20261130 1345
+# Última modificación: 20261130 2125
 # --8<-- fin-encabezado-grupo
 
 """Sitio de administración — `administradorrecetario.etmk.cl` (proxy a 127.0.0.1:8813).
@@ -12,6 +12,8 @@ Permite editar **todo lo paramétrico** del recetario sin tocar código ni despl
 
 - **Ingredientes:** unidad, precio en CLP, kcal, grupo, aptitud vegetariana/vegana y alérgenos.
 - **Recetas:** porciones base, descripción y las cantidades de cada ingrediente.
+- **Kill switch** (`/pausas`): pausar un agente (con motivo) y reactivarlo (con motivo y la referencia
+  al acta del comité). Solo rol admin. Ver `src/config/pausa.py`.
 - **Claves por web** (`/config`): ingreso alternativo de `GOOGLE_API_KEY`, `API_KEY` y `SMTP_PASS`
   sin tocar `/etc` (el `.env`/EnvironmentFile sigue teniendo prioridad). Antes vivía en el monitor,
   protegido por una única clave compartida; aquí queda por usuario con rol admin.
@@ -34,7 +36,7 @@ from urllib.parse import parse_qs, quote, urlparse
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from src.agente_cocinachilena import bd_recetas  # noqa: E402
 from src.canales import sesion  # noqa: E402
-from src.config import ajustes, estado  # noqa: E402
+from src.config import ajustes, estado, pausa  # noqa: E402
 from src.config import bootstrap  # noqa: F401,E402  (ajustes -> entorno; el .env gana)
 from src.config import usuarios  # noqa: E402
 from src.memoria import bd as memoria  # noqa: E402
@@ -117,7 +119,7 @@ def _marco(titulo: str, usuario: str, activo: str, cuerpo: str, msg: str = "",
     el permiso de verdad se aplica en las rutas (ocultar un enlace no es seguridad)."""
     tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas")]
     if admin:
-        tabs += [("/usuarios", "Usuarios"), ("/config", "Claves")]
+        tabs += [("/usuarios", "Usuarios"), ("/pausas", "Pausas"), ("/config", "Claves")]
     nav = "".join(f'<a href="{h}" class="{"on" if h == activo else ""}">{t}</a>' for h, t in tabs)
     return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
             '<meta name=viewport content="width=device-width,initial-scale=1">'
@@ -222,6 +224,49 @@ def _usuarios(actual: str, csrf: str, msg: str = "") -> bytes:
     return _marco("Usuarios", actual, "/usuarios", cuerpo, msg, True)
 
 
+def _pausas(usuario: str, csrf: str, msg: str = "") -> bytes:
+    """Objetivo: la página del kill switch (DOC-G09). Un formulario por agente: pausar si está activo,
+    reactivar si está pausado. Solo rol admin (lo aplica la ruta). Salida: bytes (HTML)."""
+    filas = ""
+    for e in pausa.listar():
+        if e["pausado"]:
+            chip = '<span class=chip style="color:var(--bad);border-color:var(--bad)">PAUSADO</span>'
+            detalle = (f'{_e(e.get("motivo"))}<br><span style="color:var(--mut);font-size:12px">'
+                       f'{_e(e.get("usuario"))} · {_e(e.get("ts") or "")}</span>')
+            if e["origen"] == "entorno":
+                accion = ('<span style="color:var(--mut);font-size:12px">Pausado por AGENTES_PAUSADOS en '
+                          'el servidor: se reactiva quitándolo de ahí.</span>')
+            else:
+                accion = ('<form method=post action="/pausas/reactivar"><div class=fila>'
+                          f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                          f'<input type=hidden name=agente value="{_e(e["agente"])}">'
+                          '<div><label>Motivo</label><input name=motivo required></div>'
+                          '<div><label>Acta del comité</label><input name=acta required '
+                          'placeholder="p. ej. acta N.º 12"></div>'
+                          '<div><button>Reactivar</button></div></div></form>')
+        else:
+            chip = '<span class=chip style="color:var(--ok);border-color:var(--ok)">activo</span>'
+            ultimo = (f'Última reactivación: {_e(e.get("motivo"))} · acta {_e(e.get("acta"))} · '
+                      f'{_e(e.get("usuario"))} · {_e(e.get("ts"))}' if e.get("ts") else "Sin pausas registradas.")
+            detalle = f'<span style="color:var(--mut);font-size:12px">{ultimo}</span>'
+            accion = ('<form method=post action="/pausas/pausar"><div class=fila>'
+                      f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                      f'<input type=hidden name=agente value="{_e(e["agente"])}">'
+                      '<div><label>Motivo</label><input name=motivo required></div>'
+                      '<div><button class=del onclick="return confirm(\'¿Pausar este agente? Dejará de '
+                      'responder de inmediato.\')">Pausar</button></div></div></form>')
+        filas += (f'<tr><td><b>{_e(e["agente"])}</b><br>{chip}</td><td>{detalle}</td>'
+                  f'<td style="min-width:320px">{accion}</td></tr>')
+    cuerpo = ('<div class=card><h2 style="margin-top:0">Kill switch</h2>'
+              '<p style="color:var(--mut);margin:0 0 12px;line-height:1.6">Un agente pausado <b>no se '
+              'invoca</b>: el coordinador responde que está pausado y deriva a una persona. Pausar exige '
+              'un <b>motivo</b>. Reactivar exige el motivo y la <b>referencia al acta del comité</b> que lo '
+              'aprobó. Cada cambio queda en la bitácora de eventos con tu usuario.</p>'
+              '<div style="overflow-x:auto"><table><tr><th>Agente</th><th>Estado</th><th>Acción</th></tr>'
+              + filas + '</table></div></div>')
+    return _marco("Pausas", usuario, "/pausas", cuerpo, msg, True)
+
+
 def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
     g = estado.gemini()
     color = "ok" if g.get("ok") else ("bad" if g.get("ok") is False else "")
@@ -268,6 +313,9 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
             f'<td><input name=unidad value="{_e(i["unidad"])}" style="width:80px"></td>'
             f'<td><input name=precio_clp value="{_e(i["precio_clp"])}" style="width:85px"></td>'
             f'<td><input name=kcal value="{_e(i["kcal"])}" style="width:75px"></td>'
+            # CAT-A3 · Merma en %: lo que se pierde al preparar. El costeo compra neta / (1 − merma).
+            f'<td><input name=merma_pct value="{_e(round((i.get("merma") or 0) * 100, 1))}" '
+            'style="width:65px" title="Porcentaje que se pierde al preparar (0 a 95)"></td>'
             f'<td><select name=grupo>{opts}</select></td>'
             f'<td style="text-align:center"><input type=checkbox name=apto_vegetariano value=1'
             f'{" checked" if i["apto_vegetariano"] else ""}></td>'
@@ -304,6 +352,8 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
         '<div><label>Unidad</label><input name=unidad placeholder="g, ml, unidad" required></div>'
         '<div><label>Precio CLP por unidad</label><input name=precio_clp value="0"></div>'
         '<div><label>kcal por unidad</label><input name=kcal value="0"></div>'
+        '<div><label title="Porcentaje que se pierde al preparar (cáscara, hueso, evaporación)">'
+        'Merma %</label><input name=merma_pct value="0"></div>'
         f'<div><label>Grupo</label><select name=grupo>{opts_nuevo}</select></div>'
         '<div><label>Alérgenos (coma)</label><input name=alergenos placeholder="gluten"></div>'
         '<div><label title="Sin marcar, el ingrediente queda como SIN DATO y el sistema no '
@@ -318,9 +368,11 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
         '<div><button>Agregar</button></div></div></form></div>'
         '<div class=card><h2 style="margin-top:0">Ingredientes</h2>'
         '<p style="color:var(--mut);margin:0 0 12px">El <b>precio es por una unidad</b> de las que usa la '
-        'receta, sin conversiones. El nombre no se edita: es la clave con que las recetas lo referencian.</p>'
+        'receta, sin conversiones. La <b>merma</b> es el porcentaje que se pierde al preparar: el costeo '
+        'paga la cantidad bruta, <code>neta / (1 − merma)</code>. El nombre no se edita: es la clave '
+        'con que las recetas lo referencian.</p>'
         '<div style="overflow-x:auto"><table><tr><th>Ingrediente</th><th>Unidad</th><th>Precio CLP</th>'
-        '<th>kcal</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th>'
+        '<th>kcal</th><th title="Porcentaje que se pierde al preparar">Merma %</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th>'
         '<th title="Marcar solo si el dato de alérgenos está verificado. Sin marcar, '
         'la lista vacía significa SIN DATO, no «sin alérgenos».">¿Dato<br>verificado?</th>'
         '<th title="Producto elaborado: su fórmula la decide la marca. Agrega el aviso de '
@@ -504,11 +556,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, _recetas(u, csrf, msg, admin))
         if ruta == "/receta":
             return self._html(200, _receta(u, csrf, (q.get("nombre") or [""])[0], msg, admin))
-        if ruta in ("/usuarios", "/config"):
+        if ruta in ("/usuarios", "/config", "/pausas"):
             if not admin:  # el permiso se aplica en la ruta, no solo ocultando la pestaña
                 self._evento(u, f"admin: intento de entrar a {ruta} sin rol admin")
                 return self._html(403, _marco("Sin permiso", u, "/", _SIN_PERMISO, "", admin))
-            return self._html(200, (_usuarios if ruta == "/usuarios" else _config)(u, csrf, msg))
+            pagina = {"/usuarios": _usuarios, "/config": _config, "/pausas": _pausas}[ruta]
+            return self._html(200, pagina(u, csrf, msg))
         return self._html(200, _panel(u, msg, admin))
 
     def do_POST(self):  # noqa: N802, C901
@@ -538,7 +591,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/?error=" + quote("Formulario vencido. Recarga la página."))
 
         destino, res = "/", {"ok": False, "error": "Acción desconocida."}
-        if (ruta.startswith("/usuarios/") or ruta == "/config") and not ses.get("admin", False):
+        if ((ruta.startswith("/usuarios/") or ruta.startswith("/pausas/") or ruta == "/config")
+                and not ses.get("admin", False)):
             self._evento(u, f"admin: intento de {ruta} sin rol admin")
             return self._html(403, _marco("Sin permiso", u, "/", _SIN_PERMISO, "", False))
         if ruta == "/config":
@@ -587,12 +641,24 @@ class Handler(BaseHTTPRequestHandler):
                            else {"ok": False, "error": "No se pudo borrar la cuenta."})
                     if res["ok"]:
                         self._evento(u, f"usuarios: cuenta «{objetivo}» borrada")
+        elif ruta in ("/pausas/pausar", "/pausas/reactivar"):
+            destino = "/pausas"
+            agente = (f.get("agente") or "").strip()
+            if ruta == "/pausas/pausar":
+                res = pausa.pausar(agente, u, f.get("motivo", ""))
+                if res["ok"]:
+                    self._evento(u, f"kill switch: «{agente}» PAUSADO · motivo: {f.get('motivo', '').strip()[:200]}")
+            else:
+                res = pausa.reactivar(agente, u, f.get("motivo", ""), f.get("acta", ""))
+                if res["ok"]:
+                    self._evento(u, f"kill switch: «{agente}» REACTIVADO · acta: {f.get('acta', '').strip()[:80]}"
+                                    f" · motivo: {f.get('motivo', '').strip()[:200]}")
         elif ruta == "/ingredientes/guardar":
             destino = "/ingredientes"
             res = bd_recetas.guardar_ingrediente(
                 f.get("nombre"), f.get("unidad"), f.get("precio_clp"), f.get("kcal"), f.get("grupo"),
                 f.get("apto_vegetariano", 0), f.get("apto_vegano", 0), f.get("alergenos", ""),
-                f.get("dato_verificado", 0), f.get("ficha_proveedor", 0))
+                f.get("dato_verificado", 0), f.get("ficha_proveedor", 0), f.get("merma_pct"))
             if res["ok"]:
                 self._evento(u, f"catálogo: ingrediente «{f.get('nombre')}» guardado")
         elif ruta == "/ingredientes/borrar":
