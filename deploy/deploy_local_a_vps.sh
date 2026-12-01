@@ -187,5 +187,19 @@ if [ -n "$FALTANTES" ]; then
 fi
 
 echo "OK · codigo desplegado a la VPS ($SHA)."
-echo "Reinicia los servicios afectados, por ejemplo:"
-echo "  sudo systemctl restart recetario-web recetario-api recetario-monitor recetario-langgraph recetario-fichas"
+
+# La lista de servicios se DERIVA de las unidades que trae el repo. Estaba escrita a mano y omitia
+# `recetario-admin`: el 2026-11-30 el sitio de administracion estuvo CINCO HORAS con codigo viejo,
+# porque cada reinicio se hizo copiando esta linea. Es la misma forma de defecto que las listas
+# paralelas del catalogo — una lista mantenida a mano al lado de lo que enumera.
+SERVICIOS=$(cd "$RAIZ/deploy/systemd" 2>/dev/null && ls -1 recetario-*.service 2>/dev/null | sed 's/\.service$//' | tr '\n' ' ')
+if [ -n "${SERVICIOS// /}" ]; then
+  echo "Reinicia los servicios afectados ($(echo $SERVICIOS | wc -w | tr -d ' ') unidades en deploy/systemd/):"
+  echo "  sudo systemctl restart $SERVICIOS"
+else
+  # Si el directorio no esta, se dice en vez de inventar una lista: una lista incompleta es peor
+  # que ninguna, porque se copia sin mirar.
+  echo "NO SE que servicios reiniciar: no encontre deploy/systemd/recetario-*.service." >&2
+  echo "  Reinicia con el patron, que no depende de ninguna lista:" >&2
+  echo "    sudo systemctl restart 'recetario-*'" >&2
+fi

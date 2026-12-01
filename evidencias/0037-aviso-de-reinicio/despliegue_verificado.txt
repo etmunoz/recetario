@@ -1,0 +1,18 @@
+=== estado tras reiniciar los SEIS (2026-12-01 00:38) ===
+  recetario-web          active   0 reinicios · 00:38:07
+  recetario-api          active   0 reinicios · 00:38:07
+  recetario-monitor      active   0 reinicios · 00:38:07
+  recetario-langgraph    active   0 reinicios · 00:38:07
+  recetario-fichas       active   0 reinicios · 00:38:14
+  recetario-admin        active   0 reinicios · 00:38:07
+
+  :8810 404 · :8811 302 · :8812 200 · :8813 200 · :2026 200
+
+=== el codigo nuevo, cargado en la VPS ===
+  modulos nuevos importan   : si
+  columna merma en el DDL   : si
+  tabla pausas declarada    : si
+  buzon de derivacion       : recetario@etmk.cl
+  casilla dato_verificado   : 104   (103 ingredientes + el formulario)
+  casilla ficha_proveedor   : 104
+  campo merma               : 104
