@@ -354,3 +354,57 @@ def test_el_verificador_de_estado_no_afirma_sobre_produccion_sin_postgres():
     assert "«mem»" in r.stdout, r.stdout[:300]
     assert "NO es producción" in r.stdout, "la primera línea tiene que decirlo, no sólo el código"
     assert "NO SÉ" in r.stdout, "el veredicto tiene que estar escrito, no sólo en el código de salida"
+
+
+# ── comparar la base contra la semilla, sin transcribir números a mano ──────────────────────────
+
+def _comparar():
+    with bd._conn() as db:
+        filas = [dict(f) for f in db.execute("SELECT * FROM ingredientes").fetchall()]
+    return _cargar_el_verificador()._comparar_con_la_semilla(bd, filas, [])
+
+
+def test_comparar_no_reporta_nada_cuando_la_base_es_la_semilla():
+    bd.asegurar_bd(forzar=True)
+    assert _comparar() == []
+
+
+def test_una_edicion_legitima_del_administrador_no_es_una_diferencia():
+    """Se comparan **conteos por columna**, no fila por fila, justamente para esto: quien administra
+    va a corregir mermas y vidas útiles con los valores reales, y eso no puede salir como hallazgo.
+    Lo que sí tiene que salir es una columna entera desviada, que es el síntoma del poblado que no
+    ocurrió."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:
+        db.execute("UPDATE ingredientes SET merma = 0.35 WHERE nombre = 'papa'")
+        db.execute("UPDATE ingredientes SET vida_util_dias = 11 WHERE nombre = 'tomate'")
+    assert _comparar() == []
+
+
+def test_una_columna_entera_sin_poblar_si_es_una_diferencia():
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:
+        db.execute("UPDATE ingredientes SET vida_util_dias = 0")
+    difs = _comparar()
+    assert len(difs) == 1, difs
+    assert "vida_util_dias" in difs[0]
+
+
+def test_un_ingrediente_faltante_se_reporta_UNA_vez_y_no_por_columna():
+    """La primera versión calculaba lo esperado sobre todo el `CATALOGO`, así que un solo ingrediente
+    faltante desviaba la cuenta de cada columna y reportaba **ocho** diferencias para un único hecho.
+    Nueve líneas para un hecho es la forma de ruido que enseña a ignorar un reporte."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:
+        db.execute("DELETE FROM ingredientes WHERE nombre = 'quinoa'")
+    difs = _comparar()
+    assert len(difs) == 1, f"{len(difs)} diferencias para un ingrediente faltante:\n" + "\n".join(difs)
+    assert "quinoa" in difs[0]
+
+
+def test_un_ingrediente_que_la_semilla_no_declara_se_reporta_como_alta_del_administrador():
+    bd.asegurar_bd(forzar=True)
+    bd.guardar_ingrediente("pebre de la casa", "g", 2, 1, "otro")
+    difs = _comparar()
+    assert len(difs) == 1, difs
+    assert "pebre de la casa" in difs[0] and "administrador" in difs[0]

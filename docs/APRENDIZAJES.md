@@ -248,6 +248,16 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   para que lo expanda root); y `web6` no puede leer `/etc/recetario.env`, que systemd lee como root y
   le inyecta. Probar el comando en la propia sesión da verde y no prueba nada.
 
+- **Una comparación que depende de que alguien transcriba bien no es una verificación, es una
+  lectura.** El 2026-12-01 verifiqué el despliegue copiando veinte números de la salida de producción
+  a un archivo y contrastándolos con un script de una sola vez. Dio 20 de 20, y aun así estaba mal
+  hecho: el mismo día ya había fallado tres veces leyendo a ojo. La salida es que la comparación viva
+  en la herramienta (`ver_estado_catalogo.py --comparar`), que contrasta la base contra la semilla en
+  la misma corrida y sale con 1 si difiere. **Y que compare conteos por columna, no fila por fila**:
+  una corrección legítima del administrador no puede salir como hallazgo, y una columna entera
+  desviada sí. Calcular lo esperado sobre el catálogo completo en vez de sobre lo que está en los dos
+  lados hacía que un ingrediente faltante produjera ocho diferencias para un solo hecho.
+
 - **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.

@@ -1,0 +1,17 @@
+`--comparar` tiene que distinguir una edición legítima de un poblado que no ocurrió.
+====================================================================================================
+
+1· la base es la semilla:
+    ✓ coinciden las 103 filas y las 13 columnas comparables.
+
+2· alguien corrigió la merma de la papa y la vida útil del tomate (es el trabajo esperado):
+    ✓ coinciden las 103 filas y las 13 columnas comparables.
+
+3· una columna ENTERA sin poblar (el síntoma que importa):
+    ✗ vida_util_dias: 0 fila(s) con valor propio en la base, 103 según la semilla
+
+4· falta un ingrediente — UNA línea, no una por columna:
+    ✗ 1 ingrediente(s) de la semilla no están en la base: quinoa
+
+5· un alta del administrador que la semilla no declara:
+    ✗ 1 ingrediente(s) en la base que la semilla no declara (pueden ser altas del administrador): pebre de la casa
