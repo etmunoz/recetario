@@ -1,0 +1,60 @@
+=== EL HUECO, MEDIDO INTENTANDO COMMITEAR UN SENUELO ===
+
+  Senuelo inventado, con la FORMA de una clave de Google (no una de la
+  documentacion del proveedor: esas estan en la lista de excepciones de los
+  escaneres, y el ensayo mediria el senuelo y no el detector).
+
+  El MISMO valor, en dos archivos:
+
+    work/senuelo.md   -> el commit se FRENA   (correcto)
+    work/senuelo.pdf  -> el commit PASA       <<< el hueco
+
+  El revisor de secretos trabaja linea a linea sobre TEXTO. Un PDF, un PPTX o
+  un DOCX son binarios: el contenido esta ahi, pero nadie lo mira.
+
+=== POR QUE IMPORTA AHORA ===
+
+  work/ se versiona desde el PR 30 para pasar material entre equipos a traves de
+  GitHub. Es la carpeta por donde entran documentos DE AFUERA —informes del
+  auditor, presentaciones, planes— y nadie los abre a revisarlos linea por linea.
+
+=== AUDITORIA DE LO QUE YA ESTABA ===
+
+  24 documentos versionados, los 24 legibles y revisados.
+  Hallazgos en bruto: 10. Reales: CERO.
+
+    «Riesgos clave:» + un texto     -> «clave» en espanol como «principal»   permitido-secreto
+    «tarjeta 4111 1111 1111 1111»   -> numero de prueba de Visa, en un template
+                                        que dice «Evita datos de personas o
+                                        empresas reales»
+    12.345.678-5                    -> RUT falso canonico (1-2-3-4-5-6-7-8)
+    +56 9 8765 4321                 -> secuencia obviamente ficticia
+    compras@empresa-ejemplo.cl      -> dominio de ejemplo
+    recetario@etmk.cl               -> el buzon publicado del propio servicio
+
+  Los seis quedaron declarados como excepcion CON SU MOTIVO.
+
+=== UN HUECO EN MI PROPIA AUDITORIA, ENCONTRADO A TIEMPO ===
+
+  La primera pasada parti la salida de `git ls-files` por espacios, y hay un
+  archivo con espacio en el nombre:
+
+    work/Agente_Auditor_Arquitectura_v1.1 (1).pdf
+
+  Se partio en dos rutas inexistentes y NO SE REVISO — en silencio. Corregido con
+  `git ls-files -z` y corte por NUL. Al revisarlo: limpio.
+
+  La herramienta lleva ese arreglo y su motivo escrito al lado.
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  PDF con un secreto dentro  -> DETECTA   ['google_api_key', 'credencial']
+  PPTX con un secreto dentro -> DETECTA
+  PDF limpio                 -> sin hallazgos (no es ruido)
+  PDF corrupto               -> se_leyo=False, NO se reporta como limpio
+
+=== Y QUE NO DE VERDE SOBRE NADA ===
+
+  repositorio vacio                  -> NO SE (salida 2)
+  repositorio con archivos, sin docs -> 0, diciendo que no habia nada del tipo
+  este repositorio                   -> 0, con 14 documentos revisados
