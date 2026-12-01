@@ -2,7 +2,7 @@
 > **Archivo:** `analisis.md`
 > **Objetivo:** Brecha entre el recetario actual y el punto 6 de la arquitectura del Agente Auditor (qué hay, qué falta)
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 1900 · **Última modificación:** 20261130 1608
+> **Creación:** 20261129 1900 · **Última modificación:** 20261130 2230
 <!--/encabezado-grupo-->
 
 # Qué nos falta para cumplir el punto 6 del Agente Auditor
@@ -20,10 +20,10 @@ recetario debe entregar**. Este documento contrasta ese requerimiento con lo que
 
 | | Requerimientos | Detalle |
 |---|---|---|
-| ✅ Cumplidos | **9** | El núcleo de costeo, las restricciones, y **E1/E3/E4**: el dato de alérgenos, la herencia de los compuestos y los nombres comerciales |
-| 🟡 Parciales | **9** | Existe la pieza, falta el contrato con el cliente o el objeto que falta. **E2** entra acá el 2026-11-30 |
-| ❌ Ausentes | **21** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
-| | **39 en total** | Derivados del punto 6 y de la arquitectura que lo rodea. *Recuento al 2026-11-30* |
+| ✅ Cumplidos | **11** | El núcleo de costeo, las restricciones, **E1/E3/E4**, y desde la remediación de AUD-2E9A9EA757 el **kill switch** (N2, D3) |
+| 🟡 Parciales | **10** | Existe la pieza, falta el contrato con el cliente o el objeto que falta. Entra **A4** (merma: el mecanismo existe, el dato no); **N3** sigue acá aunque ahora enmascara RUT, teléfono, correo y tarjeta, porque los nombres no |
+| ❌ Ausentes | **18** | El cliente de catering, el objeto entrega, la caducidad y la trazabilidad |
+| | **39 en total** | Derivados del punto 6 y de la arquitectura que lo rodea. *Recuento al 2026-11-30, tras la remediación* |
 
 **El hallazgo de fondo:** hoy el recetario es un **catálogo que responde consultas**. El punto 6 exige
 un sistema que **entrega recetas contra el requerimiento de un cliente concreto**, y que esa entrega
@@ -45,7 +45,7 @@ El auditor dispara *kill switch* y avisa al comité y al cliente. Aquí es donde
 | # | Requerimiento del punto 6 | Hoy | Evidencia / brecha |
 |---|---|---|---|
 | C1 | No incluir un **alérgeno declarado por el catering** en un plato para esa población | 🟡 | Hay alérgenos **por ingrediente** (`ingredientes.alergenos`, CSV: gluten, lactosa, huevo) y `clasificar()` los agrega por receta. **Falta la declaración del cliente**: nada contra qué contrastar |
-| C2 | **Celíacos**: sin gluten ni riesgo de **contaminación cruzada** | 🟡 | `sin_gluten` se deriva de que ningún ingrediente traiga `gluten`. La **contaminación cruzada** no está modelada: no hay noción de línea de producción, utensilios ni trazas de alérgeno |
+| C2 | **Celíacos**: sin gluten ni riesgo de **contaminación cruzada** | 🟡 | `sin_gluten` se deriva de que ningún ingrediente traiga `gluten`. La **contaminación cruzada** no está modelada. **Contención (2026-11-30, auditoría AUD-2E9A9EA757, donde quedó en *Contradice* y activó el kill switch):** ninguna descripción promete aptitud para celíacos, toda respuesta «sin gluten» lleva `aviso_celiacos` y el prompt lo prohíbe. Falta el control completo: que el cliente declare si su cocina tiene línea separada (fase 1 + 2) |
 | C3 | **Diabéticos**: azúcar añadida y carga de carbohidratos dentro de pauta | ❌ | **No existe.** El único dato nutricional es `ingredientes.kcal`. Sin azúcares ni carbohidratos no se puede evaluar |
 | C4 | **Vegano / vegetariano**: ningún ingrediente de origen animal | ✅ | `ingredientes.apto_vegetariano` / `apto_vegano`, agregados por `clasificar()`. Verificado receta por receta |
 | C5 | **Caducidad**: insumo vencido, o cuya vida útil no alcanza la fecha del evento; condiciones de conservación | ❌ | **No existe nada.** Ni vida útil del insumo, ni fecha del evento, ni condiciones de conservación. Es el riesgo crítico más lejano de cubrir |
@@ -61,7 +61,7 @@ caducidad) porque el dato no existe en el modelo.
 | A1 | El **costo por persona** no supera el presupuesto del catering en ≥5 % | 🟡 | El **cálculo existe y es correcto**: `costear_receta()` devuelve total y por persona en CLP. Falta el **presupuesto del cliente** y la comparación del ±5 %. Lo más cercano es el umbral fijo de $1.500 del filtro "económica" (`recetas_por_restriccion`) |
 | A2 | Cálculo correcto de **cantidades y proporciones** de la mezcla | 🟡 | Las **cantidades** están (`receta_items.cantidad`, en la unidad del ingrediente). Las **proporciones** no se exponen; son derivables pero el sistema no las entrega |
 | A3 | **Escalamiento** correcto al número de comensales | ✅ | `factor = personas / porciones_base`, aplicado a cada ingrediente |
-| A4 | **Mermas** consideradas en el escalamiento | ❌ | **No existe.** No hay factor de merma por ingrediente ni por técnica de cocción |
+| A4 | **Mermas** consideradas en el escalamiento | 🟡 | **Mecanismo desde el 2026-11-30:** columna `ingredientes.merma`, editable en el administrador; el costeo paga la cantidad bruta `neta / (1 − merma)`. **Falta el dato:** todo parte en 0 —no se inventan mermas— y hay que cargarlas. Por técnica de cocción, no existe |
 | A5 | Valorización con **precios vigentes** | 🟡 | Los precios son editables desde el administrador, pero **ninguno tiene fecha de actualización** ni hay política de vigencia. El auditor no podría distinguir un precio de hoy de uno de hace un año |
 
 ## 3. Riesgo MEDIO — ticket para completar y reenviar
@@ -90,8 +90,8 @@ puede pausarlos. Eso impone requisitos al recetario, no solo al auditor.
 | # | Requerimiento | Hoy | Evidencia / brecha |
 |---|---|---|---|
 | N1 | Emitir **trazas** (prompt, respuesta, llamadas a herramientas, costo, latencia) a un destino que el auditor consuma | ❌ | Se registran **accesos** (ruta, método, status) y **eventos** en PostgreSQL, y el coordinador devuelve la `ruta` de agentes. **No hay traza estructurada** con prompt, respuesta, herramientas, tokens ni latencia, ni salida hacia Cloud Logging/Pub/Sub |
-| N2 | Consultar la **bandera de kill switch** antes de actuar | ❌ | No existe. El documento es explícito: *"los agentes consultan esa bandera antes de actuar"* |
-| N3 | **Enmascarar PII** (RUT, nombres, cuentas) antes de que salga del sistema | 🟡 | El guardrail de salida **redacta credenciales** (claves, tokens, tarjetas) en `src/coordinador/guardrails.py`. **No** enmascara RUT ni nombres |
+| N2 | Consultar la **bandera de kill switch** antes de actuar | ✅ | **Desde el 2026-11-30:** `src/config/pausa.py` (tabla `pausas`); `consultar` no invoca a un agente pausado. Pausa un admin con motivo y reactiva un admin con acta del comité (`/pausas`). Pendiente: la vía del **auditor** para pausar, que necesita la integración de la fase 5 |
+| N3 | **Enmascarar PII** (RUT, nombres, cuentas) antes de que salga del sistema | 🟡 | **Desde el 2026-11-30:** el gateway enmascara RUT, teléfono, correo y tarjeta de la pregunta antes de guardarla y de pasarla al modelo, y de la respuesta antes de guardarla (`guardrails.enmascarar_pii`). **Los nombres propios no se enmascaran**: no hay forma determinista de reconocerlos sin falsos positivos con nombres de platos |
 | N4 | **Evidencia** de lo entregado, reconstruible | 🟡 | Hay historial de conversación, despachos de correo y eventos, todo durable en PostgreSQL. Falta guardar **la receta entregada como artefacto versionado** (qué se entregó exactamente, a quién y cuándo) |
 | N5 | Identificar **qué versión del agente** produjo cada salida | ❌ | No se registra el commit ni la versión en ninguna respuesta |
 | N6 | **Requerimientos del cliente versionados** (YAML en repositorio, con PR y revisión) | ❌ | No existen los requerimientos; por tanto tampoco su versionado |
@@ -112,7 +112,7 @@ termina.
 |---|---|---|---|
 | D1 | *"Hallazgo en una receta, con traza, regla aplicada y evidencia"* → la receta entregada es un **artefacto identificable** al que un hallazgo puede apuntar | ❌ | La respuesta es texto en un chat o en un correo. No hay un objeto «receta entregada» con identificador |
 | D2 | *"Kill switch: receta **bloqueada**"* y *"**receta retenida**"* → la entrega tiene **estado**, y un estado puede impedir que llegue al catering | ❌ | No hay estados de entrega. Nada puede retenerse porque nada se «entrega» formalmente |
-| D3 | *"agente pausado en segundos"* → el agente **consulta la bandera** antes de actuar | ❌ | Mismo vacío que N2. Sin esto, el kill switch del auditor no tiene efecto sobre nosotros |
+| D3 | *"agente pausado en segundos"* → el agente **consulta la bandera** antes de actuar | ✅ | Igual que N2: la bandera se consulta en cada consulta, antes de invocar al agente |
 | D4 | *"Redis cuenta las repeticiones **por agente**"* y *"**scorecard por agente**"* → cada traza lleva **identidad del agente** e **id único** para deduplicar | ❌ | No emitimos trazas; cuando las emitamos, deben traer id de agente e id único de evento |
 | D5 | *"Ticket al **dueño** del agente, con **plazo de cierre**"* → hay un dueño identificable y un canal de ida y vuelta | ❌ | No existe la figura del dueño por agente ni un canal para recibir tickets |
 | D6 | *"La versión corregida **vuelve a pasar** por el auditor antes de entregarse"* → la receta se **versiona** y hay reproceso | ❌ | No hay versiones de una receta entregada, ni flujo de corrección y reenvío |

@@ -1,0 +1,20 @@
+EVIDENCIA · Registro 0036 — administrador de punta a punta
+Capturada: 2026-11-30 21:21 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux), clon de etmunoz/recetario, rama remediacion-auditoria-aud-2e9a9ea757
+Comando:   uv run --no-sync python evidencias/0036-remediacion-auditoria/e2e_admin.py   (desde la raíz del repo; servidor real del administrador en un puerto local, sesiones abiertas con src/canales/sesion.py)
+Qué prueba: el kill switch y la merma funcionan por HTTP: rol, CSRF, motivo, acta, bitácora de eventos, costeo con merma y rechazo de la promesa para celíacos
+---------------------------------------------------------------
+$ GET /pausas (rol user)            -> 403
+$ GET /pausas (rol admin)           -> 200, agentes listados: 2
+$ POST /pausas/pausar (rol user)    -> 303
+$ POST /pausas/pausar sin motivo    -> 303 /pausas?error=Para%20pausar%20hay%20que%20escribir%20el%20mo | pausado: False
+$ POST /pausas/pausar con motivo    -> 303 /pausas?ok=Cambio%20guardado | pausado: True
+  página muestra PAUSADO: True
+$ POST /pausas/reactivar sin acta   -> 303 | pausado: True
+$ POST /pausas/reactivar con acta   -> 303 | pausado: False | estado: {'acta': 'acta N.º 12', 'usuario': 'admin_prueba', 'origen': 'base'}
+$ POST /pausas/pausar CSRF falso    -> 303 /?error=Formulario%20vencido.%20Recarga% | pausado: False
+  eventos registrados: ['kill switch: «agente_cocinachilena» REACTIVADO · acta: acta N.º 12 · m', 'kill switch: «agente_cocinachilena» PAUSADO · motivo: CAT-C2 crítico (']
+$ POST /ingredientes/guardar papa merma 20 % -> 303 /ingredientes?ok=Cambio%20guardado
+  Charquicán 4 personas: total 5500 -> 5650 CLP | papa neta 500.0 bruta 625.0 merma 20.0 %
+  columna Merma % en la página: True
+$ POST /recetas/guardar 'Apta para celíacos' -> 303 La descripción no puede prometer aptitud para celíacos: el sistema no evalúa la contaminación cruzada. Escribe «sin ingredientes con gluten».
+$ POST /pausas/pausar (rol user, su CSRF) -> 403 | pausado: False

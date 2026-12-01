@@ -1,0 +1,10 @@
+EVIDENCIA · Registro 0036 — suite completa
+Capturada: 2026-11-30 21:21 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux), clon de etmunoz/recetario, rama remediacion-auditoria-aud-2e9a9ea757
+Comando:   uv run --no-sync python -m pytest -q
+Qué prueba: la suite completa pasa con los cambios: 213 pasan (188 de antes + 25 nuevas), sin red ni PostgreSQL
+---------------------------------------------------------------
+........................................................................ [ 31%]
+..................................s..................................... [ 63%]
+.....ssss........................................s...................... [ 95%]
+.ss..ssssss                                                              [100%]
+213 passed, 14 skipped in 2.25s

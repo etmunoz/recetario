@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_administrador.md`  
 > **Objetivo:** Manual de administración — operar el Recetario día a día  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2345 · **Última modificación:** 20261130 1608
+> **Creación:** 20261129 2345 · **Última modificación:** 20261130 2225
 <!--/encabezado-grupo-->
 
 # Manual de administración — Recetario para Servicios de Catering
@@ -12,7 +12,7 @@
 **Audiencia:** quien **opera** el sistema ya instalado — actualizar el código, reiniciar servicios, dar de alta usuarios, cambiar claves, cargar el catálogo y mirar que todo esté sano.
 **Contesta:** ¿cómo configuro, opero y rescato el Recetario día a día?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-11-29 — nace al partir el manual de despliegue, que contestaba dos preguntas.
+**Última actualización:** 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
 
 ---
 
@@ -94,14 +94,15 @@ systemctl is-active recetario-langgraph recetario-fichas recetario-api recetario
 
 Es el panel del **catálogo paramétrico** y de las **claves**. Entra con el mismo usuario y clave del
 chat, y **requiere rol `admin`**: el control está en la ruta, no en esconder la pestaña — un usuario
-sin rol que pida `/config` o `/usuarios/...` recibe **403**, aunque arme el pedido a mano.
+sin rol que pida `/config`, `/pausas` o `/usuarios/...` recibe **403**, aunque arme el pedido a mano.
 
 | Pestaña | Qué administra |
 |---|---|
 | **Panel** | resumen del catálogo |
-| **Ingredientes** | alta, edición y baja; precio, kcal, grupo, alérgenos, **¿dato verificado?**, apto vegetariano/vegano |
+| **Ingredientes** | alta, edición y baja; precio, kcal, **merma %**, grupo, alérgenos, **¿dato verificado?**, apto vegetariano/vegano |
 | **Recetas** | alta, edición y baja de recetas y de las cantidades de cada ingrediente |
 | **Usuarios** | crear, cambiar rol, resetear clave, borrar |
+| **Pausas** (`/pausas`) | el **kill switch**: pausar un agente y reactivarlo |
 | **Claves** (`/config`) | `GOOGLE_API_KEY`, `API_KEY`, `SMTP_PASS` y las de RAG/MCP, **sin tocar `/etc`** |
 
 **Lo que se edita acá rige de inmediato**: el agente de cocina lee las mismas tablas.
@@ -168,6 +169,41 @@ también resuelve. Los sinónimos son para los nombres **distintos** (salchicha,
 cubito de caldo), no para las variantes de escritura.
 
 Cada cambio queda registrado en la tabla `eventos`, con quién lo hizo. Se ve en el monitor.
+
+### La merma
+
+**Merma %** es lo que se pierde al preparar un ingrediente: cáscara, hueso, evaporación. La cantidad
+de la receta es **neta** (lo que llega al plato); el costeo paga la **bruta**, `neta / (1 − merma)`.
+Con 20 % de merma en la papa, 500 g netos son 625 g comprados. Admite de 0 a 95.
+
+**Todos los ingredientes parten en 0**, que es el costeo de siempre: el sistema no inventa mermas.
+Mientras una receta no tenga ninguna merma cargada, el agente lo dice al costearla. Cargarlas es
+trabajo de quien conoce la cocina, ingrediente por ingrediente.
+
+### Las descripciones no prometen aptitud para celíacos
+
+El sitio **rechaza** una descripción de receta que diga «celíaco» en cualquier forma («apta para
+celíacos», «ideal para celiacos»). No es un capricho: el sistema decide «sin gluten» solo por los
+ingredientes y **no evalúa la contaminación cruzada** de la cocina. Escribe «sin ingredientes con
+gluten». Lo pidió la auditoría AUD-2E9A9EA757 (hallazgo crítico CAT-C2).
+
+### Pausas: el kill switch
+
+Un agente **pausado no responde**: el coordinador ni siquiera lo llama. Quien pregunte recibe un aviso
+de que está pausado por un control de seguridad y el buzón para hablar con una persona.
+
+| Acción | Quién | Qué pide la pantalla |
+|---|---|---|
+| **Pausar** | un usuario con rol admin (y el Agente Auditor, cuando exista su integración) | el **motivo** |
+| **Reactivar** | **solo** un usuario con rol admin | el **motivo** y la **referencia al acta del comité** que aprobó la reactivación |
+
+Cada pausa y reactivación queda en `eventos` con tu usuario, y se ve en el monitor.
+
+**Pausa de emergencia, sin la web:** agregar el agente a `AGENTES_PAUSADOS` en `/etc/recetario.env`
+(por ejemplo `AGENTES_PAUSADOS=agente_cocinachilena`) y reiniciar `recetario-api`. Esa pausa **no
+depende de la base** y no se puede reactivar desde la web: se quita de ahí.
+
+**Si PostgreSQL cae**, el sistema recuerda el último estado de pausa que leyó y sigue respetándolo.
 
 ### Las claves por web, y quién gana
 

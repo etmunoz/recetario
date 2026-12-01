@@ -1,0 +1,7 @@
+EVIDENCIA · Registro 0036 — diagrama vivo válido
+Capturada: 2026-11-30 21:21 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux), clon de etmunoz/recetario, rama remediacion-auditoria-aud-2e9a9ea757
+Comando:   mmdc -i <diagrama extraído de docs/manuales/manual_tecnico.md> -o diag.svg
+Qué prueba: el Mermaid del manual técnico, con la tabla pausas y el chequeo en consultar, compila
+---------------------------------------------------------------
+Generating single mermaid chart
+exit=0
