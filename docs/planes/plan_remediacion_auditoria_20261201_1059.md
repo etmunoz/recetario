@@ -123,33 +123,37 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 1 · El cliente de catering y su requerimiento *(la que desbloquea las demás)*
 
-- [ ] Decidir **D1** y **D3**.
-- [ ] Modelo: `clientes` y `requerimientos` — alérgenos declarados, restricciones por comensal,
+- [x] Decidir **D1** y **D3**.
+- [x] Modelo: `clientes` y `requerimientos` — alérgenos declarados, restricciones por comensal,
       presupuesto por persona, fecha del evento, menú solicitado, ¿línea separada sin gluten?
-- [ ] Carga: según **D1**, YAML versionado o pantalla del administrador.
-- [ ] Pruebas de invariante, como las del catálogo.
+- [x] Carga: según **D1**, YAML versionado o pantalla del administrador.
+- [x] Pruebas de invariante, como las del catálogo.
 
 **No cierra ningún ticket por sí sola.** Es la pieza sobre la que caen cuatro.
 
 ### Fase 2 · Las reglas que dependen del cliente *(cierra 4 tickets altos)*
 
-- [ ] **CAT-C1** (`TK-97CF9366`) · cruzar los alérgenos declarados del cliente contra la receta. *Reusa
+- [x] **CAT-C1** (`TK-97CF9366`) · cruzar los alérgenos declarados del cliente contra la receta. *Reusa
       `alergenos_efectivos()`, que ya hereda y propaga la incertidumbre.*
-- [ ] **CAT-A1** (`TK-5FC735A6`) · comparar el costo por persona contra el presupuesto, con el umbral del 5 %.
-- [ ] **CAT-M1** · verificar que la entrega cubre el menú solicitado.
-- [ ] **CAT-C2** (`TK-5E36642A`) · el aviso de contaminación cruzada pasa de genérico a **concreto**: si el cliente
+- [x] **CAT-A1** (`TK-5FC735A6`) · comparar el costo por persona contra el presupuesto, con el umbral del 5 %.
+- [x] **CAT-M1** · verificar que la entrega cubre el menú solicitado.
+- [x] **CAT-C2** (`TK-5E36642A`) · el aviso de contaminación cruzada pasa de genérico a **concreto**: si el cliente
       declara línea separada, se dice; si no, se retiene.
 
 ### Fase 3 · Los datos que faltan *(cierra 1 ticket alto y 3 medios)*
 
-- [ ] **CAT-C5** (`TK-4078DF53`) · `vida_util_dias` y `conservacion` por ingrediente, y el cruce con la fecha del
+- [x] **CAT-C5** (`TK-4078DF53`) · `vida_util_dias` y `conservacion` por ingrediente, y el cruce con la fecha del
       evento. Decisión **D3**.
-- [ ] **CAT-C3** (`TK-36143FC1`) · `azucares_g` y `carbohidratos_g` por ingrediente. Por **D2**, el
+- [x] **CAT-C3** (`TK-36143FC1`) · `azucares_g` y `carbohidratos_g` por ingrediente. Por **D2**, el
       sistema **informa y no juzga**: reporta los gramos por receta y por persona y dice
       explícitamente que no evalúa si están dentro de pauta. **No se inventa un umbral clínico.**
-- [ ] **CAT-A3** · cargar las mermas reales. *La columna ya existe y está en 0.*
+- [ ] **CAT-A3** · cargar las mermas **reales**. *La columna existe y 50 de 103 traen un valor por
+      grupo, cargado por el agente: órdenes de magnitud del oficio, no mediciones de esta cocina. Es
+      lo que el PM aprobó el 2026-12-01 («después los iremos complementando»), y la casilla queda
+      abierta a propósito hasta que las ponga quien conoce la cocina — igual que R-11.*
 - [ ] **CAT-M3 / CAT-MB3** · pasos de preparación en el catálogo.
-- [ ] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días.
+- [x] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días. **No bloquea**:
+      un precio viejo encarece una propuesta, no enferma a nadie.
 
 > **Los tres primeros son dato de dominio.** El agente puede preparar la columna, la pantalla y la
 > prueba; **el valor lo pone una persona que sepa de cocina**, igual que las 103 declaraciones de

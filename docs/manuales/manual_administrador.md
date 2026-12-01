@@ -12,7 +12,7 @@
 **Audiencia:** quien **opera** el sistema ya instalado — actualizar el código, reiniciar servicios, dar de alta usuarios, cambiar claves, cargar el catálogo y mirar que todo esté sano.
 **Contesta:** ¿cómo configuro, opero y rescato el Recetario día a día?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
+**Última actualización:** 2026-12-01 — columnas **Vida útil**, **Conserv.**, **Precio rev.**, **Carb. g** y **Azúc. g** en Ingredientes; corrige lo que decía de las mermas. Antes: 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
 
 ---
 
@@ -99,7 +99,7 @@ sin rol que pida `/config`, `/pausas` o `/usuarios/...` recibe **403**, aunque a
 | Pestaña | Qué administra |
 |---|---|
 | **Panel** | resumen del catálogo |
-| **Ingredientes** | alta, edición y baja; precio, kcal, **merma %**, grupo, alérgenos, **¿dato verificado?**, apto vegetariano/vegano |
+| **Ingredientes** | alta, edición y baja; precio, kcal, **merma %**, grupo, alérgenos, **¿dato verificado?**, apto vegetariano/vegano, **vida útil y conservación**, **fecha de revisión del precio**, **carbohidratos y azúcares** |
 | **Recetas** | alta, edición y baja de recetas y de las cantidades de cada ingrediente |
 | **Usuarios** | crear, cambiar rol, resetear clave, borrar |
 | **Pausas** (`/pausas`) | el **kill switch**: pausar un agente y reactivarlo |
@@ -177,9 +177,34 @@ Cada cambio queda registrado en la tabla `eventos`, con quién lo hizo. Se ve en
 de la receta es **neta** (lo que llega al plato); el costeo paga la **bruta**, `neta / (1 − merma)`.
 Con 20 % de merma en la papa, 500 g netos son 625 g comprados. Admite de 0 a 95.
 
-**Todos los ingredientes parten en 0**, que es el costeo de siempre: el sistema no inventa mermas.
-Mientras una receta no tenga ninguna merma cargada, el agente lo dice al costearla. Cargarlas es
-trabajo de quien conoce la cocina, ingrediente por ingrediente.
+**Vienen cargadas con un valor por grupo** —la papa 20 %, un corte con hueso más, un aceite 0— y
+**no son mediciones de esta cocina**: son órdenes de magnitud del oficio, para que el costeo no
+parta mintiendo por debajo. Corregirlas con lo que de verdad se pierde acá es trabajo de quien
+conoce la cocina, ingrediente por ingrediente. Si una receta no tiene ninguna merma cargada, el
+agente lo dice al costearla.
+
+### Vida útil, conservación y la fecha del precio
+
+**Vida útil (días)** y **Conserv.** son lo que el sistema usa para avisar que un ingrediente no
+llega al evento: con la fecha de compra, compara contra la fecha del evento del cliente y **retiene
+la receta** si algo caduca antes. **Precio rev.** es la fecha en que alguien miró ese precio; pasados
+30 días el sistema avisa que la cotización está vieja, **sin bloquear** — un precio viejo encarece o
+abarata una propuesta, no enferma a nadie.
+
+Los tres vienen **cargados por el sistema con un criterio por grupo**, igual que las mermas, y por
+el mismo motivo: un campo vacío se lee como «fresco para siempre». Se complementan con los reales.
+
+### Carbohidratos y azúcares
+
+**Carb. g** y **Azúc. g** son por unidad del ingrediente. El sistema los **suma por receta y por
+persona** cuando el cliente declara comensales diabéticos, **y dice explícitamente que no evalúa si
+están dentro de pauta**: eso es criterio médico y el sistema no lo tiene. No retiene ninguna receta
+por este dato.
+
+Vienen **derivados de las kcal** con una fracción por grupo, no declarados uno por uno: así no
+pueden quedar en contradicción con las kcal del mismo ingrediente. Si cargás un valor a mano, ese
+manda. Y si lo dejás en blanco al editar, **no se borra el que estaba**: en blanco significa «no lo
+toques», nunca «ponelo en cero».
 
 ### Las descripciones no prometen aptitud para celíacos
 

@@ -35,9 +35,15 @@ CARPETA = pathlib.Path(__file__).resolve().parent.parent.parent / "docs" / "requ
 SI, NO, NO_SE = "si", "no", "no_se"
 _TRES_VALORES = (SI, NO, NO_SE)
 
-# Restricciones que el sistema sabe evaluar hoy. Se declara el conjunto para que pedir una que no
+# Restricciones que el sistema sabe tratar hoy. Se declara el conjunto para que pedir una que no
 # existe sea un error al cargar y no un filtro que no filtra nada.
-RESTRICCIONES = ("vegetariano", "vegano", "sin gluten", "sin lactosa")
+#
+# «diabetico» es distinto de las otras cuatro y conviene no confundirlo: el sistema **informa** los
+# azúcares y carbohidratos de cada receta, pero **no juzga** si están dentro de pauta, porque fijar
+# ese umbral es criterio clínico y el equipo no lo tiene (decisión D2 del PM, 2026-12-01). Declararlo
+# sirve para que el aviso salga; no convierte al sistema en un evaluador de pautas.
+RESTRICCIONES = ("vegetariano", "vegano", "sin gluten", "sin lactosa", "diabetico")
+INFORMATIVAS = ("diabetico",)
 
 
 class RequerimientoInvalido(ValueError):

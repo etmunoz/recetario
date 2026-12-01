@@ -322,3 +322,147 @@ def test_a4_sin_fecha_de_precio_no_se_puede_afirmar_vigencia():
     v = evaluar_vigencia_de_precios("Pebre", datetime.date(2026, 12, 5))
     assert v.estado == NO_SE_PUEDE
     assert "tomate" in v.detalle["sin_fecha"]
+
+
+# ── CAT-C3 · diabéticos: informar sin juzgar ─────────────────────────────────────────────────────
+
+def _con_diabeticos(req):
+    return dataclasses.replace(req, comensales=Comensales(40, {"diabetico": 1, "sin gluten": 2}))
+
+
+def test_c3_informa_los_gramos_y_dice_que_NO_juzga(req):
+    """Decisión **D2** del PM: el sistema informa y no juzga. Fijar el umbral de «dentro de pauta»
+    es criterio clínico y el equipo no lo tiene; inventarlo sería peor que no tenerlo — una cifra
+    con apariencia de criterio que nadie con competencia revisó."""
+    from src.requerimientos.evaluacion import evaluar_diabeticos  # noqa: PLC0415
+
+    v = evaluar_diabeticos("Torta de tres leches", _con_diabeticos(req))
+    assert v.detalle["azucares_g_por_persona"] > 0
+    assert v.detalle["el_sistema_juzga_la_pauta"] is False
+    assert "NO evalúa si eso está dentro de pauta" in v.motivo
+
+
+def test_c3_nunca_bloquea_una_entrega(req):
+    """Es la consecuencia de D2: si no se juzga, no se puede retener por ello. Bloquear sin criterio
+    sería afirmar que la receta está fuera de pauta, que es justo lo que no se sabe."""
+    from src.requerimientos.evaluacion import evaluar_diabeticos  # noqa: PLC0415
+
+    for receta in ("Torta de tres leches", "Mote con huesillo", "Ensalada chilena"):
+        v = evaluar_diabeticos(receta, _con_diabeticos(req))
+        assert v.bloquea is False, f"«{receta}» bloqueó por CAT-C3"
+        assert v.estado != NO_CUMPLE, "CAT-C3 nunca puede decir `no_cumple`: no juzga"
+
+
+def test_c3_sin_diabeticos_no_hay_nada_que_informar(req):
+    from src.requerimientos.evaluacion import evaluar_diabeticos  # noqa: PLC0415
+
+    v = evaluar_diabeticos("Torta de tres leches", req)
+    assert v.estado == CUMPLE
+    assert "No hay comensales diabéticos" in v.motivo
+
+
+def test_c3_un_postre_aporta_mas_azucar_que_una_ensalada(req):
+    """El control de que la cifra mide algo: si una ensalada y una torta dieran lo mismo, el dato
+    sería ruido con unidades."""
+    from src.requerimientos.evaluacion import evaluar_diabeticos  # noqa: PLC0415
+
+    r = _con_diabeticos(req)
+    postre = evaluar_diabeticos("Torta de tres leches", r).detalle["azucares_g_por_persona"]
+    ensalada = evaluar_diabeticos("Ensalada chilena", r).detalle["azucares_g_por_persona"]
+    assert postre > ensalada * 3, f"postre {postre} g contra ensalada {ensalada} g"
+
+
+# ── los campos nuevos se editan desde el administrador ───────────────────────────────────────────
+
+def test_los_datos_nuevos_se_editan_desde_el_administrador():
+    """Pedido del PM (2026-12-01): *«esto debiese poder editarse en el módulo de administración»*.
+
+    Los valores sembrados los escribió el agente desde la naturaleza de cada alimento; se van
+    complementando con los reales, y para eso tienen que ser editables."""
+    from src.canales.admin import _ingredientes  # noqa: PLC0415
+
+    bd_recetas.asegurar_bd(forzar=True)
+    html = _ingredientes("prueba", "csrf", admin=True).decode("utf-8")
+    esperados = len(bd_recetas.listar_ingredientes()) + 1   # cada fila + el formulario de alta
+    for campo in ("merma_pct", "vida_util_dias", "conservacion", "precio_actualizado_en",
+                  "carbohidratos_g", "azucares_g"):
+        assert html.count(f"name={campo}") == esperados, f"«{campo}» no está en todas las filas"
+
+
+def test_guardar_sin_pasar_un_campo_nuevo_no_lo_borra():
+    """Un llamador que no conoce un campo no puede borrarlo por omisión. Ya pasó con `merma`, y por
+    eso todos los agregados después siguen la misma regla."""
+    bd_recetas.asegurar_bd(forzar=True)
+    antes = next(i for i in bd_recetas.listar_ingredientes() if i["nombre"] == "papa")
+    assert antes["vida_util_dias"] > 0 and antes["carbohidratos_g"] > 0, "la prueba no mide nada"
+    bd_recetas.guardar_ingrediente("papa", antes["unidad"], antes["precio_clp"], antes["kcal"],
+                                   antes["grupo"], antes["apto_vegetariano"], antes["apto_vegano"],
+                                   antes["alergenos"], 1, antes["ficha_proveedor"])
+    despues = next(i for i in bd_recetas.listar_ingredientes() if i["nombre"] == "papa")
+    assert despues["vida_util_dias"] == antes["vida_util_dias"]
+    assert despues["carbohidratos_g"] == antes["carbohidratos_g"]
+    assert despues["conservacion"] == antes["conservacion"]
+
+
+# ── el invariante que el defecto del 2026-12-01 rompía ───────────────────────────────────────────
+
+def _sin_nada_que_bloquear(req):
+    """Un cliente sin restricciones ni alérgenos y un evento lejano: ninguna regla BLOQUEANTE puede
+    disparar. Lo único que queda en rojo es CAT-A4, que no bloquea."""
+    return dataclasses.replace(req, comensales=Comensales(40, {}), alergenos_declarados=[],
+                               fecha_evento=datetime.date(2027, 6, 10),
+                               menu_solicitado=["entrada"],
+                               presupuesto_clp_por_persona=100000)
+
+
+def test_una_regla_que_no_bloquea_no_hace_inentregable_la_entrega(req):
+    """El defecto, que estuvo en producción: `evaluar_entrega` filtraba por `estado` y volvía a
+    deducir el bloqueo en vez de preguntarle a `Veredicto.bloquea`, perdiendo `bloqueante`. Una
+    entrega con precios sin revisar —que es una regla media, que informa y no juzga— salía como no
+    entregable, y la MISMA receta salía `apta` por separado. Desde el 2026-12-31, 30 días después de
+    la fecha de precios, le habría pasado a toda entrega."""
+    r = _sin_nada_que_bloquear(req)
+    compra = datetime.date(2027, 6, 9)   # un día antes del evento: no caduca nada; precios de 191 días
+
+    receta = evaluar_receta("Ensalada chilena", r, desde=compra)
+    entrega = evaluar_entrega(["Ensalada chilena"], r, desde=compra)
+
+    cat_a4 = next(v for v in receta["veredictos"] if v["regla"] == "CAT-A4")
+    assert cat_a4["estado"] == NO_CUMPLE and cat_a4["bloqueante"] is False, "la prueba no mide nada"
+    assert receta["apta"] is True
+    assert entrega["entregable"] is True, entrega["motivos_de_bloqueo"]
+    assert entrega["motivos_de_bloqueo"] == []
+
+
+def test_entregable_es_exactamente_que_todas_las_recetas_sean_aptas(req):
+    """Las dos respuestas salen del mismo juicio y no pueden discrepar: si discrepan, una de las dos
+    está reimplementando la condición de la otra."""
+    for desde in (datetime.date(2026, 12, 5), datetime.date(2027, 6, 9)):
+        for recetas in (["Ensalada chilena"], ["Pastel de choclo", "Torta de tres leches"]):
+            for r in (req, _sin_nada_que_bloquear(req)):
+                entrega = evaluar_entrega(recetas, r, desde=desde)
+                aptas = all(x["apta"] for x in entrega["recetas"])
+                menu_ok = not entrega["menu"]["bloquea"]
+                assert entrega["entregable"] == (aptas and menu_ok), (
+                    f"{recetas} al {desde}: entregable={entrega['entregable']} "
+                    f"pero aptas={aptas} y menú={menu_ok}")
+
+
+def test_el_veredicto_serializado_lleva_bloquea(req):
+    """`dataclasses.asdict()` descarta las propiedades. Quien recibía el dict no tenía forma de saber
+    si el veredicto bloqueaba y lo deducía del estado — que es la raíz del defecto de arriba."""
+    for v in evaluar_receta("Ensalada chilena", req)["veredictos"]:
+        assert "bloquea" in v, f"{v['regla']} se serializó sin `bloquea`"
+        assert v["bloquea"] == (v["bloqueante"] and v["estado"] in (NO_CUMPLE, NO_SE_PUEDE))
+    assert "bloquea" in evaluar_entrega(["Ensalada chilena"], req)["menu"]
+
+
+def test_lo_que_no_bloquea_igual_se_informa(req):
+    """Arreglar el bloqueo no puede volver muda a la regla: un precio sin revisar y los gramos de
+    azúcar no retienen la entrega, pero quien cotiza los necesita. Van en `avisos`."""
+    r = dataclasses.replace(_sin_nada_que_bloquear(req),
+                            comensales=Comensales(40, {"diabetico": 1}))
+    entrega = evaluar_entrega(["Ensalada chilena"], r, desde=datetime.date(2027, 6, 9))
+    assert entrega["entregable"] is True
+    assert any("sin revisar" in a for a in entrega["avisos"]), entrega["avisos"]
+    assert any("diabético" in a for a in entrega["avisos"]), entrega["avisos"]

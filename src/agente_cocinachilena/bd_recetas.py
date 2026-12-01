@@ -80,6 +80,9 @@ _COLS_NUEVAS = (
     # CAT-A4 · Cuando se actualizo el precio por ultima vez (ISO, vacio = nunca). Un precio sin
     # fecha no se puede declarar vigente, y valorizar con precios viejos es el hallazgo del informe.
     ("precio_actualizado_en", "TEXT NOT NULL DEFAULT ''"),
+    # CAT-C3 · gramos por 1 unidad del ingrediente, igual base que kcal. Se INFORMAN, no se juzgan.
+    ("carbohidratos_g", "REAL NOT NULL DEFAULT 0"),
+    ("azucares_g", "REAL NOT NULL DEFAULT 0"),
 )
 
 # Los dos valores posibles de alergenos_estado. No hay un tercero a proposito: o el dato esta
@@ -558,6 +561,63 @@ CATEGORIA_RECETA: dict[str, str] = {
 }
 
 
+# CAT-C3 · Carbohidratos y azucares, para INFORMAR a quien atiende comensales diabeticos.
+#
+# DECISION D2 DEL PM (2026-12-01): el sistema INFORMA Y NO JUZGA. No existe un umbral de «dentro de
+# pauta» porque fijarlo es criterio CLINICO y el equipo no lo tiene. Se reportan los gramos y se
+# dice explicitamente que no se evalua si estan dentro de pauta. Inventar el umbral seria peor que
+# no tenerlo: una cifra con apariencia de criterio que nadie con competencia reviso.
+#
+# COMO SE DERIVAN, y por que asi: en vez de escribir 206 cifras a mano se declara, POR GRUPO, que
+# proporcion de las calorias viene de carbohidratos y que parte de esos son azucares. Los gramos
+# salen de las kcal que ya estan declaradas (4 kcal por gramo de carbohidrato). Es una estimacion
+# del mismo orden que las kcal —que la ficha ya declara aproximadas— y tiene la ventaja de no poder
+# desincronizarse de ellas.
+KCAL_POR_GRAMO_DE_CARBOHIDRATO = 4.0
+
+# grupo -> (fraccion de las kcal que viene de carbohidratos, fraccion de esos que son azucares)
+CARBOHIDRATOS_GRUPO: dict[str, tuple[float, float]] = {
+    "cereal":       (0.82, 0.03),
+    "legumbre":     (0.60, 0.05),
+    "verdura":      (0.75, 0.35),
+    "alga":         (0.60, 0.05),
+    "fruta":        (0.85, 0.80),
+    "lacteo":       (0.30, 1.00),   # el azucar del lacteo es lactosa
+    "huevo":        (0.02, 0.00),
+    "carne":        (0.00, 0.00),
+    "pescado":      (0.00, 0.00),
+    "marisco":      (0.03, 0.00),
+    "grasa_animal": (0.00, 0.00),
+    "condimento":   (0.10, 0.05),
+    "bebida":       (0.30, 0.90),
+}
+
+# Lo que se sale de su grupo. El azucar y la miel son el caso extremo y el que mas importa aca.
+CARBOHIDRATOS: dict[str, tuple[float, float]] = {
+    "azúcar":           (1.00, 1.00),
+    "chancaca":         (1.00, 0.95),
+    "miel":             (1.00, 0.95),
+    "manjar":           (0.60, 0.90),
+    "leche condensada": (0.70, 0.95),
+    "mote con huesillo": (0.95, 0.70),
+    "vino tinto":       (0.12, 0.10),
+    "vino blanco":      (0.10, 0.10),
+    "aceite":           (0.00, 0.00),
+    "aceite de oliva":  (0.00, 0.00),
+    "manteca":          (0.00, 0.00),
+    "mantequilla":      (0.01, 1.00),
+    "sal":              (0.00, 0.00),
+    "nueces":           (0.14, 0.25),
+    "almendras":        (0.15, 0.25),
+    "maní":             (0.16, 0.25),
+    "coco rallado":     (0.18, 0.40),
+    "palta":            (0.19, 0.08),
+    "papa":             (0.90, 0.04),
+    "pasas":            (0.95, 0.90),
+    "huesillo":         (0.92, 0.85),
+}
+
+
 # CAT-C5 y CAT-A3 · vida util, conservacion y merma.
 #
 # COMO SE DECLARA, y es la misma regla que los alergenos:
@@ -764,6 +824,19 @@ def _vida_util_semilla(nombre: str) -> tuple[int, str]:
     return VIDA_UTIL.get(nombre) or VIDA_UTIL_GRUPO.get(v[3], (0, ""))
 
 
+def _carbohidratos_semilla(nombre: str) -> tuple[float, float]:
+    """Objetivo: (carbohidratos_g, azucares_g) por 1 unidad del ingrediente.
+    Salida: los dos en gramos, redondeados a 2 decimales. (0, 0) si no está en el CATALOGO.
+
+    Se derivan de las kcal ya declaradas, para que no puedan desincronizarse de ellas."""
+    v = CATALOGO.get(nombre)
+    if not v:
+        return (0.0, 0.0)
+    frac_carb, frac_azucar = CARBOHIDRATOS.get(nombre) or CARBOHIDRATOS_GRUPO.get(v[3], (0.0, 0.0))
+    carbos = (v[2] * frac_carb) / KCAL_POR_GRAMO_DE_CARBOHIDRATO
+    return (round(carbos, 2), round(carbos * frac_azucar, 2))
+
+
 def _merma_semilla(nombre: str) -> float:
     """Fracción que se pierde al preparar. Lo del ingrediente gana sobre lo del grupo."""
     v = CATALOGO.get(nombre)
@@ -783,7 +856,8 @@ def _ficha_semilla(nombre: str) -> int:
 # Las columnas paramétricas, en el orden del INSERT. Una sola lista: el INSERT, el UPDATE y el
 # relleno se derivan de ella.
 _PARAMS = ("kcal", "grupo", "apto_vegetariano", "apto_vegano", "alergenos", "alergenos_estado",
-           "ficha_proveedor", "merma", "vida_util_dias", "conservacion", "precio_actualizado_en")
+           "ficha_proveedor", "merma", "vida_util_dias", "conservacion", "precio_actualizado_en",
+           "carbohidratos_g", "azucares_g")
 
 
 def _params_semilla(nombre: str) -> dict:
@@ -797,12 +871,13 @@ def _params_semilla(nombre: str) -> dict:
     las que ya existían."""
     v = CATALOGO.get(nombre)
     if not v:
-        return dict(zip(_PARAMS, (0.0, "otro", 1, 1, "", ESTADO_SIN_DATO, 0, 0.0, 0, "", ""),
-                        strict=True))
+        return dict(zip(_PARAMS, (0.0, "otro", 1, 1, "", ESTADO_SIN_DATO, 0, 0.0, 0, "", "",
+                                  0.0, 0.0), strict=True))
     dias, conserv = _vida_util_semilla(nombre)
+    carbos, azucares = _carbohidratos_semilla(nombre)
     return dict(zip(_PARAMS, (v[2], v[3], v[4], v[5], v[6], _estado_semilla(nombre),
                               _ficha_semilla(nombre), _merma_semilla(nombre), dias, conserv,
-                              FECHA_PRECIOS), strict=True))
+                              FECHA_PRECIOS, carbos, azucares), strict=True))
 
 
 def _actualizar_esquema(db) -> None:  # noqa: ANN001
@@ -1322,7 +1397,9 @@ def usos_de_ingrediente(nombre: str) -> list[str]:
 
 def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str = "otro",
                         apto_vegetariano=1, apto_vegano=1, alergenos: str = "",
-                        dato_verificado=0, ficha_proveedor=0, merma_pct=None) -> dict:
+                        dato_verificado=0, ficha_proveedor=0, merma_pct=None,
+                        vida_util_dias=None, conservacion=None, precio_actualizado_en=None,
+                        carbohidratos_g=None, azucares_g=None) -> dict:
     """Objetivo: crear o actualizar un ingrediente con todos sus parámetros.
     Entradas: nombre y unidad (texto), precio_clp y kcal (número ≥ 0), grupo (de GRUPOS),
     apto_vegetariano/apto_vegano (0|1), alergenos (CSV libre, p. ej. 'gluten,lactosa'),
@@ -1377,6 +1454,21 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
                    (nombre, unidad, precio, kc, grupo, veg, vegano, alerg, estado, ficha))
         if merma is not None:
             db.execute("UPDATE ingredientes SET merma = %s WHERE nombre = %s", (merma, nombre))
+        # Cada uno se escribe SOLO si se pasó: None significa «no lo toques», no «ponlo en cero».
+        for columna, valor, convertir in (
+                ("vida_util_dias", vida_util_dias, lambda v: max(0, int(float(v)))),
+                ("conservacion", conservacion, lambda v: _texto(v, 40)),
+                ("precio_actualizado_en", precio_actualizado_en, lambda v: _texto(v, 10)),
+                ("carbohidratos_g", carbohidratos_g, lambda v: max(0.0, float(v))),
+                ("azucares_g", azucares_g, lambda v: max(0.0, float(v)))):
+            if valor is None or str(valor).strip() == "":
+                continue
+            try:
+                limpio = convertir(valor)
+            except (TypeError, ValueError):
+                continue   # un valor ilegible no pisa el que ya estaba
+            db.execute(f"UPDATE ingredientes SET {columna} = %s WHERE nombre = %s",
+                       (limpio, nombre))
     return {"ok": True, "nombre": nombre}
 
 

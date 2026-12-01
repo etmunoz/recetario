@@ -316,6 +316,21 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
             # CAT-A3 · Merma en %: lo que se pierde al preparar. El costeo compra neta / (1 − merma).
             f'<td><input name=merma_pct value="{_e(round((i.get("merma") or 0) * 100, 1))}" '
             'style="width:65px" title="Porcentaje que se pierde al preparar (0 a 95)"></td>'
+            # CAT-C5 · vida util y conservacion. 0 dias significa SIN DATO, no «se vence hoy».
+            f'<td><input name=vida_util_dias value="{_e(i.get("vida_util_dias") or 0)}" '
+            'style="width:60px" title="Dias que dura el insumo. 0 = SIN DATO, no «se vence hoy». '
+            'Se cruza contra la fecha del evento del cliente."></td>'
+            f'<td><input name=conservacion value="{_e(i.get("conservacion") or "")}" '
+            'style="width:95px" placeholder="refrigerado" title="refrigerado · congelado · seco · ambiente"></td>'
+            # CAT-A4 · cuando se reviso el precio. Vacio = nunca, y entonces no se puede declarar vigente.
+            f'<td><input name=precio_actualizado_en value="{_e(i.get("precio_actualizado_en") or "")}" '
+            'style="width:95px" placeholder="AAAA-MM-DD" title="Cuando se reviso el precio. '
+            'Vacio = nunca: la valorizacion es estimacion, no precio vigente."></td>'
+            # CAT-C3 · se INFORMAN, no se juzgan: no hay umbral de «dentro de pauta».
+            f'<td><input name=carbohidratos_g value="{_e(i.get("carbohidratos_g") or 0)}" '
+            'style="width:65px" title="Gramos por 1 unidad. Se informa, NO se evalua si esta dentro de pauta."></td>'
+            f'<td><input name=azucares_g value="{_e(i.get("azucares_g") or 0)}" '
+            'style="width:65px" title="Gramos por 1 unidad. Se informa, NO se evalua si esta dentro de pauta."></td>'
             f'<td><select name=grupo>{opts}</select></td>'
             f'<td style="text-align:center"><input type=checkbox name=apto_vegetariano value=1'
             f'{" checked" if i["apto_vegetariano"] else ""}></td>'
@@ -354,6 +369,16 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
         '<div><label>kcal por unidad</label><input name=kcal value="0"></div>'
         '<div><label title="Porcentaje que se pierde al preparar (cáscara, hueso, evaporación)">'
         'Merma %</label><input name=merma_pct value="0"></div>'
+        '<div><label title="Dias que dura el insumo. 0 = SIN DATO, no «se vence hoy».">'
+        'Vida útil (días)</label><input name=vida_util_dias value="0"></div>'
+        '<div><label>Conservación</label>'
+        '<input name=conservacion placeholder="refrigerado"></div>'
+        '<div><label title="Cuándo se revisó el precio. Vacío = nunca.">Precio revisado</label>'
+        '<input name=precio_actualizado_en placeholder="AAAA-MM-DD"></div>'
+        '<div><label title="Gramos por unidad. Se informa, NO se juzga si está dentro de pauta.">'
+        'Carbohidratos (g)</label><input name=carbohidratos_g value="0"></div>'
+        '<div><label title="Gramos por unidad. Se informa, NO se juzga si está dentro de pauta.">'
+        'Azúcares (g)</label><input name=azucares_g value="0"></div>'
         f'<div><label>Grupo</label><select name=grupo>{opts_nuevo}</select></div>'
         '<div><label>Alérgenos (coma)</label><input name=alergenos placeholder="gluten"></div>'
         '<div><label title="Sin marcar, el ingrediente queda como SIN DATO y el sistema no '
@@ -372,7 +397,13 @@ def _ingredientes(usuario: str, csrf: str, msg: str = "", admin: bool = False) -
         'paga la cantidad bruta, <code>neta / (1 − merma)</code>. El nombre no se edita: es la clave '
         'con que las recetas lo referencian.</p>'
         '<div style="overflow-x:auto"><table><tr><th>Ingrediente</th><th>Unidad</th><th>Precio CLP</th>'
-        '<th>kcal</th><th title="Porcentaje que se pierde al preparar">Merma %</th><th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th>'
+        '<th>kcal</th><th title="Porcentaje que se pierde al preparar">Merma %</th>'
+        '<th title="Días que dura el insumo. 0 = SIN DATO, no «se vence hoy»">Vida útil</th>'
+        '<th>Conserv.</th>'
+        '<th title="Cuándo se revisó el precio. Vacío = nunca">Precio rev.</th>'
+        '<th title="Gramos por unidad. Se informa, no se juzga">Carb. g</th>'
+        '<th title="Gramos por unidad. Se informa, no se juzga">Azúc. g</th>'
+        '<th>Grupo</th><th>Veget.</th><th>Vegano</th><th>Alérgenos</th>'
         '<th title="Marcar solo si el dato de alérgenos está verificado. Sin marcar, '
         'la lista vacía significa SIN DATO, no «sin alérgenos».">¿Dato<br>verificado?</th>'
         '<th title="Producto elaborado: su fórmula la decide la marca. Agrega el aviso de '
@@ -658,7 +689,9 @@ class Handler(BaseHTTPRequestHandler):
             res = bd_recetas.guardar_ingrediente(
                 f.get("nombre"), f.get("unidad"), f.get("precio_clp"), f.get("kcal"), f.get("grupo"),
                 f.get("apto_vegetariano", 0), f.get("apto_vegano", 0), f.get("alergenos", ""),
-                f.get("dato_verificado", 0), f.get("ficha_proveedor", 0), f.get("merma_pct"))
+                f.get("dato_verificado", 0), f.get("ficha_proveedor", 0), f.get("merma_pct"),
+                f.get("vida_util_dias"), f.get("conservacion"), f.get("precio_actualizado_en"),
+                f.get("carbohidratos_g"), f.get("azucares_g"))
             if res["ok"]:
                 self._evento(u, f"catálogo: ingrediente «{f.get('nombre')}» guardado")
         elif ruta == "/ingredientes/borrar":

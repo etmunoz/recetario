@@ -203,6 +203,33 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
 - Publicación: ISPConfig Website + Redirect **proxy** + Let's Encrypt + **Force-HTTPS antes del proxy**
   (+ HSTS). El backend nunca se expone.
 
+## 12. Dos formas del mismo defecto: derivar en vez de preguntar (2026-12-01)
+
+- **`dataclasses.asdict()` serializa los campos y DESCARTA las propiedades.** `Veredicto.bloquea` es
+  una propiedad que combina `estado` con `bloqueante`; al serializar, el dict salía sin ella, y
+  `evaluar_entrega` no tuvo más remedio que **volver a deducir** el bloqueo del estado — perdiendo
+  `bloqueante`. Efecto: una receta salía `apta=True` y la entrega de esa misma receta
+  `entregable=False`, por una regla diseñada para no bloquear. Y con fecha: desde el 2026-12-31, 30
+  días después de `FECHA_PRECIOS`, le habría pasado a **toda** entrega.
+  **La regla:** *derivar el dato de una función no es lo mismo que usar la función.* Si un dict tiene
+  que viajar con un juicio, el juicio se serializa (`como_dict()`), no se reconstruye del otro lado.
+  **Por qué no se vio:** las pruebas de la fase que lo introdujo evaluaban con fechas cercanas, donde
+  los precios están frescos y la regla ni se enciende. Una prueba con la fecha de hoy no cubre un
+  umbral que depende de la fecha.
+
+- **Una lista mantenida a mano al lado de lo que enumera no falla: deja de ser verdad.** El
+  `manual_agentes.md` decía «diez herramientas» con trece en el código, durante dos PR, y es el
+  documento que contesta *qué puede disparar el modelo*. Lo mismo con «las mermas parten en 0» después
+  del PR que las cargó. **El arreglo no es el número:** es
+  `tools/verificar_herramientas_documentadas.py`, que compara contra el inventario real en las dos
+  direcciones y revisa cada cifra afirmada **contra la sección en que está** (si no, «cocinachilena —
+  cinco herramientas» pasa, porque cinco es el número del otro agente). Corre en el `pre-push` y en un
+  repositorio vacío sale con **2 (NO SÉ)**, no con 0.
+
+- **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
+  el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
+  vacías no está cerrado — se lee en las casillas.
+
 ---
 
 > Mantén este archivo vivo: cuando te topes con algo nuevo, agrégalo. Es el mapa que evita repetir
