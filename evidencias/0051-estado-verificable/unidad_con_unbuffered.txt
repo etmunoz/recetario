@@ -1,0 +1,4 @@
+Environment=PATH=/var/www/clients/client1/web6/home/etmkuseretmk2/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Sin esto el stdout de Python va a buffer de bloque al recogerlo el journal, y una linea de
+# diagnostico puede no aparecer nunca: el 2026-12-01 se busco en el journal la linea que confirma
+# el poblado de las columnas nuevas y no estaba, sin que nada fallara.
