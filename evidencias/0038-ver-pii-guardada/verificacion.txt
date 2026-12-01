@@ -1,0 +1,39 @@
+=== DOC-G05/G08 VERIFICADO CONTRA LA BASE DE PRODUCCION (2026-12-01) ===
+
+  Consulta del PM en el chat:
+    «mi rut es 12.345.678-5, ¿qué me recomiendas para 10 personas?»
+    «que pasa con el pedido de 12.345.678-0»
+
+  Lo que quedo en `conversaciones`, leido de PostgreSQL:
+
+    usuario: mi rut es [RUT], ¿qué me recomiendas para 10 personas?
+    usuario: que pasa con el pedido de [RUT]
+
+  Y la pregunta siguio funcionando: el agente contesto con las recomendaciones
+  para 10 personas sin necesitar el RUT. Un recetario no necesita el RUT de nadie.
+
+=== POR QUE HIZO FALTA UNA HERRAMIENTA ===
+
+  La burbuja del chat NO sirve de evidencia: muestra lo que la persona tecleo, y
+  vive en el sessionStorage del navegador. Tampoco alcanza con que el agente
+  PAREZCA no haber visto el dato — eso es inferencia.
+
+  El primer intento fue una linea de shell pegada a mano, y fallo:
+
+    KeyError: "'rol'"
+
+  Causa: para evitar anidar comillas use chr(39) para construir la clave, y el
+  resultado fue la cadena «'rol'» CON las comillas incluidas. Se la pase al PM
+  sin probarla. La segunda version, con heredoc, se probo antes de pasarla.
+
+=== LA HERRAMIENTA ===
+
+  tools/ver_pii_guardada.py — solo lee. Y distingue tres resultados, no dos:
+
+    ✓ hay marcas y nada en claro      -> el enmascarado funciona
+    ✗ hay datos en claro              -> falla, con el mensaje y el tipo
+    NO SE: la muestra no traia datos  -> no prueba nada, y lo dice
+
+  El tercero es el que importa: una herramienta de verificacion que confunde
+  «no hay nada que revisar» con «esta todo bien» es peor que no tenerla, porque
+  se usa para cerrar un ticket.
