@@ -230,3 +230,77 @@ def test_una_fecha_de_precio_solo_entra_en_formato_iso():
     assert next(i for i in bd.listar_ingredientes()
                 if i["nombre"] == "papa")["precio_actualizado_en"] == "2026-12-01"
     assert bd.guardar_ingrediente(**base, precio_actualizado_en="01/12/2026")["ok"] is False
+
+
+# ── una columna nueva no puede llegar a producción existiendo y vacía ────────────────────────────
+
+_OPCIONALES = ("merma", "vida_util_dias", "conservacion", "precio_actualizado_en",
+               "carbohidratos_g", "azucares_g")
+
+
+def _a_los_valores_por_defecto():
+    """Deja las columnas opcionales como las deja `ALTER TABLE ADD COLUMN NOT NULL DEFAULT` sobre
+    filas que ya existían: en su valor por defecto, que es lo que llega a producción."""
+    bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:
+        for col in _OPCIONALES:
+            db.execute(f"UPDATE ingredientes SET {col} = %s",
+                       (bd._valor_por_defecto(dict(bd._COLS_NUEVAS)[col]),))
+
+
+def test_el_valor_por_defecto_se_lee_de_la_declaracion_de_la_columna():
+    """Se deriva de `_COLS_NUEVAS` en vez de mantener una segunda lista al lado, que es la forma de
+    defecto que este proyecto ya pagó varias veces."""
+    assert bd._valor_por_defecto("REAL NOT NULL DEFAULT 0") == 0
+    assert bd._valor_por_defecto("TEXT NOT NULL DEFAULT ''") == ""
+    assert bd._valor_por_defecto("TEXT NOT NULL DEFAULT 'sin_dato'") == "sin_dato"
+    assert bd._valor_por_defecto("INTEGER NOT NULL DEFAULT 1") == 1
+    assert bd._valor_por_defecto("TEXT") is None
+    for col, tipo in bd._COLS_NUEVAS:
+        assert bd._valor_por_defecto(tipo) is not None, f"{col} declara un DEFAULT ilegible"
+
+
+def test_una_columna_recien_creada_se_puebla_desde_la_semilla():
+    """El defecto que esto impide: `ALTER TABLE ... NOT NULL DEFAULT` deja las filas existentes en el
+    valor por defecto, y sembrar sólo ocurre con el catálogo vacío. Entre las dos cosas, una columna
+    nueva llegaba a producción existiendo y vacía — y `vida_util_dias = 0` se lee, bien, como «falta
+    la vida útil», así que CAT-C5 pasaba a retener TODAS las recetas sin que nada lo avisara."""
+    _a_los_valores_por_defecto()
+    antes = bd.listar_ingredientes()
+    assert not any(i["vida_util_dias"] for i in antes), "la prueba no mide nada"
+
+    with bd._conn() as db:
+        pobladas = bd._completar_columna_recien_creada(db)
+
+    despues = bd.listar_ingredientes()
+    assert pobladas["vida_util_dias"] == len(despues)
+    assert all(i["vida_util_dias"] > 0 for i in despues)
+    assert all(i["conservacion"] for i in despues)
+    assert sum(1 for i in despues if i["merma"]) > 0
+
+
+def test_poblar_es_idempotente():
+    """Corre en cada arranque de cada servicio: la segunda vez no puede tocar nada."""
+    _a_los_valores_por_defecto()
+    with bd._conn() as db:
+        assert bd._completar_columna_recien_creada(db), "la primera corrida debía poblar"
+        assert bd._completar_columna_recien_creada(db) == {}, "la segunda tocó algo"
+
+
+@pytest.mark.parametrize("columna", _OPCIONALES)
+def test_un_solo_dato_propio_en_la_columna_la_deja_intacta(columna):
+    """La condición que lo hace seguro: se puebla una columna **sólo si está entera en su valor por
+    defecto**. Una fila distinta significa que alguien la estuvo editando, y entonces no se toca
+    ninguna — ni la primera vez ni en los reinicios siguientes. Así no hace falta recordar si la
+    migración ya corrió: el estado de la columna lo dice."""
+    _a_los_valores_por_defecto()
+    defecto = bd._valor_por_defecto(dict(bd._COLS_NUEVAS)[columna])
+    propio = 7 if not isinstance(defecto, str) else "lo que puso una persona"
+    with bd._conn() as db:
+        db.execute(f"UPDATE ingredientes SET {columna} = %s WHERE nombre = 'papa'", (propio,))
+        assert columna not in bd._completar_columna_recien_creada(db)
+
+    papa = next(i for i in bd.listar_ingredientes() if i["nombre"] == "papa")
+    assert papa[columna] == propio, "se pisó una edición del administrador"
+    otros = [i for i in bd.listar_ingredientes() if i["nombre"] != "papa"]
+    assert all(i[columna] == defecto for i in otros), "se pobló una columna que alguien ya tocaba"

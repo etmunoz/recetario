@@ -5,7 +5,7 @@
 > **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-12-01 — fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
+**Última revisión:** 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -199,6 +199,16 @@ cocina, y se corrigen desde el administrador. Con merma 0 el costo es el de siem
 `costear_receta` lo dice (`nota_merma`). *Hasta el 2026-12-01 esta página afirmaba que partían en
 0 para todos: era verdad cuando se escribió y dejó de serlo en el PR siguiente, que cargó la
 semilla y no volvió a esta línea.*
+
+**Una columna nueva no llega vacía.** `_actualizar_esquema()` agrega las columnas con
+`ADD COLUMN IF NOT EXISTS … NOT NULL DEFAULT`, que deja las filas existentes en el valor por defecto,
+y sembrar sólo ocurre con el catálogo vacío: entre las dos cosas, una columna nueva llegaba a
+producción **existiendo y vacía**, y `vida_util_dias = 0` se lee —bien— como «falta la vida útil», así
+que CAT-C5 retenía TODAS las recetas. Por eso el arranque llama a
+`_completar_columna_recien_creada()`, que la puebla desde la semilla **sólo si está entera en su valor
+por defecto**: una fila distinta significa que alguien la edita, y entonces no se toca ninguna. El
+estado de la columna es la marca — no hay que recordar si la migración corrió. El `DEFAULT` se **lee
+de la declaración** en `_COLS_NUEVAS`, no de una lista paralela.
 
 **`carbohidratos_g` y `azucares_g` (CAT-C3)** — **no se declaran: se derivan de `kcal`**, con una
 fracción por grupo (`CARBOHIDRATOS_GRUPO`) y excepciones por ingrediente, a 4 kcal por gramo de
