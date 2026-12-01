@@ -3,7 +3,7 @@
 # Objetivo: Llevar un catálogo YA POBLADO a la semilla actual sin pisar lo que editó quien administra.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 1430
-# Última modificación: 20261130 1624
+# Última modificación: 20261201 1223
 # --8<-- fin-encabezado-grupo
 
 """Lleva un catálogo **ya poblado** a la semilla actual de ``bd_recetas.py``.
@@ -77,7 +77,8 @@ def _plan(db) -> dict:  # noqa: ANN001, C901
         # `manteca` tenía apto_vegetariano=1 —el código viejo solo marcaba su conjunto CARNICOS, y
         # la manteca no estaba ahí— y el sistema ofrecía 5 recetas con manteca de cerdo como
         # vegetarianas.
-        _, _, veg, vegano, *_ = bd._params_semilla(nombre)  # noqa: SLF001
+        pr = bd._params_semilla(nombre)  # noqa: SLF001
+        veg, vegano = pr["apto_vegetariano"], pr["apto_vegano"]
         if (fila["apto_vegetariano"], fila["apto_vegano"]) != (veg, vegano):
             p["aptitudes_a_corregir"].append(
                 (nombre, (fila["apto_vegetariano"], fila["apto_vegano"]), (veg, vegano)))
@@ -133,12 +134,15 @@ def _aplicar(db, p: dict, unir: bool = False, sin_aptitudes: bool = False) -> No
 
     for nombre in p["ingredientes_nuevos"]:
         unidad, precio = bd.INGREDIENTES[nombre]
-        db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
-                   "apto_vegetariano, apto_vegano, alergenos, alergenos_estado, ficha_proveedor) "
-                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                   (nombre, unidad, precio, *bd._params_semilla(nombre)))  # noqa: SLF001
+        pr = bd._params_semilla(nombre)  # noqa: SLF001
+        cols = ", ".join(bd._PARAMS)  # noqa: SLF001
+        marcas = ",".join(["%s"] * (3 + len(bd._PARAMS)))  # noqa: SLF001
+        db.execute(f"INSERT INTO ingredientes (nombre, unidad, precio_clp, {cols}) "
+                   f"VALUES ({marcas})",
+                   (nombre, unidad, precio, *(pr[c] for c in bd._PARAMS)))  # noqa: SLF001
     for nombre, _ in p["alergenos_a_completar"]:
-        _, _, _, _, alerg, estado, ficha = bd._params_semilla(nombre)  # noqa: SLF001
+        pr = bd._params_semilla(nombre)  # noqa: SLF001
+        alerg, estado, ficha = pr["alergenos"], pr["alergenos_estado"], pr["ficha_proveedor"]
         db.execute("UPDATE ingredientes SET alergenos=%s, alergenos_estado=%s, ficha_proveedor=%s "
                    "WHERE nombre=%s AND alergenos_estado=%s",
                    (alerg, estado, ficha, nombre, bd.ESTADO_SIN_DATO))

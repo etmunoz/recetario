@@ -1,0 +1,52 @@
+=== CAT-C5 (TK-4078DF53) · LA VIDA UTIL CONTRA LA FECHA DEL EVENTO ===
+
+  Evento: 2026-12-12. Receta: Paila marina (mariscos).
+
+  comprando  1 dia(s) antes -> [cumple]
+     Todos los insumos llegan a la fecha del evento (1 días).
+  comprando  7 dia(s) antes -> [no_cumple]
+     Faltan 7 días para el evento y 5 insumo(s) no llegan: merluza, choritos, almejas, camarón. Hay que comprarlos más cerca de la fecha, no ahora.
+  comprando 72 dia(s) antes -> [no_cumple]
+     Faltan 72 días para el evento y 7 insumo(s) no llegan: merluza, choritos, almejas, camarón. Hay que comprarlos más cerca de la fecha, no ahora.
+
+  Vida util 0 = SIN DATO, no «se vence hoy»:
+     [no_se] NO se puede confirmar que los insumos lleguen al 2026-12-12: falta la vida útil de 1 ingrediente(s).
+
+=== CAT-A3 · LAS MERMAS, CARGADAS ===
+
+  ingredientes con merma declarada: 50 de 103
+     jaiba              75%
+     almejas            70%
+     choritos           70%
+     machas             65%
+     piure              60%
+     limón              55%
+  y lo que se usa entero sigue en 0:
+     arroz              0%
+     leche              0%
+     carne molida       0%
+
+=== CAT-A4 · LA VIGENCIA DE LOS PRECIOS ===
+
+  al 2026-12-05 -> [cumple]  bloquea=False
+     Todos los precios se revisaron en los últimos 30 días.
+  al 2027-03-01 -> [no_cumple]  bloquea=False
+     5 precio(s) llevan más de 30 días sin revisar (el más viejo, 91). La valorización puede estar desactualizada.
+
+  CAT-A4 es MEDIA en el caso de negocio: ticket, no retencion. Un precio
+  viejo no hace que la comida dañe a nadie — pero tampoco se puede
+  presentar como vigente sin decirlo.
+
+=== EL DEFECTO QUE DESTAPARON LAS MERMAS ===
+
+  El total del costeo no cuadraba con la suma de sus lineas: 12.341 contra
+  12.342. Cada costo se redondeaba por separado y el total aparte. Era
+  invisible con las mermas en 0, porque las cuentas daban enteras.
+
+  Tras el arreglo: 0 de 76 recetas descuadradas.
+........................................................................ [ 23%]
+........................................................................ [ 47%]
+...........................................ssss......................... [ 71%]
+........................................................................ [ 95%]
+...ssssss......                                                          [100%]
+293 passed, 10 skipped in 7.25s

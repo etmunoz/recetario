@@ -95,8 +95,14 @@ def test_el_prompt_prohibe_afirmar_aptitud_para_celiacos():
 
 # ── CAT-A3 · merma ───────────────────────────────────────────────────────────────────────────────
 def test_sin_merma_declarada_el_costo_no_cambia_y_se_dice():
-    """Con merma 0 (como parte todo), bruta = neta, y la respuesta lo declara en vez de callarlo."""
+    """Con merma 0, bruta = neta, y la respuesta lo declara en vez de callarlo.
+
+    **La merma se pone a 0 en el test, no se asume de la semilla.** La primera versión daba por
+    hecho que el catálogo venía sin mermas, y se rompió el día que se cargaron las reales
+    (2026-12-01) — medía el estado del catálogo, no la propiedad. Cargarlas era el objetivo."""
     bd.asegurar_bd(forzar=True)
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET merma = 0")
     r = bd.costear_receta("Pastel de choclo", 4)
     assert all(d["cantidad_bruta"] == d["cantidad"] and d["merma_pct"] == 0 for d in r["detalle"])
     assert "nota_merma" in r
@@ -105,6 +111,9 @@ def test_sin_merma_declarada_el_costo_no_cambia_y_se_dice():
 def test_la_merma_sube_el_costo_por_la_cantidad_bruta():
     """Con 20 % de merma en un ingrediente, se compra neta / 0,8 y se paga eso."""
     bd.asegurar_bd(forzar=True)
+    # Se parte de merma 0 para que el «antes» y el «después» midan SÓLO el cambio de esta prueba.
+    with bd._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET merma = 0")
     antes = bd.costear_receta("Pastel de choclo", 4)
     ing = antes["detalle"][0]["ingrediente"]
     fila = next(i for i in bd.listar_ingredientes() if i["nombre"] == ing)
@@ -133,3 +142,34 @@ def test_la_merma_fuera_de_rango_se_rechaza():
     bd.asegurar_bd(forzar=True)
     for valor in (96, 100, -5, "abc"):
         assert bd.guardar_ingrediente("ingrediente merma y", "g", 10, merma_pct=valor)["ok"] is False
+
+
+def test_la_semilla_trae_mermas_reales():
+    """CAT-A3 del informe: *«Parcial. Las mermas están en 0 por defecto»*.
+
+    La prueba de arriba fija qué pasa **sin** merma; ésta fija que el catálogo **sí las trae**. Son
+    propiedades distintas y hacen falta las dos: sin ésta, poner todas las mermas en 0 otra vez
+    pasaría desapercibido."""
+    bd.asegurar_bd(forzar=True)
+    con_merma = [i for i in bd.listar_ingredientes() if i["merma"] > 0]
+    assert len(con_merma) >= 40, f"sólo {len(con_merma)} ingredientes con merma declarada"
+    # Lo que se pela, se deshuesa o se saca de una concha no puede tener merma 0.
+    for nombre in ("choclo", "papa", "trutro de pollo", "choritos", "jaiba", "limón"):
+        fila = next(i for i in bd.listar_ingredientes() if i["nombre"] == nombre)
+        assert fila["merma"] > 0, f"«{nombre}» quedó sin merma"
+    # Y lo que se usa entero, sí.
+    for nombre in ("arroz", "azúcar", "leche", "carne molida"):
+        fila = next(i for i in bd.listar_ingredientes() if i["nombre"] == nombre)
+        assert fila["merma"] == 0, f"«{nombre}» no debería tener merma: se usa entero"
+
+
+def test_el_total_es_la_suma_de_sus_lineas():
+    """Defecto real (2026-12-01): el total se redondeaba aparte de las líneas y difería en un peso.
+    Invisible mientras las mermas estaban en 0, porque las cuentas daban enteras.
+
+    Un desglose cuyos ítems no suman el total es lo primero que nota quien lo revisa."""
+    bd.asegurar_bd(forzar=True)
+    for nombre in bd.RECETAS:
+        r = bd.costear_receta(nombre, 4)
+        suma = sum(d["costo_clp"] for d in r["detalle"])
+        assert r["total_clp"] == suma, f"«{nombre}»: total {r['total_clp']} contra líneas {suma}"

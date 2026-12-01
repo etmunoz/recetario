@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261201 1208
+# Última modificación: 20261201 1223
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -72,6 +72,14 @@ _COLS_NUEVAS = (
     # hueso, evaporación). Parte en 0 —el costeo de siempre— porque la semilla NO inventa mermas:
     # el dato lo carga quien administra, ingrediente por ingrediente.
     ("merma", "REAL NOT NULL DEFAULT 0"),
+    # CAT-C5 · Vida util y conservacion. 0 significa SIN DATO, no «se vence hoy»: igual que con los
+    # alergenos, el valor por omision no puede convertirse en una afirmacion. La comprobacion
+    # contra la fecha del evento trata el 0 como «no se».
+    ("vida_util_dias", "INTEGER NOT NULL DEFAULT 0"),
+    ("conservacion", "TEXT NOT NULL DEFAULT ''"),
+    # CAT-A4 · Cuando se actualizo el precio por ultima vez (ISO, vacio = nunca). Un precio sin
+    # fecha no se puede declarar vigente, y valorizar con precios viejos es el hallazgo del informe.
+    ("precio_actualizado_en", "TEXT NOT NULL DEFAULT ''"),
 )
 
 # Los dos valores posibles de alergenos_estado. No hay un tercero a proposito: o el dato esta
@@ -151,6 +159,14 @@ _SEMBRADO: dict[str, bool] = {}
 #     mas. El flag no es un adorno: es lo que hace honesto declarar una lista corta.
 #   · Ante la duda en un elaborado, SE DECLARA el alergeno. Las dos equivocaciones no cuestan lo
 #     mismo: declarar de mas saca un plato de un menu; declarar de menos manda a alguien al hospital.
+# CAT-A4 · Cuando se revisaron los precios de la semilla. Es lo que permite decir si un precio esta
+# vigente: sin fecha no se puede afirmar, y valorizar con precios viejos es el hallazgo del informe.
+FECHA_PRECIOS = "2026-11-30"
+
+# Dias tras los cuales un precio se considera VIEJO y el sistema lo avisa. No lo bloquea: un precio
+# viejo sigue sirviendo para estimar, lo que no se puede es presentarlo como vigente sin decirlo.
+DIAS_PRECIO_VIGENTE = 30
+
 CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     # --- cereales y masas ---
     "harina":              ("g", 1.1, 3.6, "cereal", 1, 1, "gluten", False),
@@ -542,6 +558,92 @@ CATEGORIA_RECETA: dict[str, str] = {
 }
 
 
+# CAT-C5 y CAT-A3 · vida util, conservacion y merma.
+#
+# COMO SE DECLARA, y es la misma regla que los alergenos:
+#   · Por GRUPO se fija lo tipico, porque una verdura y un marisco no duran lo mismo.
+#   · Por INGREDIENTE se corrige lo que se sale de su grupo: una papa dura meses y una lechuga
+#     cinco dias, y las dos son «verdura».
+#   · 0 dias significa SIN DATO, no «se vence hoy». El cruce con la fecha del evento lo trata como
+#     «no se», nunca como vencido ni como vigente.
+#
+# EL LIMITE, que hay que leer antes de usarlo con un cliente real: estos valores los escribio el
+# agente a partir de la naturaleza de cada alimento, NO de la ficha de un proveedor. Para un producto
+# ELABORADO la vida util la fija la marca y esta impresa en el envase — por eso los 39 marcados con
+# `ficha_proveedor` arrastran ademas el aviso de confirmar la etiqueta. Es el mismo riesgo que R-11.
+
+# (vida_util_dias, conservacion) tipicos del grupo.
+VIDA_UTIL_GRUPO: dict[str, tuple[int, str]] = {
+    "verdura":      (7,   "refrigerado"),
+    "alga":         (365, "seco"),
+    "fruta":        (10,  "refrigerado"),
+    "carne":        (3,   "refrigerado"),
+    "pescado":      (2,   "refrigerado"),
+    "marisco":      (1,   "refrigerado"),
+    "lacteo":       (10,  "refrigerado"),
+    "huevo":        (21,  "refrigerado"),
+    "grasa_animal": (90,  "refrigerado"),
+    "cereal":       (180, "seco"),
+    "legumbre":     (365, "seco"),
+    "condimento":   (365, "seco"),
+    "bebida":       (365, "ambiente"),
+}
+
+# Lo que se sale de su grupo, uno por uno.
+VIDA_UTIL: dict[str, tuple[int, str]] = {
+    # verduras que duran mucho mas o mucho menos que la media
+    "papa": (60, "seco"), "cebolla": (45, "seco"), "ajo": (90, "seco"),
+    "zapallo": (30, "ambiente"), "betarraga": (21, "refrigerado"), "repollo": (21, "refrigerado"),
+    "zanahoria": (21, "refrigerado"), "lechuga": (5, "refrigerado"), "espinaca": (4, "refrigerado"),
+    "cilantro": (4, "refrigerado"), "albahaca": (3, "refrigerado"), "perejil": (4, "refrigerado"),
+    "choclo": (5, "refrigerado"), "poroto verde": (6, "refrigerado"),
+    # frutas
+    "palta": (5, "ambiente"), "frambuesa": (3, "refrigerado"), "limón": (21, "refrigerado"),
+    "manzana": (30, "refrigerado"), "tomate": (7, "ambiente"),
+    "pasas": (365, "seco"), "huesillo": (365, "seco"), "aceitunas": (180, "refrigerado"),
+    "nueces": (180, "seco"), "almendras": (180, "seco"),
+    # carnes y embutidos
+    "posta de vacuno": (4, "refrigerado"), "carne molida": (2, "refrigerado"),
+    "trutro de pollo": (2, "refrigerado"), "pechuga de pollo": (2, "refrigerado"),
+    "costillar de cerdo": (3, "refrigerado"),
+    "charqui": (180, "seco"), "longaniza": (15, "refrigerado"), "vienesa": (20, "refrigerado"),
+    "prieta": (7, "refrigerado"), "arrollado de huaso": (10, "refrigerado"),
+    # lacteos
+    "leche": (5, "refrigerado"), "crema": (7, "refrigerado"), "queso": (30, "refrigerado"),
+    "queso parmesano": (90, "refrigerado"), "mantequilla": (60, "refrigerado"),
+    "leche condensada": (365, "ambiente"), "manjar": (180, "ambiente"),
+    "bebida de almendras": (180, "ambiente"),
+    # panaderia: lo mas perecible del catalogo
+    "pan de completo": (4, "ambiente"), "marraqueta": (1, "ambiente"), "hallulla": (1, "ambiente"),
+    "masa de empanada": (7, "refrigerado"), "pancutras": (120, "seco"),
+    # otros
+    "cochayuyo": (365, "seco"), "miel": (730, "ambiente"), "sal": (1825, "seco"),
+    "azúcar": (730, "seco"), "chancaca": (365, "seco"), "coco rallado": (180, "seco"),
+    "vino tinto": (1095, "ambiente"), "vino blanco": (730, "ambiente"),
+}
+
+# CAT-A3 · merma: fraccion que se pierde al preparar (pelar, limpiar, deshuesar, desgranar).
+MERMA_GRUPO: dict[str, float] = {
+    "verdura": 0.15, "fruta": 0.12, "carne": 0.08, "pescado": 0.45, "marisco": 0.55,
+    "alga": 0.10, "lacteo": 0.0, "huevo": 0.12, "grasa_animal": 0.0,
+    "cereal": 0.0, "legumbre": 0.0, "condimento": 0.0, "bebida": 0.0,
+}
+MERMA: dict[str, float] = {
+    "choclo": 0.45,          # desgranar
+    "zapallo": 0.30,         # cascara y pepas
+    "papa": 0.20, "betarraga": 0.25, "ajo": 0.12, "cebolla": 0.10,
+    "lechuga": 0.25, "repollo": 0.20, "pimentón": 0.18, "palta": 0.30,
+    "limón": 0.55,           # solo se usa el jugo
+    "trutro de pollo": 0.35, "costillar de cerdo": 0.25,  # hueso
+    "posta de vacuno": 0.05, "carne molida": 0.0,
+    "choritos": 0.70, "almejas": 0.70, "machas": 0.65, "locos": 0.55,  # concha
+    "camarón": 0.45, "jaiba": 0.75, "ostión": 0.50, "piure": 0.60,
+    "congrio": 0.45, "reineta": 0.40, "merluza": 0.45, "salmón": 0.30,
+    "huevo": 0.12,           # cascara
+    "vienesa": 0.0, "longaniza": 0.0, "prieta": 0.0,
+}
+
+
 # E3 · compuesto -> de que esta hecho. El compuesto HEREDA los alergenos de sus componentes, y
 # hereda tambien su incertidumbre: si a un componente le falta el dato, al compuesto le falta.
 # Lo propio del compuesto se declara igual en CATALOGO (la vienesa aporta su gluten; la carne, nada).
@@ -653,18 +755,54 @@ def _estado_semilla(nombre: str) -> str:
     return ESTADO_DECLARADO if nombre in CATALOGO else ESTADO_SIN_DATO
 
 
+def _vida_util_semilla(nombre: str) -> tuple[int, str]:
+    """Objetivo: (vida_util_dias, conservacion) de un ingrediente.
+    Salida: (0, "") si no está en el CATALOGO — y **0 significa SIN DATO**, no «se vence hoy»."""
+    v = CATALOGO.get(nombre)
+    if not v:
+        return (0, "")
+    return VIDA_UTIL.get(nombre) or VIDA_UTIL_GRUPO.get(v[3], (0, ""))
+
+
+def _merma_semilla(nombre: str) -> float:
+    """Fracción que se pierde al preparar. Lo del ingrediente gana sobre lo del grupo."""
+    v = CATALOGO.get(nombre)
+    if not v:
+        return 0.0
+    if nombre in MERMA:
+        return MERMA[nombre]
+    return MERMA_GRUPO.get(v[3], 0.0)
+
+
 def _ficha_semilla(nombre: str) -> int:
     """1 si la fórmula del ingrediente la decide la marca y hay que leer la ficha del proveedor."""
     v = CATALOGO.get(nombre)
     return 1 if (v and v[7]) else 0
 
 
-def _params_semilla(nombre: str) -> tuple:
-    """Valores paramétricos iniciales: (kcal, grupo, apto_veg, apto_vegano, alergenos, estado, ficha)."""
+# Las columnas paramétricas, en el orden del INSERT. Una sola lista: el INSERT, el UPDATE y el
+# relleno se derivan de ella.
+_PARAMS = ("kcal", "grupo", "apto_vegetariano", "apto_vegano", "alergenos", "alergenos_estado",
+           "ficha_proveedor", "merma", "vida_util_dias", "conservacion", "precio_actualizado_en")
+
+
+def _params_semilla(nombre: str) -> dict:
+    """Objetivo: los valores paramétricos iniciales de un ingrediente, **por nombre de columna**.
+    Entradas: nombre (str). Salida: dict con las claves de `_PARAMS`.
+
+    **Devuelve un dict y no una tupla a propósito.** Era una tupla posicional, y tres sitios la
+    desempacaban con un número fijo de nombres: cada columna nueva los rompía a todos. Pasó dos
+    veces —con `alergenos_estado` y con `ficha_proveedor`—, y la segunda dejó un `ValueError` que
+    sólo se disparaba en producción. Con un dict, agregar una columna no puede romper a quien lee
+    las que ya existían."""
     v = CATALOGO.get(nombre)
     if not v:
-        return (0.0, "otro", 1, 1, "", ESTADO_SIN_DATO, 0)
-    return (v[2], v[3], v[4], v[5], v[6], _estado_semilla(nombre), _ficha_semilla(nombre))
+        return dict(zip(_PARAMS, (0.0, "otro", 1, 1, "", ESTADO_SIN_DATO, 0, 0.0, 0, "", ""),
+                        strict=True))
+    dias, conserv = _vida_util_semilla(nombre)
+    return dict(zip(_PARAMS, (v[2], v[3], v[4], v[5], v[6], _estado_semilla(nombre),
+                              _ficha_semilla(nombre), _merma_semilla(nombre), dias, conserv,
+                              FECHA_PRECIOS), strict=True))
 
 
 def _actualizar_esquema(db) -> None:  # noqa: ANN001
@@ -703,11 +841,10 @@ def _rellenar_parametros(db) -> int:
         # cualquier otra cosa desde un relleno automático es exactamente lo que E1 prohíbe.
         if nombre not in CATALOGO:
             continue
-        kcal, grupo, veg, vegano, alerg, estado, ficha = _params_semilla(nombre)
-        db.execute("UPDATE ingredientes SET kcal=%s, grupo=%s, apto_vegetariano=%s, "
-                   "apto_vegano=%s, alergenos=%s, alergenos_estado=%s, ficha_proveedor=%s "
-                   "WHERE nombre=%s",
-                   (kcal, grupo, veg, vegano, alerg, estado, ficha, nombre))
+        pr = _params_semilla(nombre)
+        asigna = ", ".join(f"{c}=%s" for c in _PARAMS)
+        db.execute(f"UPDATE ingredientes SET {asigna} WHERE nombre=%s",
+                   (*(pr[c] for c in _PARAMS), nombre))
         n += 1
     return n
 
@@ -746,10 +883,12 @@ def asegurar_bd(forzar: bool = False) -> str:
             for t in _TABLAS:
                 db.execute(f"DELETE FROM {t}")
             for nombre, (unidad, precio) in INGREDIENTES.items():
-                db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
-                           "apto_vegetariano, apto_vegano, alergenos, alergenos_estado, ficha_proveedor) "
-                           "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                           (nombre, unidad, precio, *_params_semilla(nombre)))
+                pr = _params_semilla(nombre)
+                cols = ", ".join(_PARAMS)
+                marcas = ",".join(["%s"] * (3 + len(_PARAMS)))
+                db.execute(f"INSERT INTO ingredientes (nombre, unidad, precio_clp, {cols}) "
+                           f"VALUES ({marcas})",
+                           (nombre, unidad, precio, *(pr[c] for c in _PARAMS)))
             for padre, hijos in COMPONENTES.items():
                 for hijo in hijos:
                     db.execute("INSERT INTO ingrediente_componentes (padre, hijo) VALUES (%s,%s)",
@@ -895,7 +1034,13 @@ def costear_receta(nombre: str, personas: int = 4) -> dict:
                             "unidad": f["unidad"], "precio_unitario_clp": f["precio_clp"],
                             "costo_clp": round(costo)})
         out = {"receta": r["nombre"], "personas": personas, "porciones_base": base,
-               "detalle": detalle, "total_clp": round(total), "por_persona_clp": round(total / personas)}
+               "detalle": detalle,
+               # El total es la SUMA DE LAS LÍNEAS REDONDEADAS, no el redondeo de la suma. Un
+               # desglose cuyos ítems no suman el total es lo primero que nota quien lo revisa, y
+               # hasta el 2026-12-01 difería en un peso — invisible mientras las mermas estaban en
+               # 0, porque las cuentas daban enteras.
+               "total_clp": sum(d["costo_clp"] for d in detalle),
+               "por_persona_clp": round(sum(d["costo_clp"] for d in detalle) / personas)}
         if not con_merma:
             # No se afirma que la merma sea 0: se dice que no está declarada.
             out["nota_merma"] = ("Ningún ingrediente de esta receta tiene merma declarada: el costo "
@@ -1157,10 +1302,13 @@ def listar_ingredientes() -> list[dict]:
     Entradas: ninguna. Salida: list[dict] ordenada por nombre."""
     asegurar_bd()
     with _conn() as db:
+        # Las columnas paramétricas se DERIVAN de `_PARAMS`. Estaban escritas a mano, y agregar una
+        # la dejaba fuera del SELECT: el dato quedaba sembrado en la base y llegaba vacío a quien lo
+        # leía, sin error. Pasó el 2026-12-01 con `vida_util_dias`, `conservacion` y
+        # `precio_actualizado_en` — y antes, con `ficha_proveedor` en la herramienta de migración.
+        cols = ", ".join(("nombre", "unidad", "precio_clp", *_PARAMS))
         return [dict(r) for r in db.execute(
-            "SELECT nombre, unidad, precio_clp, kcal, grupo, apto_vegetariano, apto_vegano, alergenos, "
-            "alergenos_estado, ficha_proveedor, merma "
-            "FROM ingredientes ORDER BY nombre").fetchall()]
+            f"SELECT {cols} FROM ingredientes ORDER BY nombre").fetchall()]
 
 
 def usos_de_ingrediente(nombre: str) -> list[str]:
