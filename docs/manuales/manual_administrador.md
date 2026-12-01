@@ -206,6 +206,17 @@ pueden quedar en contradicción con las kcal del mismo ingrediente. Si cargás u
 manda. Y si lo dejás en blanco al editar, **no se borra el que estaba**: en blanco significa «no lo
 toques», nunca «ponelo en cero».
 
+### Qué pasa si escribís algo que no se puede leer
+
+En los cinco campos nuevos —vida útil, conservación, precio revisado, carbohidratos y azúcares— vale
+la misma regla que en la merma: **en blanco significa «no lo toques»**, y un valor que no se puede
+leer **se rechaza con un mensaje que lo nombra**, sin guardar nada del formulario. No se descarta en
+silencio: el error que no se ve es el que deja a alguien creyendo que corrigió un dato.
+
+La **fecha de revisión del precio** entra sólo como `AAAA-MM-DD`. No es una formalidad: esa columna es
+la que el sistema cuenta para avisar que una cotización está vieja, y texto libre ahí la vuelve
+ilegible — el sistema lo degrada correctamente a «no sé», pero el dato queda inservible.
+
 ### Las descripciones no prometen aptitud para celíacos
 
 El sitio **rechaza** una descripción de receta que diga «celíaco» en cualquier forma («apta para

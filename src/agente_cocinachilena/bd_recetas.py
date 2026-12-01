@@ -33,6 +33,7 @@ CLP, aproximados/simulados.
 """
 from __future__ import annotations
 
+import datetime
 import difflib
 import unicodedata
 
@@ -1441,6 +1442,34 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
     alerg = ",".join(sorted({a.strip().lower() for a in (alergenos or "").split(",") if a.strip()}))
     estado = ESTADO_DECLARADO if str(dato_verificado) in ("1", "True", "true", "on") else ESTADO_SIN_DATO
     ficha = 1 if str(ficha_proveedor) in ("1", "True", "true", "on") else 0
+
+    # Los cinco opcionales se validan ANTES de escribir nada, y un valor ilegible se RECHAZA con
+    # mensaje. Antes se descartaba en silencio: el formulario respondía «guardado» y la corrección
+    # no había entrado. Un error que no se ve es peor que uno que frena, y la merma ya avisaba — no
+    # había motivo para que estos cinco se comportaran distinto.
+    opcionales, malos = {}, []
+    for columna, valor, etiqueta, convertir in (
+            ("vida_util_dias", vida_util_dias, "La vida útil debe ser un número de días (0 o más)",
+             lambda v: max(0, int(float(v)))),
+            ("conservacion", conservacion, "La conservación es texto (hasta 40 caracteres)",
+             lambda v: _texto(v, 40)),
+            ("precio_actualizado_en", precio_actualizado_en,
+             "La fecha de revisión del precio va como AAAA-MM-DD",
+             lambda v: datetime.date.fromisoformat(_texto(v, 10)).isoformat()),
+            ("carbohidratos_g", carbohidratos_g,
+             "Los carbohidratos van en gramos por unidad (número, 0 o más)",
+             lambda v: max(0.0, float(v))),
+            ("azucares_g", azucares_g, "Los azúcares van en gramos por unidad (número, 0 o más)",
+             lambda v: max(0.0, float(v)))):
+        if valor is None or str(valor).strip() == "":
+            continue   # vacío significa «no lo toques», nunca «ponelo en cero»
+        try:
+            opcionales[columna] = convertir(valor)
+        except (TypeError, ValueError):
+            malos.append(f"{etiqueta}; llegó «{str(valor)[:20]}»")
+    if malos:
+        return {"ok": False, "error": ". ".join(malos) + "."}
+
     asegurar_bd()
     with _conn() as db:
         db.execute("INSERT INTO ingredientes (nombre, unidad, precio_clp, kcal, grupo, "
@@ -1454,19 +1483,8 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
                    (nombre, unidad, precio, kc, grupo, veg, vegano, alerg, estado, ficha))
         if merma is not None:
             db.execute("UPDATE ingredientes SET merma = %s WHERE nombre = %s", (merma, nombre))
-        # Cada uno se escribe SOLO si se pasó: None significa «no lo toques», no «ponlo en cero».
-        for columna, valor, convertir in (
-                ("vida_util_dias", vida_util_dias, lambda v: max(0, int(float(v)))),
-                ("conservacion", conservacion, lambda v: _texto(v, 40)),
-                ("precio_actualizado_en", precio_actualizado_en, lambda v: _texto(v, 10)),
-                ("carbohidratos_g", carbohidratos_g, lambda v: max(0.0, float(v))),
-                ("azucares_g", azucares_g, lambda v: max(0.0, float(v)))):
-            if valor is None or str(valor).strip() == "":
-                continue
-            try:
-                limpio = convertir(valor)
-            except (TypeError, ValueError):
-                continue   # un valor ilegible no pisa el que ya estaba
+        # Solo los que llegaron y pasaron la validación de arriba: lo que no vino no se toca.
+        for columna, limpio in opcionales.items():
             db.execute(f"UPDATE ingredientes SET {columna} = %s WHERE nombre = %s",
                        (limpio, nombre))
     return {"ok": True, "nombre": nombre}
