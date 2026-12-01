@@ -1,0 +1,25 @@
+=== EL RECUENTO, CONTRA LAS SECCIONES REALES ===
+
+  Abiertos    tabla=5  secciones=5  OK
+              ['R-02', 'R-03', 'R-04', 'R-06', 'R-07']
+  Mitigados   tabla=10  secciones=10  OK
+              ['R-01', 'R-05', 'R-08', 'R-09', 'R-10', 'R-12', 'R-15', 'R-16', 'R-17', 'R-18']
+  Aceptados   tabla=3  secciones=3  OK
+              ['R-11', 'R-13', 'R-14']
+
+  total: 18 riesgos
+
+=== R-11, COMO QUEDO ===
+
+### R-11 · El catálogo es seguridad alimentaria y no distingue «sin dato» de «sin alérgenos»
+
+**Impacto: alto · Probabilidad: baja · Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-12-01**
+
+Palabras del PM: *«apruebo el r-11 con los 103»*.
+
+Un dato faltante se presenta igual que un dato negativo: **«no tiene registrados alérgenos» se lee
+como «no tiene alérgenos»**, y eso puede dañar a una persona.
+
+**Es el único riesgo del registro cuyo daño es físico y no informático.** Por eso su estado se
+mantiene en la columna de abiertos aunque el mecanismo esté corregido: en un riesgo de este tipo, la
+duda se resuelve del lado conservador.

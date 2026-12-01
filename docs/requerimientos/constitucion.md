@@ -2,7 +2,7 @@
 > **Archivo:** `docs/requerimientos/constitucion.md`
 > **Objetivo:** Los principios del Recetario — lo que nada de lo que venga después puede contradecir
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 2320 · **Última modificación:** 20261130 1345
+> **Creación:** 20261129 2320 · **Última modificación:** 20261201 1049
 <!--/encabezado-grupo-->
 
 # Constitución de `Recetario para Servicios de Catering`
@@ -78,7 +78,8 @@ Fabio o Ezequiel. No inventa y no adivina.
 - **Estaba roto y medido (2026-11-27):** 30 de 37 ingredientes tenían el campo de alérgenos vacío,
   y el modelo no distinguía «no tiene» de «no lo sabemos». **Resuelto el 2026-11-30**: el dato tiene
   tres valores, el catálogo quedó completo (88 de 88) y el sistema no afirma lo que no sabe. Queda
-  pendiente que **una persona revise las 88 declaraciones**: las escribió el agente (ver R-11).
+  pendiente que una persona revise las **103** declaraciones: las escribió el agente y las revisó un
+  segundo modelo. **El PM aceptó ese riesgo el 2026-12-01** (R-11), con el sistema tal como está.
   fase 2 de esa hoja de ruta.
 
 ## 7. El agente no hace nada fuera de lo que se le pidió
