@@ -38,3 +38,7 @@ langchain-redis>=0.2
 redis>=5
 pypdf>=5
 langchain-text-splitters>=0.3
+
+# Requerimientos del cliente de catering versionados en YAML (src/requerimientos/, requisito N6).
+# Estaba instalado como transitiva y NADIE lo declaraba: un clon limpio lo tenia o no segun el azar.
+PyYAML>=6
