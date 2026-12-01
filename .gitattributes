@@ -3,3 +3,13 @@
 * text=auto
 *.sh text eol=lf
 .githooks/* text eol=lf
+
+# Binarios: nunca se tratan como texto (registro 0041). Con `* text=auto` git ADIVINA, y adivinó
+# mal con tres PDF del auditor —sin bytes nulos, los tomó por texto—: en un checkout de Windows
+# les habría cambiado los finales de línea y los habría dejado corruptos.
+*.pdf binary
+*.pptx binary
+*.docx binary
+*.xlsx binary
+*.png binary
+*.jpg binary
