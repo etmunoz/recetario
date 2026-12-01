@@ -1,0 +1,57 @@
+Salida del verificador contra el PostgreSQL de producción, 2026-12-01.
+Comando (como root, porque el PG_DSN de /etc/recetario.env sólo lo puede leer root;
+PYTHONDONTWRITEBYTECODE=1 para no dejar __pycache__ de root en el proyecto):
+
+  sudo env PYTHONDONTWRITEBYTECODE=1 bash -c 'cd /var/www/clients/client1/web6/home/etmkuseretmk2/recetario \
+    && set -a && . /etc/recetario.env && set +a \
+    && .venv/bin/python tools/ver_estado_catalogo.py --ingrediente papa'
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+Catálogo en «pg» — PostgreSQL, esquema propio: ESTE es el de producción.
+
+  103 ingredientes · 76 recetas
+
+  Columnas opcionales — cuántas filas tienen un valor propio:
+  columna                    con dato  por defecto   estado
+  kcal                            102            1   parcial (lo normal: no todo aplica)
+  grupo                           103            0   completa
+  apto_vegetariano                 25           78   parcial (lo normal: no todo aplica)
+  apto_vegano                      38           65   parcial (lo normal: no todo aplica)
+  alergenos                        53           50   parcial (lo normal: no todo aplica)
+  alergenos_estado                103            0   completa
+  ficha_proveedor                  39           64   parcial (lo normal: no todo aplica)
+  merma                            50           53   parcial (lo normal: no todo aplica)
+  vida_util_dias                  103            0   completa
+  conservacion                    103            0   completa
+  precio_actualizado_en           103            0   completa
+  carbohidratos_g                  85           18   parcial (lo normal: no todo aplica)
+  azucares_g                       62           41   parcial (lo normal: no todo aplica)
+
+  «papa»:
+      alergenos                ''
+      alergenos_estado         'declarado'
+      apto_vegano              1
+      apto_vegetariano         1
+      azucares_g               0.01
+      carbohidratos_g          0.18
+      conservacion             'seco'
+      ficha_proveedor          0
+      grupo                    'verdura'
+      kcal                     0.8
+      merma                    0.2
+      nombre                   'papa'
+      precio_actualizado_en    '2026-11-30'
+      precio_clp               1.2
+      unidad                   'g'
+      vida_util_dias           60
+
+Todas las columnas opcionales tienen dato propio en al menos una fila.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Las 20 afirmaciones de esta salida —2 conteos, 13 columnas (pares con-dato/por-defecto) y 5 valores
+de la papa— se compararon mecánicamente contra el catálogo del código: TODAS coinciden.
+
+Lo que prueba la línea `vida_util_dias  103  0  completa`: el poblado de columnas de
+`_completar_columna_recien_creada()` ocurrió contra el PostgreSQL real, no sólo en la simulación
+local. Sin ese arreglo esta línea habría dicho `0  103  ← ENTERA en su valor por defecto`, y CAT-C5
+habría retenido todas las recetas.
