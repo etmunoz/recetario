@@ -1,0 +1,44 @@
+=== EL DESCUIDO, MEDIDO EN LA VPS ===
+
+  systemctl show -p ActiveEnterTimestamp, antes del reinicio del 2026-12-01 00:38:
+
+    recetario-web          Mon 2026-11-30 19:29:06 UTC
+    recetario-api          Mon 2026-11-30 19:29:06 UTC
+    recetario-monitor      Mon 2026-11-30 19:29:06 UTC
+    recetario-langgraph    Mon 2026-11-30 19:29:06 UTC
+    recetario-fichas       Mon 2026-11-30 19:29:14 UTC
+    recetario-admin        Mon 2026-11-30 14:15:39 UTC     <<< CINCO HORAS ATRAS
+
+  El sitio de administracion nunca tomo el codigo de los PR 14 a 24: ni la casilla
+  ficha_proveedor, ni la columna nueva de la tabla, ni nada de lo que toco admin.py.
+  Respondia 200 en :8813 todo el dia, que es justo lo que hace que no se note.
+
+=== LA CAUSA ===
+
+  deploy/deploy_local_a_vps.sh, linea 191:
+
+    echo "  sudo systemctl restart recetario-web recetario-api recetario-monitor \
+          recetario-langgraph recetario-fichas"
+
+  Cinco nombres escritos a mano. El repo trae SEIS unidades en deploy/systemd/.
+  Cada reinicio del dia se hizo copiando esa linea.
+
+=== POR QUE NO LO VIO NADIE ===
+
+  · El servicio respondia (200), asi que el chequeo de puertos daba verde.
+  · La verificacion del administrador se hizo renderizando _ingredientes() en LOCAL
+    y en la VPS por python directo, no pidiendole la pagina al servicio corriendo.
+    Las dos leen el archivo del disco, que si estaba actualizado; el proceso en
+    memoria era el viejo.
+  · La lista vivia al lado de lo que enumera, sin nada que las atara.
+
+=== EL ARREGLO ===
+
+  La lista se DERIVA de deploy/systemd/recetario-*.service. Si el directorio no
+  esta, el script dice NO SE y ofrece el patron 'recetario-*', que no depende de
+  ninguna lista. Una lista incompleta es peor que ninguna: se copia sin mirar.
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  Las 4 pruebas nuevas, contra el script VIEJO: 2 failed, 2 passed.
+  Las dos que fallan son las que importan: la lista escrita a mano y la rama NO SE.
