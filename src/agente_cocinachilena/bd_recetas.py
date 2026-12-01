@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 2125
+# Última modificación: 20261201 1208
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -112,7 +112,7 @@ def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan
     cols_extra = ", ".join(f"{c} {t}" for c, t in _COLS_NUEVAS)
     return [
         "CREATE TABLE IF NOT EXISTS recetas (nombre TEXT PRIMARY KEY, porciones_base INTEGER, "
-        "descripcion TEXT)",
+        "descripcion TEXT, categoria TEXT NOT NULL DEFAULT 'fondo')",
         f"CREATE TABLE IF NOT EXISTS ingredientes (nombre TEXT PRIMARY KEY, unidad TEXT, "
         f"precio_clp REAL, {cols_extra})",
         "CREATE TABLE IF NOT EXISTS receta_items (receta TEXT NOT NULL, ingrediente TEXT NOT NULL, "
@@ -448,6 +448,100 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("arroz", 400), ("pechuga de pollo", 500), ("caldo de pollo", 20), ("arvejas", 200), ("pimentón", 1), ("cebolla", 1), ("aceite", 40)]),
 }
 
+# Categoria de cada receta en un menu de catering. Hace falta para CAT-M1 («se omite un plato del
+# menu solicitado»): sin esto no se puede verificar que una entrega cubra «entrada, fondo, postre».
+#
+# La clasificacion la hizo el agente y es revisable: una empanada puede ser entrada o fondo segun
+# la casa. Lo que NO es opinable es que cada receta tenga exactamente una, y eso tiene prueba.
+CATEGORIAS = ("entrada", "fondo", "acompanamiento", "postre", "bebida", "salsa", "pan")
+
+CATEGORIA_RECETA: dict[str, str] = {
+    # --- entradas: ensaladas, mariscos frios y empanadas ---
+    "Ensalada a la chilena de repollo": "entrada",
+    "Ensalada chilena": "entrada",
+    "Ensalada con aderezo de mostaza y miel": "entrada",
+    "Ensalada de betarraga": "entrada",
+    "Ensalada de quinoa con palta": "entrada",
+    "Ensalada surtida": "entrada",
+    "Locos mayo": "entrada",
+    "Mariscal": "entrada",
+    "Machas a la parmesana": "entrada",
+    "Ostiones a la parmesana": "entrada",
+    "Empanadas de pino": "entrada",
+    "Empanadas de pino sin gluten": "entrada",
+    "Empanadas de queso": "entrada",
+    "Empanadas de mariscos": "entrada",
+    # --- fondos ---
+    "Ajiaco": "fondo",
+    "Arroz a la valenciana chilena": "fondo",
+    "Arroz con mariscos": "fondo",
+    "Caldillo de congrio": "fondo",
+    "Caldillo de reineta": "fondo",
+    "Carbonada": "fondo",
+    "Carne mechada": "fondo",
+    "Cazuela de ave": "fondo",
+    "Cazuela de cerdo con chuchoca": "fondo",
+    "Cazuela de vacuno": "fondo",
+    "Charquicán": "fondo",
+    "Charquicán de cochayuyo": "fondo",
+    "Choripán": "fondo",
+    "Chorrillana": "fondo",
+    "Chupe de jaiba": "fondo",
+    "Completo italiano": "fondo",
+    "Garbanzos guisados": "fondo",
+    "Humitas": "fondo",
+    "Lentejas": "fondo",
+    "Lentejas vegetarianas": "fondo",
+    "Paila marina": "fondo",
+    "Pantrucas": "fondo",
+    "Pastel de choclo": "fondo",
+    "Pollo al jugo con arvejas": "fondo",
+    "Porotos con riendas": "fondo",
+    "Porotos granados": "fondo",
+    "Porotos hallados veganos": "fondo",
+    "Prietas con puré": "fondo",
+    "Pulmay": "fondo",
+    "Quinoa guisada con porotos": "fondo",
+    "Salmón al horno con quinoa": "fondo",
+    "Salmón marinado en soya y merkén": "fondo",
+    "Sopa de lentejas con espinaca": "fondo",
+    "Sándwich de arrollado en hallulla": "fondo",
+    "Tomaticán": "fondo",
+    "Tomaticán vegetariano": "fondo",
+    "Tortilla de zapallo italiano": "fondo",
+    "Valdiviano": "fondo",
+    # --- acompañamientos ---
+    "Arroz graneado": "acompanamiento",
+    "Milcao": "acompanamiento",
+    "Porotos verdes con pimentón y almendras": "acompanamiento",
+    "Puré de papas": "acompanamiento",
+    "Sopaipillas": "acompanamiento",
+    # --- postres ---
+    "Alfajores": "postre",
+    "Alfajores de maicena": "postre",
+    "Arroz con leche": "postre",
+    "Arroz con leche de almendras": "postre",
+    "Barritas de maní y sésamo": "postre",
+    "Calzones rotos": "postre",
+    "Kuchen de frambuesa": "postre",
+    "Leche asada": "postre",
+    "Mazamorra de avena con miel": "postre",
+    "Picarones": "postre",
+    "Pie de limón": "postre",
+    "Sopaipillas pasadas": "postre",
+    "Sémola con leche": "postre",
+    "Torta de tres leches": "postre",
+    # --- bebidas ---
+    "Mote con huesillo": "bebida",
+    "Vino navegado": "bebida",
+    # --- salsas ---
+    "Chancho en piedra": "salsa",
+    "Pebre": "salsa",
+    # --- pan ---
+    "Pan amasado": "pan",
+}
+
+
 # E3 · compuesto -> de que esta hecho. El compuesto HEREDA los alergenos de sus componentes, y
 # hereda tambien su incertidumbre: si a un componente le falta el dato, al compuesto le falta.
 # Lo propio del compuesto se declara igual en CATALOGO (la vienesa aporta su gluten; la carne, nada).
@@ -580,6 +674,9 @@ def _actualizar_esquema(db) -> None:  # noqa: ANN001
         return
     for col, tipo in _COLS_NUEVAS:
         db.execute(f"ALTER TABLE ingredientes ADD COLUMN IF NOT EXISTS {col} {tipo}")
+    # CAT-M1 · la categoria del plato. Sin ella no se puede verificar que una entrega cubra el menu
+    # que el cliente pidio («entrada, fondo, postre»), que es justo lo que mide esa regla.
+    db.execute("ALTER TABLE recetas ADD COLUMN IF NOT EXISTS categoria TEXT NOT NULL DEFAULT 'fondo'")
 
 
 def _rellenar_parametros(db) -> int:
@@ -661,8 +758,9 @@ def asegurar_bd(forzar: bool = False) -> str:
                 db.execute("INSERT INTO ingrediente_sinonimos (sinonimo, ingrediente) VALUES (%s,%s)",
                            (sinonimo, ingrediente))
             for nombre, (porciones, desc, items) in RECETAS.items():
-                db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion) VALUES (%s,%s,%s)",
-                           (nombre, porciones, desc))
+                db.execute("INSERT INTO recetas (nombre, porciones_base, descripcion, categoria) "
+                           "VALUES (%s,%s,%s,%s)",
+                           (nombre, porciones, desc, CATEGORIA_RECETA.get(nombre, "fondo")))
                 for ing, cant in items:
                     db.execute("INSERT INTO receta_items (receta, ingrediente, cantidad) VALUES (%s,%s,%s)",
                                (nombre, ing, cant))
@@ -749,7 +847,7 @@ def ver_receta(nombre: str) -> dict:
             "SELECT i.ingrediente, i.cantidad, g.unidad FROM receta_items i "
             "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
         salida = {"nombre": r["nombre"], "porciones_base": r["porciones_base"],
-                  "descripcion": r["descripcion"],
+                  "descripcion": r["descripcion"], "categoria": r["categoria"],
                   "ingredientes": [{"ingrediente": it["ingrediente"], "cantidad": it["cantidad"],
                                     "unidad": it["unidad"]} for it in items]}
     # Los alergenos viajan CON la receta. Antes solo los devolvia `clasificar`, asi que quien pedia

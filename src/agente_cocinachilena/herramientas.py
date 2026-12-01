@@ -3,7 +3,7 @@
 # Objetivo: Herramientas del agente de cocina chilena (recetas + costeo desde PostgreSQL).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261130 2125
+# Última modificación: 20261201 1208
 # --8<-- fin-encabezado-grupo
 
 """Herramientas del agente de cocina chilena (recetas + costeo desde PostgreSQL)."""
@@ -12,6 +12,8 @@ from __future__ import annotations
 from langchain_core.tools import tool
 
 from src.agente_cocinachilena import bd_recetas
+from src.requerimientos import clientes as req_clientes
+from src.requerimientos import evaluacion
 
 
 @tool
@@ -54,4 +56,65 @@ def info_nutricional(nombre: str, personas: int = 4) -> dict:
     return bd_recetas.info_nutricional(nombre, personas=personas)
 
 
-HERRAMIENTAS = [listar_recetas, ver_receta, costear_receta, recomendar_recetas, info_nutricional]
+@tool
+def listar_clientes() -> list[dict]:
+    """Los clientes de catering con un requerimiento declarado, y qué pidió cada uno.
+    Devuelve una lista de {slug, cliente, evento, fecha_evento, comensales, alergenos_declarados,
+    presupuesto_clp_por_persona, menu_solicitado, linea_separada_sin_gluten}."""
+    return [{"slug": r.slug, "cliente": r.cliente, "evento": r.evento,
+             "fecha_evento": r.fecha_evento.isoformat(),
+             "comensales": r.comensales.total,
+             "con_restriccion": r.comensales.con_restriccion,
+             "alergenos_declarados": list(r.alergenos_declarados),
+             "presupuesto_clp_por_persona": r.presupuesto_clp_por_persona,
+             "menu_solicitado": list(r.menu_solicitado),
+             "linea_separada_sin_gluten": r.linea_separada_sin_gluten}
+            for r in req_clientes.cargar_todos()]
+
+
+@tool
+def evaluar_para_cliente(receta: str, cliente: str) -> dict:
+    """¿Se le puede servir ESTA receta a ESTE cliente de catering?
+
+    Cruza la receta con lo que el cliente declaró: sus alérgenos, sus comensales celíacos y si su
+    cocina tiene línea separada sin gluten, y su presupuesto por persona. `cliente` es el slug o el
+    nombre; usa listar_clientes() si no lo sabes.
+
+    Devuelve {receta, cliente, apta, veredictos:[{regla, estado, motivo, detalle}]}. El estado es
+    `cumple`, `no_cumple` o `no_se`. **`no_se` NO es `cumple`**: significa que falta un dato para
+    poder afirmarlo, y la receta igual queda fuera."""
+    r = _buscar_cliente(cliente)
+    if r is None:
+        return {"error": f"No tengo un requerimiento para «{cliente}».",
+                "clientes": [x.slug for x in req_clientes.cargar_todos()]}
+    return evaluacion.evaluar_receta(receta, r)
+
+
+@tool
+def evaluar_entrega_para_cliente(recetas: list[str], cliente: str) -> dict:
+    """¿Esta ENTREGA COMPLETA cumple lo que pidió este cliente de catering?
+
+    Además de evaluar cada receta, comprueba que la entrega cubra el menú solicitado (entrada,
+    fondo, postre…). Devuelve {cliente, evento, entregable, menu, recetas, motivos_de_bloqueo}.
+    Si `entregable` es False, `motivos_de_bloqueo` dice por qué, uno por uno."""
+    r = _buscar_cliente(cliente)
+    if r is None:
+        return {"error": f"No tengo un requerimiento para «{cliente}».",
+                "clientes": [x.slug for x in req_clientes.cargar_todos()]}
+    return evaluacion.evaluar_entrega(list(recetas), r)
+
+
+def _buscar_cliente(cliente: str):  # noqa: ANN202
+    """Por slug o por nombre, sin distinguir tildes ni mayúsculas — igual que las recetas."""
+    pedido = bd_recetas._comparable(cliente)  # noqa: SLF001
+    for r in req_clientes.cargar_todos():
+        if pedido in (bd_recetas._comparable(r.slug), bd_recetas._comparable(r.cliente)):  # noqa: SLF001
+            return r
+    for r in req_clientes.cargar_todos():
+        if pedido in bd_recetas._comparable(r.cliente):  # noqa: SLF001
+            return r
+    return None
+
+
+HERRAMIENTAS = [listar_recetas, ver_receta, costear_receta, recomendar_recetas, info_nutricional,
+                listar_clientes, evaluar_para_cliente, evaluar_entrega_para_cliente]

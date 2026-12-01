@@ -1,0 +1,57 @@
+=== EL CLIENTE ===
+
+  Catering Los Alerces · Almuerzo de fin de año · 2026-12-12
+  40 comensales · {'sin gluten': 2, 'vegetariano': 5}
+  evita: ('frutos_secos', 'mani')
+  presupuesto: $4500 por persona
+  menu: ('entrada', 'fondo', 'postre')
+  linea separada sin gluten: 'no_se'
+
+=== CAT-C1 (TK-97CF9366) · el alergeno que ESTE cliente declaro ===
+
+  Barritas de maní y sésamo    [no_cumple] Contiene mani, que Catering Los Alerces declaró evitar.
+  Leche asada                  [cumple] No contiene ninguno de los alérgenos que declaró Catering Los Alerces.
+
+=== CAT-C2 (TK-5E36642A) · la contaminacion cruzada depende de LA COCINA ===
+
+  Receta SIN gluten por composicion (Cazuela de ave), con 2 celiacos:
+
+    cocina='si'     -> [cumple]
+       Sin ingredientes con gluten, y la cocina confirmó línea separada.
+    cocina='no'     -> [no_cumple]
+       Sin ingredientes con gluten, pero la cocina declaró que NO tiene línea separada: hay riesgo de contaminación cruzada para un celíaco.
+    cocina='no_se'  -> [no_se]
+       Sin ingredientes con gluten, pero NO se sabe si la cocina tiene línea separada. Para un celíaco hay que preguntárselo antes de servir.
+
+  Y sin celiacos entre los comensales, la cocina deja de importar:
+    -> [cumple]
+
+=== CAT-A1 (TK-5FC735A6) · el presupuesto de ESTE cliente ===
+
+  tope $120    [no_cumple] $211 por persona supera el presupuesto de $120 en 75.83% (el límite es 5%).
+  tope $250    [cumple   ] $211 por persona. dentro del presupuesto de $250.
+  tope $5000   [cumple   ] $211 por persona. dentro del presupuesto de $5.000.
+
+=== CAT-M1 · el menu que pidio ===
+
+  ['Cazuela de ave', 'Leche asada']
+    [no_cumple] Falta entrada del menú que pidió Catering Los Alerces.
+  ['Ensalada chilena', 'Cazuela de ave', 'Leche asada']
+    [cumple] Cubre las 3 categorías del menú solicitado.
+
+=== LA PROPIEDAD CENTRAL: `no_se` BLOQUEA IGUAL QUE `no_cumple` ===
+
+  Cazuela de ave para Catering Los Alerces: apta=False
+    CAT-C1 [cumple]
+    CAT-C2 [no_se]
+    CAT-A1 [cumple]
+
+  Sin gluten, dentro de presupuesto, sin alergenos del cliente — y NO es apta,
+  porque nadie le pregunto a la cocina si tiene linea separada. Es la respuesta
+  correcta: no se entrega lo que no se puede confirmar.
+........................................................................ [ 24%]
+........................................................................ [ 49%]
+.................................ssss................................... [ 73%]
+.................................................................ssssss. [ 98%]
+.....                                                                    [100%]
+283 passed, 10 skipped in 7.16s
