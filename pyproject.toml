@@ -44,6 +44,9 @@ dependencies = [
   "redis>=5",
   "pypdf>=5",
   "langchain-text-splitters>=0.3",
+  # Requerimientos del cliente de catering versionados en YAML (src/requerimientos/, requisito N6).
+  # Estaba instalado como transitiva y nadie lo declaraba.
+  "PyYAML>=6",
 ]
 
 # No es un paquete instalable: el código se ejecuta desde la raíz con imports `src.*`

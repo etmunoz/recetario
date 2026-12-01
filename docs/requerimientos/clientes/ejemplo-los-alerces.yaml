@@ -1,0 +1,30 @@
+# Ejemplo FICTICIO. No corresponde a ningún cliente real: existe para que el contrato se vea y para
+# que las pruebas tengan sobre qué correr. El contrato está en README.md de esta carpeta.
+cliente: Catering Los Alerces
+evento: Almuerzo de fin de año
+fecha_evento: 2026-12-12
+
+comensales:
+  total: 40
+  con_restriccion:
+    sin gluten: 2
+    vegetariano: 5
+
+# Vocabulario del RSA, el mismo del catálogo de ingredientes.
+alergenos_declarados:
+  - mani
+  - frutos_secos
+
+presupuesto_clp_por_persona: 4500
+
+menu_solicitado:
+  - entrada
+  - fondo
+  - postre
+
+# Nadie le preguntó todavía a la cocina del cliente. «no_se» NO es «no la tiene».
+linea_separada_sin_gluten: no_se
+
+notas: |
+  Dos comensales celíacos y un diabético (el diabético no se modela como restricción: el sistema
+  informa azúcares y carbohidratos pero no juzga si están dentro de pauta — decisión D2).

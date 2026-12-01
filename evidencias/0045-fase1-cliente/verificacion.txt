@@ -1,0 +1,29 @@
+=== EL REQUERIMIENTO DE EJEMPLO, CARGADO Y VALIDADO ===
+
+  Catering Los Alerces · Almuerzo de fin de año · 2026-12-12
+    comensales        : 40 (33 sin restriccion)
+    con restriccion   : {'sin gluten': 2, 'vegetariano': 5}
+    alergenos         : ('frutos_secos', 'mani')
+    presupuesto       : 4500 CLP por persona
+    menu solicitado   : ('entrada', 'fondo', 'postre')
+    linea sin gluten  : 'no_se'
+    dias al evento    : 11 (desde 2026-12-01)
+
+=== LO QUE NO PUEDE ENTRAR (20 pruebas) ===
+....................                                                     [100%]
+20 passed in 0.15s
+
+=== LA DEPENDENCIA QUE NADIE DECLARABA ===
+  pyyaml estaba instalado como transitiva y no lo declaraba ni requirements.txt
+  ni pyproject.toml. Un clon limpio lo tenia o no segun el azar.
+  Declarado en los dos, con su motivo.
+
+  Falsos positivos de MI comprobacion, descartados al mirarlos:
+    langchain_core / langchain_redis / ...  -> guion contra guion bajo, sin normalizar
+    markdown, xhtml2pdf, PIL                -> scripts PEP 723, declaran sus deps en linea
+    aplicar_encabezados                      -> modulo local de tools/
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+............ssss........................................................ [ 79%]
+............................................ssssss......                 [100%]
+262 passed, 10 skipped in 6.49s
