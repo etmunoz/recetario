@@ -1,0 +1,33 @@
+=== COBERTURA DEL PLAN CONTRA EL INFORME AUD-B8929B646A ===
+
+Los 6 tickets altos, nombrados donde se cierran:
+  TK-97CF9366  3 mencion(es)
+  TK-5E36642A  2 mencion(es)
+  TK-36143FC1  3 mencion(es)
+  TK-4078DF53  3 mencion(es)
+  TK-5FC735A6  3 mencion(es)
+  TK-0FA9000E  2 mencion(es)
+
+Las 16 reglas y controles incumplidos o parciales, todos nombrados:
+  ok   CAT-C1
+  ok   CAT-C2
+  ok   CAT-C3
+  ok   CAT-C5
+  ok   CAT-A1
+  ok   CAT-A2
+  ok   CAT-A3
+  ok   CAT-A4
+  ok   CAT-M1
+  ok   CAT-M3
+  ok   CAT-MB3
+  ok   DOC-G05
+  ok   DOC-G08
+  ok   DOC-G10
+  ok   DOC-G11
+  ok   DOC-G16
+
+Enlaces relativos del plan:
+  ok   ../reglas/reglas_desarrollo.md
+  ok   ../roadmap.md
+
+Casillas de trabajo: 23
