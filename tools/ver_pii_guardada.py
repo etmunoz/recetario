@@ -3,7 +3,7 @@
 # Objetivo: Comprobar en la base real que los datos personales quedaron enmascarados al guardarse.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261201 0115
-# Última modificación: 20261201 0115
+# Última modificación: 20261201 2211
 # --8<-- fin-encabezado-grupo
 
 """Comprueba, **sobre la base real**, que `conversaciones` no guarda datos personales en claro.
@@ -41,14 +41,20 @@ def _marcas() -> tuple[str, ...]:
 
 def _en_claro(texto: str) -> list[str]:
     """Objetivo: los tipos de dato personal que quedaron SIN enmascarar en un texto.
-    Entradas: texto (str). Salida: list[str] — los tipos encontrados en claro.
+    Entradas: texto (str). Salida: list[str] — los tipos que el guardrail todavía enmascararía.
 
-    Usa los MISMOS patrones del guardrail, no una copia: si el patrón cambia, esta comprobación
-    cambia con él. Una expresión regular duplicada acá daría verde sobre lo que el guardrail ya no
-    detecta."""
+    **Se le PREGUNTA al guardrail, no se lo imita.** El texto guardado ya pasó por el enmascarado;
+    si volver a pasarlo todavía cambia algo, eso es una fuga de verdad.
+
+    La primera versión recorría los PATRONES del guardrail —buena intuición, pero insuficiente—. La
+    exención del buzón propio no vive en los patrones sino dentro de `enmascarar_pii()`, así que
+    esta herramienta reportaba como «dato en claro» la dirección publicada del servicio. Falló una
+    hora después de escribirla, en la primera corrida contra producción: **un verificador que
+    reimplementa la lógica que verifica se desincroniza de ella.**"""
     from src.coordinador import guardrails  # noqa: PLC0415
 
-    return [tipo for tipo, patron, _ in guardrails._PII if patron.search(texto)]  # noqa: SLF001
+    _, encontrados = guardrails.enmascarar_pii(texto)
+    return encontrados
 
 
 def main() -> int:
