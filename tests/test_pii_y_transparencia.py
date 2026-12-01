@@ -3,7 +3,7 @@
 # Objetivo: Pruebas del enmascarado de PII en el gateway (DOC-G05/G08) y del saludo que declara la IA (G07/G14).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 2205
-# Última modificación: 20261130 2205
+# Última modificación: 20261201 2159
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de la remediación de la auditoría AUD-2E9A9EA757: datos personales y transparencia.
@@ -80,3 +80,39 @@ def test_el_saludo_dice_que_es_ia_y_ofrece_una_persona():
     from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
     assert "inteligencia artificial" in web.PAGINA and "no una persona" in web.PAGINA
     assert CORREO_DERIVACION in web.PAGINA and "__CORREO_DERIVACION__" not in web.PAGINA
+
+
+def test_el_buzon_del_proyecto_no_se_enmascara():
+    """Defecto real, visto al ejercer el kill switch en producción (2026-12-01).
+
+    Con `cocinachilena` pausado, el sistema respondía:
+
+        «El Agente de Cocina Chilena está pausado… Si necesitas ayuda, escribe a [CORREO].»
+
+    **Se borraba a sí mismo el canal de derivación** (DOC-G14), y justo en el mensaje donde alguien
+    necesita ayuda humana. Dos controles del mismo cambio chocando: enmascarar correos (DOC-G05/G08)
+    contra publicar un correo.
+
+    La dirección del proyecto **no es dato personal de nadie**: es el canal publicado del servicio, y
+    su razón de ser es estar a la vista."""
+    from src.config import contacto  # noqa: PLC0415
+
+    buzon = contacto.CORREO_DERIVACION
+    texto = f"El agente está pausado. Si necesitas ayuda, escribe a {buzon}."
+    out, encontrados = enmascarar_pii(texto)
+    assert buzon in out, f"se enmascaró el buzón del proyecto: {out}"
+    assert "[CORREO]" not in out, out
+    assert "correo" not in encontrados, "lo contó como hallazgo sin haber enmascarado nada"
+
+
+def test_el_correo_de_un_tercero_si_se_enmascara_aunque_este_el_propio():
+    """La exención es sólo para la dirección del proyecto. En la misma frase, el correo de una
+    persona se enmascara igual — si no, bastaría nombrar el buzón para colar cualquier otro."""
+    from src.config import contacto  # noqa: PLC0415
+
+    buzon = contacto.CORREO_DERIVACION
+    out, encontrados = enmascarar_pii(f"manda copia a {buzon} y a juan.perez@ejemplo.cl")
+    assert buzon in out, out
+    assert "[CORREO]" in out, out
+    assert "juan.perez@ejemplo.cl" not in out, out
+    assert "correo" in encontrados

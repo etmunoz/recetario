@@ -3,7 +3,7 @@
 # Objetivo: Guardrails del coordinador: controles de entrada, salida y comunicación A2A.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261111 0730
-# Última modificación: 20261130 2150
+# Última modificación: 20261201 2159
 # --8<-- fin-encabezado-grupo
 
 """Guardrails del coordinador: controles de entrada, salida y comunicación A2A.
@@ -219,6 +219,21 @@ _PII: list[tuple[str, re.Pattern, str]] = [
 ]
 
 
+def _correos_propios() -> set[str]:
+    """Objetivo: las direcciones del PROYECTO, que no son dato personal de nadie.
+    Entradas: ninguna. Salida: set[str] en minúsculas.
+
+    Se leen del entorno en cada llamada, no al importar: el buzón se puede cambiar sin reiniciar.
+    Son la dirección publicada del servicio —su razón de ser es estar a la vista—, así que
+    enmascararlas no protege a nadie y rompe lo que está escrito."""
+    import os  # noqa: PLC0415
+
+    return {v.strip().lower() for v in (os.environ.get("CORREO_DERIVACION"),
+                                        os.environ.get("MAIL_FROM"),
+                                        os.environ.get("SMTP_USER"),
+                                        "recetario@etmk.cl") if v and v.strip()}
+
+
 def enmascarar_pii(texto: str) -> tuple[str, list[str]]:
     """Objetivo (DOC-G05/G08 · auditoría AUD-2E9A9EA757): enmascarar RUT, teléfono, correo y tarjeta.
     Entradas: texto (str). Salida: (texto_enmascarado (str), encontrados (list[str]) tipos hallados).
@@ -229,10 +244,26 @@ def enmascarar_pii(texto: str) -> tuple[str, list[str]]:
     `redactar_secretos`, que protege credenciales en la SALIDA; esto protege a las personas."""
     out = texto if isinstance(texto, str) else ("" if texto is None else str(texto))
     encontrados: list[str] = []
+    # El buzón del propio proyecto NO se enmascara. Medido el 2026-12-01 ejerciendo el kill switch:
+    # con el agente pausado, el sistema respondía «escribe a [CORREO]» — se borraba a sí mismo el
+    # canal de derivación (DOC-G14), y justo en el mensaje donde alguien necesita ayuda humana.
+    # Dos controles del mismo cambio chocando: enmascarar correos contra publicar un correo.
+    propios = _correos_propios()
+
+    def _enmascarar_correo(m: "re.Match") -> str:
+        return m.group(0) if m.group(0).strip().lower() in propios else "[CORREO]"
+
     for nombre, patron, marca in _PII:
-        if patron.search(out):
-            encontrados.append(nombre)
-            out = patron.sub(marca, out)
+        if not patron.search(out):
+            continue
+        if nombre == "correo":
+            nuevo_texto = patron.sub(_enmascarar_correo, out)
+            if nuevo_texto != out:          # solo cuenta como hallazgo si algo se enmascaró de verdad
+                encontrados.append(nombre)
+            out = nuevo_texto
+            continue
+        encontrados.append(nombre)
+        out = patron.sub(marca, out)
     return out, encontrados
 
 

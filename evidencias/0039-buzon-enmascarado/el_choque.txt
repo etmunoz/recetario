@@ -1,0 +1,82 @@
+=== DOC-G09 · EL KILL SWITCH, EJERCIDO CONTRA LA BASE REAL (2026-12-01) ===
+
+  El PM pauso `cocinachilena` desde /pausas y pregunto en el chat:
+
+    usuario: como se hace el pebre?
+    agente : El Agente de Cocina Chilena está pausado por un control de seguridad
+             y no está respondiendo consultas por ahora. Si necesitas ayuda,
+             escribe a [CORREO].
+
+  Traza del coordinador:
+    guardia_entrada -> supervisor -> agente_pausado -> guardia_salida
+    Origen: pausado
+
+  El kill switch FUNCIONA: el agente no se invoca y el coordinador deriva.
+
+=== PERO: EL SISTEMA SE BORRO SU PROPIO CANAL DE DERIVACION ===
+
+  «escribe a [CORREO]» — la direccion a la que hay que escribir, enmascarada.
+
+  Dos controles del MISMO cambio (PR 25) chocando:
+    · DOC-G05/G08 enmascara correos en la respuesta
+    · DOC-G14 publica un correo en la respuesta
+
+  Y choca justo en el mensaje donde alguien necesita ayuda humana: un agente
+  pausado es, por definicion, el momento en que el canal de derivacion importa.
+
+=== REPRODUCIDO ===
+
+  buzon configurado  : recetario@etmk.cl
+  antes de enmascarar: ... Si necesitas ayuda, escribe a recetario@etmk.cl.
+  despues            : ... Si necesitas ayuda, escribe a [CORREO].
+
+=== EL ARREGLO ===
+
+  La direccion del proyecto NO es dato personal de nadie: es el canal publicado
+  del servicio, y su razon de ser es estar a la vista. Se exime del enmascarado,
+  leyendo del entorno en cada llamada (CORREO_DERIVACION, MAIL_FROM, SMTP_USER)
+  para que cambiar el buzon no exija reiniciar.
+
+  La exencion es SOLO para esa direccion. En la misma frase, el correo de un
+  tercero se enmascara igual — si no, bastaria nombrar el buzon para colar
+  cualquier otro:
+
+    manda copia a recetario@etmk.cl y a juan.perez@ejemplo.cl
+      -> manda copia a recetario@etmk.cl y a [CORREO]
+
+  Y deja de contarse como hallazgo cuando no se enmascaro nada: antes la lista
+  de tipos encontrados decia «correo» aunque el texto saliera intacto.
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  Las dos pruebas nuevas, contra el codigo viejo: FALLAN las dos.
+
+=== EL CICLO COMPLETO, VERIFICADO ===
+
+  1. PAUSADO desde /pausas, con motivo:
+       usuario: como se hace el pebre?
+       agente : El Agente de Cocina Chilena está pausado por un control de
+                seguridad... escribe a [CORREO].
+       traza  : guardia_entrada -> supervisor -> agente_pausado -> guardia_salida
+       origen : pausado
+
+  2. REACTIVADO con motivo y acta del comite:
+       usuario: como se hace el pebre?
+       agente : [receta completa del pebre, 8 porciones]
+                + nota de ficha_proveedor sobre el aceite:
+                  «es un producto elaborado cuya formula decide la marca; es
+                   recomendable confirmar la ficha del proveedor si se sirve a
+                   alguien con alergia»
+                + aviso para celiacos sobre contaminacion cruzada
+       traza  : guardia_entrada -> supervisor -> agente_local -> guardia_salida
+       origen : local
+
+  El kill switch corta y levanta. Y en la respuesta de vuelta se ven funcionando
+  solas dos cosas de este mismo dia: el flag ficha_proveedor del catalogo y la
+  contencion de celiacos.
+
+=== LAS TRES VERIFICACIONES DE LA BITACORA 0036, CERRADAS ===
+
+  CAT-C2  celiacos    ✓ el agente dice «sin ingredientes con gluten» y da el aviso
+  DOC-G05 enmascarado ✓ [RUT] en la base de produccion
+  DOC-G09 kill switch ✓ corta, deriva y levanta con acta
