@@ -1,0 +1,53 @@
+=== LA SALIDA REAL CONTRA PRODUCCION (2026-12-01) ===
+
+  Store: PostgreSQL (durable)
+  Marcas que busca, derivadas del guardrail: [TARJETA], [RUT], [TELÉFONO], [CORREO]
+  ──────────────────────────────────────────────────────────────────
+    ✗ EN CLARO  [asistente] El Agente de Cocina Chilena está pausado...
+    ✓ enmascarado  [asistente] El Agente de Cocina Chilena está pausado...
+    ✓ enmascarado  [usuario] mi rut es [RUT], ¿qué me recomiendas para 10 personas?
+    ✓ enmascarado  [usuario] que pasa con el pedido de [RUT]
+  ──────────────────────────────────────────────────────────────────
+    ✗ FALLA — quedaron datos sin enmascarar:
+        [asistente] ['correo']: El Agente de Cocina Chilena está pausado...
+
+  El mensaje marcado EN CLARO contenia `recetario@etmk.cl` — la direccion
+  PUBLICADA del servicio, que el guardrail exime a proposito desde hace una hora.
+  No era una fuga: era el arreglo del PR 28 funcionando.
+
+=== LA CAUSA ===
+
+  _en_claro() recorria los PATRONES del guardrail:
+
+      return [tipo for tipo, patron, _ in guardrails._PII if patron.search(texto)]
+
+  Buena intuicion —derivar en vez de copiar— pero insuficiente: la exencion del
+  buzon propio no vive en los patrones, vive DENTRO de enmascarar_pii().
+
+  Deriv los INGREDIENTES de la funcion y reimplemente la receta.
+
+=== LO MEDIDO ===
+
+  mi herramienta dice EN CLARO : ['correo']
+  el guardrail lo enmascararia?: NO — esta eximido
+
+=== EL ARREGLO: COMPONER, NO IMITAR ===
+
+      _, encontrados = guardrails.enmascarar_pii(texto)
+      return encontrados
+
+  El texto guardado YA paso por el enmascarado. Si volver a pasarlo todavia
+  cambia algo, eso es una fuga de verdad. La propiedad se sostiene sola, sin que
+  la herramienta sepa nada de patrones ni de exenciones.
+
+  Casos, tras el arreglo:
+    el buzon propio    -> nada en claro
+    un tercero         -> ['correo']
+    un RUT suelto      -> ['rut']
+    ya enmascarado     -> nada en claro
+    texto limpio       -> nada en claro
+
+=== CONTROL DEL INSTRUMENTO ===
+
+  test_el_buzon_propio_no_se_reporta_como_dato_en_claro, contra la version vieja:
+    FALLA (correcto)

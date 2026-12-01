@@ -3,7 +3,7 @@
 # Objetivo: La herramienta que comprueba el enmascarado en la base real.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261201 0120
-# Última modificación: 20261201 0120
+# Última modificación: 20261201 2211
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de `tools/ver_pii_guardada.py`.
@@ -63,3 +63,38 @@ def test_un_texto_limpio_no_deja_marca_ni_hallazgo():
     texto = "¿cuánto cuesta un pastel de choclo para 12 personas?"
     assert not _en_claro(texto)
     assert not any(m in texto for m in _marcas())
+
+
+def test_el_buzon_propio_no_se_reporta_como_dato_en_claro():
+    """Falso positivo real, en la primera corrida contra producción (2026-12-01).
+
+    La herramienta marcó **✗ EN CLARO** el mensaje del agente pausado, porque contenía
+    `recetario@etmk.cl` — la dirección publicada del servicio, que el guardrail exime a propósito.
+
+    La causa: `_en_claro()` recorría los PATRONES del guardrail. Buena intuición, insuficiente — la
+    exención no vive en los patrones sino dentro de `enmascarar_pii()`. **Un verificador que
+    reimplementa la lógica que verifica se desincroniza de ella**, y éste lo hizo una hora después
+    de escribirse.
+
+    El arreglo es componer, no imitar: se le pregunta al guardrail."""
+    from src.config import contacto  # noqa: PLC0415
+
+    texto = (f"El Agente de Cocina Chilena está pausado por un control de seguridad. "
+             f"Si necesitas ayuda, escribe a {contacto.CORREO_DERIVACION}.")
+    assert not _en_claro(texto), (
+        "reporta como dato en claro el buzón publicado del servicio; "
+        "la exención vive en enmascarar_pii(), no en los patrones")
+
+
+def test_lo_que_el_guardrail_enmascararia_si_se_reporta():
+    """La otra mitad: si el guardrail todavía cambiaría el texto, es una fuga de verdad.
+
+    Es la propiedad que hace correcta la composición — el texto guardado YA pasó por el
+    enmascarado, así que cualquier cosa que un segundo paso siga cambiando es algo que se escapó."""
+    from src.coordinador import guardrails  # noqa: PLC0415
+
+    for texto in ("escríbeme a juan.perez@ejemplo.cl", "el rut es 12.345.678-5",
+                  "la tarjeta 4111 1111 1111 1111"):
+        esperado = guardrails.enmascarar_pii(texto)[1]
+        assert _en_claro(texto) == esperado, f"no coincide con el guardrail en {texto!r}"
+        assert esperado, "el guardrail no detectó nada: el caso no mide"
