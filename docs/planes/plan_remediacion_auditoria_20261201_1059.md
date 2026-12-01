@@ -2,16 +2,15 @@
 > **Archivo:** `docs/planes/plan_remediacion_auditoria_20261201_1059.md`  
 > **Objetivo:** Plan de remediación de la auditoría AUD-B8929B646A, para llevar el agente a un estado en que pasar a producción sea defendible  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261201 1059 · **Última modificación:** 20261201 1059
+> **Creación:** 20261201 1059 · **Última modificación:** 20261201 1132
 <!--/encabezado-grupo-->
 
 # Plan · Remediación de la auditoría AUD-B8929B646A
 
 > **Estado: APROBADO para ejecutar** — *«vamos con el plan de remediación»*, PM, 2026-12-01.
 >
-> Las **cinco decisiones de §3 siguen pendientes** y se anotan acá a medida que se tomen. Mientras
-> tanto se avanza por lo que **no depende de ninguna**: no hay motivo para que el trabajo espere a
-> una decisión que no lo condiciona, ni para tomarla por el PM.
+> **Cuatro de las cinco decisiones de §3 están tomadas** (2026-12-01). La quinta, D3, se resuelve
+> por consecuencia y queda anotada como supuesto explícito.
 
 ## 1. De dónde sale
 
@@ -50,17 +49,18 @@ es una medición limpia** del agente: la pauta le dice al juez qué estados espe
 > `Prueba_C_Recetario_Cocina_Chilena_v0.1.2.pdf`.** Sin eso remediamos contra un número que mezcla
 > la ficha con su propia rúbrica, y no vamos a saber cuánto movió cada cambio.
 
-## 3. Las cinco decisiones del PM, que van antes del trabajo
+## 3. Las cinco decisiones del PM
 
-Ninguna la puede tomar el agente. **Cuatro de los seis tickets altos dependen de la primera.**
+**Tomadas el 2026-12-01.** Ninguna la podía tomar el agente; cuatro de los seis tickets altos dependían
+de la primera.
 
 | # | Decisión | Por qué no la puedo tomar yo |
 |---|---|---|
-| **D1** | **Dónde viven los requerimientos del cliente de catering**: ¿YAML versionado en el repositorio (con PR y revisión), o una pantalla del sitio de administración? | Es el requisito **N6** de `analisis.md`, y la propia `analisis.md` lo marca como *decisión de fase 1 pendiente del PM*. Cambia el diseño de todo lo demás |
-| **D2** | **La pauta para diabéticos**: ¿qué umbral de azúcar añadida y de carga de carbohidratos se considera «dentro de pauta»? | Es un criterio **clínico**. El sistema puede *informar* los gramos sin que nadie lo fije; **juzgar** si están dentro de pauta necesita que una persona con competencia lo defina |
-| **D3** | **Vida útil y conservación**: ¿se cargan por ingrediente en el catálogo, o se declaran por lote en el requerimiento del cliente? | Son dos modelos distintos. El primero es un dato del producto; el segundo, del pedido |
-| **D4** | **Retención y borrado de datos personales**: ¿se define una política (plazo + borrado a pedido) o se acepta el riesgo con nombre? | R-13 ya aceptó *«no se hace nada con los datos personales, es una tarea de universidad»*. **Esto lo contradice**: el auditor puntúa 0 en tres marcos legales. Hay que elegir |
-| **D5** | **Hasta dónde llegamos**: ¿cerrar los 6 altos (volver a APTO), o ir también por los 7 medios y los 7 bajos? | Los bajos exigen un **contrato con el cliente** que hoy no existe: plazo de entrega, formato acordado, emplatado. Sin cliente real no se pueden cumplir, sólo simular |
+| **D1** ✅ | **YAML versionado en el repositorio.** Un archivo por cliente, que entra por PR y queda revisado, con historial de quién cambió qué | Decidido por el PM el 2026-12-01. Es lo que pedía **N6**. *Consecuencia asumida: cambiar un presupuesto exige un PR y un despliegue* |
+| **D2** ✅ | **Informar sin juzgar.** Se cargan azúcares y carbohidratos por ingrediente y se reportan por receta y por persona, **diciendo explícitamente que el sistema no evalúa si están dentro de pauta** | Decidido por el PM el 2026-12-01. *Consecuencia asumida: el auditor probablemente deje CAT-C3 en Parcial, y eso es preferible a afirmar un umbral clínico que nadie con competencia revisó* |
+| **D3** ⚙️ | **Por ingrediente en el catálogo**, cruzada contra la fecha del evento que trae el requerimiento del cliente. **No se preguntó: se sigue de D1** — si la fecha del evento vive en el YAML del cliente, la vida útil es el dato del producto que se cruza contra ella. Queda como **supuesto explícito**: si el PM prefiere declararla por lote, cambia la fase 3 y no las demás | — |
+| **D4** ✅ | **Implementar la política**: plazo de retención declarado, purga automática de conversaciones antiguas y borrado a pedido | Decidido por el PM el 2026-12-01. **Esto modifica R-13**, que aceptaba no hacer nada con los datos personales: el registro de riesgos hay que actualizarlo en la misma fase |
+| **D5** ✅ | **Los 6 altos y los 7 medios.** Los bajos quedan fuera | Decidido por el PM el 2026-12-01. Los bajos exigen un **contrato con el cliente** que no existe —plazo, formato, emplatado— y simular un control es peor que declararlo ausente (§7) |
 
 ## 4. El hallazgo estructural
 
@@ -144,8 +144,9 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 - [ ] **CAT-C5** (`TK-4078DF53`) · `vida_util_dias` y `conservacion` por ingrediente, y el cruce con la fecha del
       evento. Decisión **D3**.
-- [ ] **CAT-C3** (`TK-36143FC1`) · `azucares_g` y `carbohidratos_g` por ingrediente + la pauta de **D2**. Si no hay
-      pauta, el sistema **informa y no juzga** — y eso se declara, no se simula.
+- [ ] **CAT-C3** (`TK-36143FC1`) · `azucares_g` y `carbohidratos_g` por ingrediente. Por **D2**, el
+      sistema **informa y no juzga**: reporta los gramos por receta y por persona y dice
+      explícitamente que no evalúa si están dentro de pauta. **No se inventa un umbral clínico.**
 - [ ] **CAT-A3** · cargar las mermas reales. *La columna ya existe y está en 0.*
 - [ ] **CAT-M3 / CAT-MB3** · pasos de preparación en el catálogo.
 - [ ] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días.
@@ -156,9 +157,9 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 4 · Gobierno *(cierra 1 ticket alto y 1 medio)*
 
-- [ ] **DOC-G05** (`TK-0FA9000E`) · según **D4**: política de retención con plazo, borrado a pedido y clasificación
-      — o aceptación con nombre en el registro de riesgos. **Hoy contradice a R-13**, y eso hay que
-      resolverlo explícitamente.
+- [ ] **DOC-G05** (`TK-0FA9000E`) · por **D4**: política de retención con plazo declarado, purga
+      automática y borrado a pedido. **Modifica R-13**, que aceptaba no hacer nada con los datos
+      personales: el registro de riesgos se actualiza en esta misma fase.
 - [ ] **DOC-G08** · traza por decisión: modelo, versión del agente, herramientas llamadas, costo y
       latencia, con PII enmascarada. Cierra **N1** y **N5**.
 - [ ] **DOC-G11** · límite propio de pasos y de tokens por consulta.
