@@ -2,10 +2,10 @@
 > **Archivo:** `docs/manuales/manual_tecnico.md`  
 > **Objetivo:** Arquitectura técnica — Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261118 1300 · **Última modificación:** 20261130 1355
+> **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-11-30 — se documentó el esquema del catálogo (5 tablas) y las tres columnas de seguridad alimentaria de `ingredientes`.
+**Última revisión:** 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -86,12 +86,12 @@ flowchart TB
     subgraph APP["VPS web6 · servicios systemd · solo 127.0.0.1"]
       BFF["recetario-web · BFF (:8811)<br/>sesion PBKDF2+cookie, agrega X-API-Key y X-Usuario"]
       MONI["recetario-monitor (:8812)<br/>accesos 200/401, eventos, cuota Gemini"]
-      ADMI["recetario-admin (:8813)<br/>CRUD catalogo parametrico + claves /config · solo rol admin"]
-      API["recetario-api · FastAPI (:8810)<br/>API_KEY · unico acceso a los agentes"]
+      ADMI["recetario-admin (:8813)<br/>CRUD catalogo parametrico + claves /config + pausas · solo rol admin"]
+      API["recetario-api · FastAPI (:8810)<br/>API_KEY · unico acceso a los agentes<br/>enmascara RUT/telefono/correo/tarjeta"]
       FICHAS["recetario-fichas · vigilante de agent cards"]
       subgraph COORD["Coordinador · supervisor (StateGraph)"]
         GE2["guardia_entrada"] --> SUP2["enrutar (supervisor)"]
-        SUP2 --> CONS["consultar | sin_agente"] --> GS2["guardia_salida"]
+        SUP2 --> CONS["consultar | sin_agente<br/>(antes de invocar: kill switch)"] --> GS2["guardia_salida"]
       end
        subgraph LG["recetario-langgraph · A2A nativo (:2026) · 2 agentes"]
         A6["cocinachilena · recetas/costeo/nutricion"]
@@ -115,6 +115,7 @@ flowchart TB
       CFG["Config + estado Gemini (tablas config/estado)<br/>GOOGLE_API_KEY, API_KEY, SMTP_PASS, (REDIS_URL)"]
       REC["Catalogo de recetas (5 tablas: recetas, ingredientes, receta_items,<br/>ingrediente_componentes, ingrediente_sinonimos)<br/>sembrado desde el codigo; administrable por el sitio de administracion"]
       USR["Usuarios del login (tabla usuarios)<br/>PBKDF2; cache de solo lectura si PG cae"]
+      PAU["Kill switch (tabla pausas)<br/>motivo, usuario, acta; ultimo estado conocido si PG cae"]
     end
 
     subgraph EXT["Servicios externos"]
@@ -136,6 +137,8 @@ flowchart TB
     MONI --> CFG
     API -->|despacho correo| SMTP
     FICHAS -.re-aplica cards.-> LG
+    CONS -->|consulta antes de invocar| PAU
+    ADMI -->|pausar / reactivar| PAU
 ```
 
 > Convención del diagrama: líneas sólidas = flujo de petición/datos; línea punteada = proceso de
@@ -156,7 +159,7 @@ flowchart TB
 | Agentes A2A | `recetario-langgraph` | 2026 | `src/agente_cocinachilena/`, `src/agente_administrador/` | 2 grafos LangGraph (A2A nativo; en local por defecto `:2024`) |
 | Vigilante fichas | `recetario-fichas` | — | `tools/configurar_fichas.py` | Re-aplica las agent cards de `src/fichas.py` |
 | Memoria | — | — | `src/memoria/bd.py` | PostgreSQL primario (durable) + InMem fallback: conversaciones, allowlist, despachos, accesos, eventos, perfiles |
-| Config / Usuarios | — | — | `src/config/` | `ajustes.py` (tabla `config`), `bootstrap.py`, `usuarios.py` (tabla `usuarios`), `estado.py` (tabla `estado`) |
+| Config / Usuarios | — | — | `src/config/` | `ajustes.py` (tabla `config`), `bootstrap.py`, `usuarios.py` (tabla `usuarios`), `estado.py` (tabla `estado`), `pausa.py` (tabla `pausas`, kill switch), `contacto.py` (canal de derivación) |
 | RAG (infra reusable) | — | — | `src/rag/` | API `cargar/buscar/disponible`; backend local InMemoryVectorStore o Redis. **CONSERVADO, sin agente aún** |
 
 ### El catálogo de recetas, y por qué su esquema no es un detalle
@@ -166,7 +169,7 @@ flowchart TB
 | Tabla | Qué guarda |
 |---|---|
 | `recetas` | nombre (clave), porciones base, descripción |
-| `ingredientes` | nombre (clave), unidad, precio CLP, kcal, grupo, aptitudes, **`alergenos`**, **`alergenos_estado`**, **`ficha_proveedor`** |
+| `ingredientes` | nombre (clave), unidad, precio CLP, kcal, grupo, aptitudes, **`alergenos`**, **`alergenos_estado`**, **`ficha_proveedor`**, `merma` (fracción 0 a 0,95; parte en 0) |
 | `receta_items` | qué cantidad de qué ingrediente lleva cada receta |
 | `ingrediente_componentes` | un ingrediente **se compone** de otros, y hereda sus alérgenos (E3) |
 | `ingrediente_sinonimos` | nombre comercial o regional → ingrediente del catálogo (E4) |
@@ -188,6 +191,17 @@ hecho para que no se puedan confundir tres preguntas distintas:
 **La herencia de `ingrediente_componentes` propaga la incertidumbre hacia arriba**: un compuesto con
 un componente en `sin_dato` queda él mismo en `sin_dato`. Lo contrario habría vuelto a convertir el
 desconocimiento en seguridad, un nivel más abajo y más difícil de ver. Es a prueba de ciclos.
+
+**`merma` (CAT-A3)** — la cantidad de `receta_items` es **neta**; el costeo paga la **bruta**,
+`neta / (1 − merma)`. Parte en 0 para todos: la semilla no inventa mermas, las carga quien
+administra. Con merma 0 el costo es el de siempre, y `costear_receta` lo dice (`nota_merma`).
+
+**«Sin gluten» es composición, no cocina (CAT-C2).** `clasificar()` decide `sin_gluten` solo por
+los ingredientes y sus componentes; la contaminación cruzada no está modelada. Por eso toda salida
+con `sin_gluten = si` —y toda recomendación «sin gluten»— lleva `aviso_celiacos`, y
+`guardar_receta()` rechaza una descripción que prometa aptitud para celíacos.
+`_corregir_descripciones()` lleva al catálogo ya poblado la descripción corregida de la semilla,
+solo si nadie la editó.
 
 **Quien cambie este esquema** lee primero **R-11** en [`manual_riesgos.md`](manual_riesgos.md): es el
 único riesgo del registro cuyo daño es físico.
@@ -218,6 +232,12 @@ desconocimiento en seguridad, un nivel más abajo y más difícil de ver. Es a p
 - Gateway con `API_KEY` (único acceso a agentes); agentes y gateway solo en `127.0.0.1`.
 - BFF con login multiusuario (PBKDF2 + cookie `HttpOnly+SameSite=Lax+Secure`, anti-fuerza-bruta).
 - Guardrails de entrada/salida en el coordinador; la respuesta de un agente es **dato**, no instrucción.
+- **Datos personales:** el gateway enmascara RUT, teléfono, correo y tarjeta de la pregunta **antes** de
+  guardarla y de pasarla al coordinador (no llegan a `conversaciones`, a los checkpoints ni a Gemini), y
+  de la respuesta antes de guardarla (`guardrails.enmascarar_pii`).
+- **Kill switch por agente** (`src/config/pausa.py`): `consultar` no invoca a un agente pausado. Pausa
+  un admin con motivo en `/pausas`; reactiva un admin con motivo y acta del comité. Pausa de emergencia
+  independiente de la base: `AGENTES_PAUSADOS`. Si PostgreSQL cae, decide el último estado leído.
 - Secretos fuera del repo (`.env`/`/etc/recetario.env` o el config store); correo solo a la allowlist.
 - Publicación con **SSL Let's Encrypt + Force-HTTPS + HSTS**; el backend (langgraph, api) escucha solo en
   `127.0.0.1`.

@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_agentes.md`  
 > **Objetivo:** Manual de agentes — qué puede disparar el modelo y qué no  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2350 · **Última modificación:** 20261130 1345
+> **Creación:** 20261129 2350 · **Última modificación:** 20261130 2220
 <!--/encabezado-grupo-->
 
 # Manual de agentes — Recetario para Servicios de Catering
@@ -12,7 +12,7 @@
 **Audiencia:** quien necesita saber **qué acciones puede desencadenar el modelo de lenguaje** — para evaluarlo, para auditarlo, o antes de agregarle una capacidad nueva.
 **Contesta:** ¿qué puede hacer el modelo en este sistema, qué no puede, y qué lo impide?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-11-29 — primera versión. Cubre el hueco que el diagnóstico de adopción marcó: *«no está declarado qué puede disparar el modelo»*.
+**Última actualización:** 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: aviso de contaminación cruzada, merma en el costeo, kill switch y enmascarado de datos personales. Antes: 2026-11-29, primera versión. Cubre el hueco que el diagnóstico de adopción marcó: *«no está declarado qué puede disparar el modelo»*.
 
 ---
 
@@ -54,9 +54,9 @@ escribe.
 | Herramienta | Qué hace | Efecto |
 |---|---|---|
 | `listar_recetas()` | lista el catálogo | **lee** |
-| `ver_receta(nombre)` | una receta con sus ingredientes **y sus alérgenos** (desde 2026-11-30) | **lee** |
-| `costear_receta(nombre, personas)` | costo por ingrediente, total y por persona en CLP | **lee** |
-| `recomendar_recetas(restriccion, personas)` | filtra por vegetariano, vegano, sin gluten, económica. Devuelve `recetas` **y `no_confirmables` aparte** | **lee** |
+| `ver_receta(nombre)` | una receta con sus ingredientes **y sus alérgenos** (desde 2026-11-30); si es sin gluten, trae `aviso_celiacos` | **lee** |
+| `costear_receta(nombre, personas)` | costo por ingrediente, total y por persona en CLP, sobre la cantidad **bruta** (con merma); `nota_merma` si no hay merma declarada | **lee** |
+| `recomendar_recetas(restriccion, personas)` | filtra por vegetariano, vegano, sin gluten, económica. Devuelve `recetas` **y `no_confirmables` aparte**; para «sin gluten», además `aviso_celiacos` | **lee** |
 | `info_nutricional(nombre, personas)` | estimación en kcal | **lee** |
 
 ### `administrador` — cinco herramientas
@@ -120,6 +120,32 @@ del lado del servidor.
 Constitución §6: *«el sistema nunca presenta como cierto algo que no puede respaldar con su
 catálogo»*. Fuera del catálogo, **dice que no sabe y escala a una persona** (§5). Las recetas, los
 precios y los datos nutricionales salen de las tablas, no del modelo.
+
+### «Sin gluten» no es «apto para celíacos»
+
+Desde la auditoría AUD-2E9A9EA757 (CAT-C2). El catálogo sabe la **composición**; la contaminación
+cruzada en la cocina no se evalúa. Toda respuesta «sin gluten» lleva `aviso_celiacos`, el prompt
+prohíbe afirmar aptitud para celíacos y el sitio de administración rechaza una descripción que la
+prometa.
+
+### Kill switch
+
+Antes de invocar a un agente, `consultar` revisa si está **pausado** (`src/config/pausa.py`). Si lo
+está, no lo llama: responde que está pausado y deriva a una persona. Pausa un usuario con rol admin
+desde `/pausas` del administrador, con **motivo**; reactiva solo un admin, con **motivo y referencia al
+acta del comité**. Todo queda en `eventos`. El modelo **no** puede pausar ni reactivar nada.
+
+### Datos personales: el modelo no los ve
+
+El gateway enmascara RUT, teléfono, correo y número de tarjeta **antes** de pasar la pregunta al
+coordinador. El modelo recibe `[RUT]`, `[TELÉFONO]`, `[CORREO]` o `[TARJETA]`: ninguna receta los
+necesita, y así no llegan al proveedor del modelo ni quedan guardados.
+
+### Derivación a una persona
+
+Si el agente de cocina no puede responder con el catálogo, ofrece escribir al buzón del proyecto
+(`CORREO_DERIVACION`, ver `src/config/contacto.py`). El saludo del chat lo dice desde el comienzo,
+junto con que el asistente es un sistema con inteligencia artificial.
 
 ### Nada fuera de lo pedido
 

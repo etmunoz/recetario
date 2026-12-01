@@ -2,7 +2,7 @@
 > **Archivo:** `docs/reglas/reglas_desarrollo.md`
 > **Objetivo:** Reglas de desarrollo del Recetario — documento normativo del repositorio
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261129 2300 · **Última modificación:** 20261129 2300
+> **Creación:** 20261129 2300 · **Última modificación:** 20261130 2245
 <!--/encabezado-grupo-->
 
 # 📐 Reglas de Desarrollo — `Recetario para Servicios de Catering`
@@ -109,7 +109,7 @@ suite. Cuando se agreguen, entran a `.githooks/comprobaciones` **y a esta secci�
 | `src/api/` | Gateway FastAPI (`:8810`). **Único** acceso a los agentes, protegido por `API_KEY` |
 | `src/canales/` | `web.py` (chat+voz, `:8811`), `monitor.py` (`:8812`), `admin.py` (`:8813`), `sesion.py` (login común), `correo.py`, `grafo_imagen.py` |
 | `src/memoria/` | `almacen.py` (motor PostgreSQL + fallback volátil) y `bd.py` (memoria conversacional) |
-| `src/config/` | `ajustes.py`, `estado.py`, `usuarios.py`, `bootstrap.py` |
+| `src/config/` | `ajustes.py`, `estado.py`, `usuarios.py`, `bootstrap.py`, `pausa.py` (kill switch), `contacto.py` (canal de derivación) |
 | `src/rag/` | Infraestructura RAG. **Conservada, sin agente que la use** |
 | `src/integraciones/` | Adaptador MCP. **Conservado, sin agente que lo use** |
 | `src/fichas.py` | Las *agent cards* que publica `langgraph` |
@@ -170,9 +170,11 @@ operación principal. Los agentes se llaman `agente_<funcionalidad>`, y ese nomb
 
 ### 4.4. Tamaño de archivo
 
-Partición a evaluar cerca de las **500 líneas**, deuda activa por encima de **1.000**. Hoy **tres** archivos
-pasan el umbral: `src/canales/admin.py` (594), `src/agente_cocinachilena/bd_recetas.py` (579) y
-`src/canales/web.py` (528). Ninguno llega a deuda activa. Se
+Partición a evaluar cerca de las **500 líneas**, deuda activa por encima de **1.000**. Medido el
+2026-11-30 (`wc -l`): `src/agente_cocinachilena/bd_recetas.py` (**1.238: deuda activa**; ya tenía 1.146
+antes del registro 0036 y esta tabla seguía diciendo 579), `src/canales/admin.py` (704) y
+`src/canales/web.py` (520). El candidato natural de `bd_recetas.py` es separar la **semilla** (los
+diccionarios, más de la mitad del archivo) de la **lógica**. Se
 extrae por responsabilidad cohesiva, nunca partiendo por tamaño, y se valida con la suite antes y
 después.
 

@@ -2,7 +2,7 @@
 > **Archivo:** `docs/roadmap.md`
 > **Objetivo:** Hoja de ruta del Recetario — hacia dónde va el sistema, con el motivo y quién lo pidió
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
-> **Creación:** 20261130 0030 · **Última modificación:** 20261130 1500
+> **Creación:** 20261130 0030 · **Última modificación:** 20261130 2230
 <!--/encabezado-grupo-->
 
 # Hoja de ruta — `Recetario para Servicios de Catering`
@@ -66,7 +66,9 @@ convertida en plan —y queda enlazada acá— o descartada con motivo. No hay u
 
 - **Qué:** traza estructurada por consulta (id único, identidad del agente, prompt, respuesta,
   herramientas, tokens, latencia, versión del código) hacia un destino que el auditor consuma;
-  **kill switch** consultable antes de actuar; enmascarado de PII; dueño del agente declarado.
+  ~~kill switch consultable antes de actuar~~ (hecho el 2026-11-30, registro 0036); enmascarado de
+  PII (RUT, teléfono, correo y tarjeta hechos el 2026-11-30; **nombres pendientes**); vía para que el
+  **auditor** pause; dueño del agente declarado.
 - **Por qué:** el auditor observa por trazas y su única acción sobre los agentes es el kill switch. Sin
   esto, el recetario no es auditable aunque tuviera todos los datos.
 - **Quién lo pidió:** el punto 6 · Ezequiel, 2026-11-29.
@@ -131,6 +133,7 @@ convertida en plan —y queda enlazada acá— o descartada con motivo. No hay u
 | Buzón propio `recetario@etmk.cl` | registro 0003 | 2026-11-29 |
 | Rebrand del `administrador` y del prompt de `cocinachilena` | registro 0007 | 2026-11-29 |
 | Un solo usuario y clave para las tres aplicaciones | registro 0003 | 2026-11-29 |
+| Remediación de AUD-2E9A9EA757: contención de celíacos, merma en el costeo, kill switch, enmascarado de PII, saludo que declara la IA y canal de derivación | registro 0036 | 2026-11-30 |
 
 ## Descartado
 

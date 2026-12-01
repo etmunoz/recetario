@@ -1,0 +1,31 @@
+EVIDENCIA · Registro 0036 — pruebas nuevas, una por una
+Capturada: 2026-11-30 21:21 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux), clon de etmunoz/recetario, rama remediacion-auditoria-aud-2e9a9ea757
+Comando:   uv run --no-sync python -m pytest -v tests/test_celiacos_y_merma.py tests/test_pausa.py tests/test_pii_y_transparencia.py
+Qué prueba: cada control nuevo tiene su prueba y pasa
+---------------------------------------------------------------
+tests/test_celiacos_y_merma.py::test_ninguna_descripcion_de_la_semilla_promete_aptitud_para_celiacos PASSED [  4%]
+tests/test_celiacos_y_merma.py::test_ninguna_descripcion_del_catalogo_sembrado_promete_aptitud PASSED [  8%]
+tests/test_celiacos_y_merma.py::test_toda_receta_sin_gluten_trae_el_aviso_de_contaminacion_cruzada PASSED [ 12%]
+tests/test_celiacos_y_merma.py::test_una_receta_con_gluten_no_lleva_el_aviso PASSED [ 16%]
+tests/test_celiacos_y_merma.py::test_el_aviso_dice_que_la_cocina_no_se_evalua PASSED [ 20%]
+tests/test_celiacos_y_merma.py::test_el_administrador_no_puede_escribir_una_promesa_para_celiacos PASSED [ 24%]
+tests/test_celiacos_y_merma.py::test_un_catalogo_ya_poblado_recibe_la_descripcion_corregida PASSED [ 28%]
+tests/test_celiacos_y_merma.py::test_la_correccion_respeta_una_descripcion_editada_por_una_persona PASSED [ 32%]
+tests/test_celiacos_y_merma.py::test_el_prompt_prohibe_afirmar_aptitud_para_celiacos PASSED [ 36%]
+tests/test_celiacos_y_merma.py::test_sin_merma_declarada_el_costo_no_cambia_y_se_dice PASSED [ 40%]
+tests/test_celiacos_y_merma.py::test_la_merma_sube_el_costo_por_la_cantidad_bruta PASSED [ 44%]
+tests/test_celiacos_y_merma.py::test_guardar_sin_merma_no_la_borra PASSED [ 48%]
+tests/test_celiacos_y_merma.py::test_la_merma_fuera_de_rango_se_rechaza PASSED [ 52%]
+tests/test_pausa.py::test_sin_registro_el_agente_esta_activo PASSED      [ 56%]
+tests/test_pausa.py::test_pausar_exige_motivo PASSED                     [ 60%]
+tests/test_pausa.py::test_pausar_y_reactivar_con_acta PASSED             [ 64%]
+tests/test_pausa.py::test_un_agente_desconocido_no_se_registra PASSED    [ 68%]
+tests/test_pausa.py::test_la_pausa_por_entorno_no_depende_de_la_base PASSED [ 72%]
+tests/test_pausa.py::test_si_la_base_cae_manda_el_ultimo_estado_conocido PASSED [ 76%]
+tests/test_pausa.py::test_el_coordinador_no_invoca_a_un_agente_pausado PASSED [ 80%]
+tests/test_pii_y_transparencia.py::test_enmascara_rut_telefono_correo_y_tarjeta PASSED [ 84%]
+tests/test_pii_y_transparencia.py::test_variantes_de_rut_y_telefono PASSED [ 88%]
+tests/test_pii_y_transparencia.py::test_no_toca_cantidades_ni_precios PASSED [ 92%]
+tests/test_pii_y_transparencia.py::test_el_gateway_no_guarda_ni_reenvia_datos_personales PASSED [ 96%]
+tests/test_pii_y_transparencia.py::test_el_saludo_dice_que_es_ia_y_ofrece_una_persona PASSED [100%]
+============================== 25 passed in 0.69s ==============================

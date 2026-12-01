@@ -1,0 +1,6 @@
+EVIDENCIA · Registro 0036 — recuento del análisis de brecha
+Capturada: 2026-11-30 21:21 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux), clon de etmunoz/recetario, rama remediacion-auditoria-aud-2e9a9ea757
+Comando:   grep -c '| ✅ |' analisis.md ; grep -c '| 🟡 |' analisis.md ; grep -c '| ❌ |' analisis.md
+Qué prueba: el resumen 11 / 10 / 18 (= 39) coincide con las filas de las tablas
+---------------------------------------------------------------
+✅ 11  🟡 10  ❌ 18

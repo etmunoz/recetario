@@ -3,7 +3,7 @@
 # Objetivo: Coordinador · un SUPERVISOR que enruta la pregunta al agente remoto que corresponde.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 1933
-# Última modificación: 20261129 1609
+# Última modificación: 20261130 2140
 # --8<-- fin-encabezado-grupo
 
 """Coordinador · un SUPERVISOR que enruta la pregunta al agente remoto que corresponde.
@@ -36,6 +36,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from src.config import pausa
+from src.config.contacto import CORREO_DERIVACION
 from src.coordinador import a2a, auth, guardrails
 from src.coordinador.catalogo import construir_catalogo, texto_catalogo
 from src.coordinador.prompts import SYSTEM_SUPERVISOR
@@ -60,7 +62,8 @@ class Decision(BaseModel):
 class Estado(TypedDict):
     """Objetivo: estado del grafo coordinador. Campos: messages (conversación), elegido (agente),
     motivo, respuesta final, bloqueado (lo frenó el guardrail de entrada), ruta (pasos recorridos:
-    guardia_entrada/supervisor/agente_local/agente_remoto/agente_no_disponible/sin_agente)."""
+    guardia_entrada/supervisor/agente_local/agente_remoto/agente_no_disponible/agente_pausado/
+    sin_agente)."""
 
     messages: Annotated[list, operator.add]
     elegido: str
@@ -216,6 +219,14 @@ def consultar(estado: Estado, config: RunnableConfig) -> dict:
     if not autorizado:
         guardrails.registrar_evento("autorizacion", "BLOCK", elegido.nombre, str(elegido.graph), motivo_auth)
         return {"respuesta": f"No estás autorizado a consultar a {elegido.nombre}.", "ruta": ["no_autorizado"]}
+    # Kill switch (DOC-G09): un agente pausado no se invoca. Va después de autorizar y ANTES de gastar
+    # el modelo o abrir la conexión A2A: la pausa tiene que frenar en segundos, no después de responder.
+    if pausa.esta_pausado(elegido.graph):
+        guardrails.registrar_evento("pausa", "BLOCK", elegido.nombre, str(elegido.graph), "kill switch activo")
+        return {"respuesta": (f"El {elegido.nombre} está pausado por un control de seguridad y no está "
+                              "respondiendo consultas por ahora. Si necesitas ayuda, escribe a "
+                              f"{CORREO_DERIVACION}."),
+                "origen": "pausado", "ruta": ["agente_pausado"]}
     thread = (config or {}).get("configurable", {}).get("thread_id") or "sin-hilo"
     clave = (thread, elegido.nombre)
     _ctx.setdefault(clave, a2a.nuevo_context_id())

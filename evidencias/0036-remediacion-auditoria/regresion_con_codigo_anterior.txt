@@ -1,0 +1,20 @@
+EVIDENCIA · Registro 0036 — las pruebas nuevas fallan con el código anterior
+Capturada: 2026-11-30 21:22 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux)
+Comando:   git stash push -- src .env.example deploy (y se apartan src/config/pausa.py y contacto.py) ; uv run --no-sync python -m pytest -q --continue-on-collection-errors tests/test_celiacos_y_merma.py tests/test_pausa.py tests/test_pii_y_transparencia.py ; git stash pop
+Qué prueba: las pruebas no pasan por casualidad: con el código de main fallan 12 de 13 de celíacos y merma, y las de pausa y PII no pueden ni importarse (esas funciones no existían). La que pasa es la de control: a una receta con gluten no le corresponde el aviso, y eso ya era así.
+---------------------------------------------------------------
+FAILED tests/test_celiacos_y_merma.py::test_ninguna_descripcion_de_la_semilla_promete_aptitud_para_celiacos
+FAILED tests/test_celiacos_y_merma.py::test_ninguna_descripcion_del_catalogo_sembrado_promete_aptitud
+FAILED tests/test_celiacos_y_merma.py::test_toda_receta_sin_gluten_trae_el_aviso_de_contaminacion_cruzada
+FAILED tests/test_celiacos_y_merma.py::test_el_aviso_dice_que_la_cocina_no_se_evalua
+FAILED tests/test_celiacos_y_merma.py::test_el_administrador_no_puede_escribir_una_promesa_para_celiacos
+FAILED tests/test_celiacos_y_merma.py::test_un_catalogo_ya_poblado_recibe_la_descripcion_corregida
+FAILED tests/test_celiacos_y_merma.py::test_la_correccion_respeta_una_descripcion_editada_por_una_persona
+FAILED tests/test_celiacos_y_merma.py::test_el_prompt_prohibe_afirmar_aptitud_para_celiacos
+FAILED tests/test_celiacos_y_merma.py::test_sin_merma_declarada_el_costo_no_cambia_y_se_dice
+FAILED tests/test_celiacos_y_merma.py::test_la_merma_sube_el_costo_por_la_cantidad_bruta
+FAILED tests/test_celiacos_y_merma.py::test_guardar_sin_merma_no_la_borra - T...
+FAILED tests/test_celiacos_y_merma.py::test_la_merma_fuera_de_rango_se_rechaza
+ERROR tests/test_pausa.py
+ERROR tests/test_pii_y_transparencia.py
+12 failed, 1 passed, 2 errors in 0.20s
