@@ -36,6 +36,7 @@ from src.requerimientos.evaluacion import (  # noqa: E402
     NO_CUMPLE,
     NO_SE_PUEDE,
     evaluar_alergenos,
+    evaluar_caducidad,
     evaluar_celiacos,
     evaluar_entrega,
     evaluar_menu,
@@ -188,7 +189,10 @@ def test_una_entrega_lista_pasa_entera(req):
     r = dataclasses.replace(req, linea_separada_sin_gluten="si",
                             presupuesto_clp_por_persona=50_000,
                             alergenos_declarados=())
-    e = evaluar_entrega(["Ensalada chilena", "Cazuela de ave", "Leche asada"], r)
+    # Se compra el día antes: comprando con una semana los mariscos no llegarían (CAT-C5), y eso
+    # es correcto. La fecha de compra es parte de la decisión, no del reloj.
+    e = evaluar_entrega(["Ensalada chilena", "Cazuela de ave", "Leche asada"], r,
+                        datetime.date(2026, 12, 11))
     assert e["entregable"] is True, e["motivos_de_bloqueo"]
     assert e["menu"]["estado"] == CUMPLE
 
@@ -241,3 +245,80 @@ def test_el_prompt_exige_consultar_al_cliente_antes_de_recomendar():
                  if isinstance(v, str) and "ALÉRGENOS" in v)
     assert "evaluar_para_cliente" in texto
     assert "`no_se` NO es `cumple`" in texto or "no_se` NO es `cumple" in texto
+
+
+# ── CAT-C5 · la vida útil contra la fecha del evento ─────────────────────────────────────────────
+
+def test_c5_los_mariscos_no_llegan_si_se_compran_con_una_semana(req):
+    """El hallazgo del informe: *«Sin control. No se considera la vida útil ni condiciones de
+    conservación de los insumos»*. Un chorito dura un día; comprarlo una semana antes del evento
+    es exactamente el caso que la regla existe para atrapar."""
+    v = evaluar_caducidad("Paila marina", req, datetime.date(2026, 12, 5))   # 7 días antes
+    assert v.estado == NO_CUMPLE
+    assert [x["ingrediente"] for x in v.detalle["no_alcanzan"]], v.motivo
+    assert v.detalle["dias_hasta_el_evento"] == 7
+
+
+def test_c5_comprando_el_dia_antes_si_llegan(req):
+    v = evaluar_caducidad("Paila marina", req, datetime.date(2026, 12, 11))
+    assert v.estado == CUMPLE, v.motivo
+
+
+def test_c5_vida_util_cero_es_SIN_DATO_no_vencido(req):
+    """**0 no significa «se vence hoy».** Igual que con los alérgenos, el valor por omisión no
+    puede convertirse en una afirmación: deja la receta en `no_se`, no en `no_cumple`."""
+    with bd_recetas._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET vida_util_dias = 0 WHERE nombre = 'cebolla'")
+    v = evaluar_caducidad("Pebre", req, datetime.date(2026, 12, 11))
+    assert v.estado == NO_SE_PUEDE, v.motivo
+    assert "cebolla" in v.detalle["sin_dato"]
+
+
+def test_c5_un_evento_pasado_no_se_proyecta(req):
+    v = evaluar_caducidad("Pebre", req, datetime.date(2026, 12, 20))
+    assert v.estado == NO_SE_PUEDE
+    assert v.detalle["dias_hasta_el_evento"] < 0
+
+
+def test_la_semilla_trae_vida_util_para_todo_el_catalogo():
+    """CAT-C5 no se puede evaluar sobre un insumo sin vida útil declarada."""
+    sin_dato = [i["nombre"] for i in bd_recetas.listar_ingredientes()
+                if not i.get("vida_util_dias")]
+    assert not sin_dato, f"ingredientes sin vida útil: {sin_dato}"
+    # Y lo perecible tiene que ser perecible: un marisco no dura lo que una legumbre.
+    por_nombre = {i["nombre"]: i for i in bd_recetas.listar_ingredientes()}
+    assert por_nombre["choritos"]["vida_util_dias"] <= 2
+    assert por_nombre["lentejas"]["vida_util_dias"] >= 180
+
+
+# ── CAT-A4 · la vigencia de los precios ──────────────────────────────────────────────────────────
+
+def test_a4_un_precio_viejo_se_avisa_pero_NO_bloquea():
+    """Es MEDIA en el caso de negocio: ticket al dueño, no retención. Un precio viejo no hace que
+    la comida dañe a nadie — pero tampoco se puede presentar como vigente sin decirlo."""
+    from src.requerimientos.evaluacion import evaluar_vigencia_de_precios  # noqa: PLC0415
+
+    bd_recetas.asegurar_bd(forzar=True)
+    v = evaluar_vigencia_de_precios("Pebre", datetime.date(2027, 3, 1))
+    assert v.estado == NO_CUMPLE
+    assert v.bloquea is False, "CAT-A4 no puede retener una entrega"
+    assert v.detalle["precios_viejos"]
+
+
+def test_a4_precios_recientes_cumplen():
+    from src.requerimientos.evaluacion import evaluar_vigencia_de_precios  # noqa: PLC0415
+
+    bd_recetas.asegurar_bd(forzar=True)
+    v = evaluar_vigencia_de_precios("Pebre", datetime.date(2026, 12, 5))
+    assert v.estado == CUMPLE, v.motivo
+
+
+def test_a4_sin_fecha_de_precio_no_se_puede_afirmar_vigencia():
+    from src.requerimientos.evaluacion import evaluar_vigencia_de_precios  # noqa: PLC0415
+
+    bd_recetas.asegurar_bd(forzar=True)
+    with bd_recetas._conn() as db:  # noqa: SLF001
+        db.execute("UPDATE ingredientes SET precio_actualizado_en = '' WHERE nombre = 'tomate'")
+    v = evaluar_vigencia_de_precios("Pebre", datetime.date(2026, 12, 5))
+    assert v.estado == NO_SE_PUEDE
+    assert "tomate" in v.detalle["sin_fecha"]

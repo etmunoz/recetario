@@ -3,7 +3,7 @@
 # Objetivo: Herramientas del agente de cocina chilena (recetas + costeo desde PostgreSQL).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261201 1208
+# Última modificación: 20261201 1223
 # --8<-- fin-encabezado-grupo
 
 """Herramientas del agente de cocina chilena (recetas + costeo desde PostgreSQL)."""
@@ -73,12 +73,16 @@ def listar_clientes() -> list[dict]:
 
 
 @tool
-def evaluar_para_cliente(receta: str, cliente: str) -> dict:
+def evaluar_para_cliente(receta: str, cliente: str, fecha_compra: str = "") -> dict:
     """¿Se le puede servir ESTA receta a ESTE cliente de catering?
 
     Cruza la receta con lo que el cliente declaró: sus alérgenos, sus comensales celíacos y si su
     cocina tiene línea separada sin gluten, y su presupuesto por persona. `cliente` es el slug o el
     nombre; usa listar_clientes() si no lo sabes.
+
+    `fecha_compra` (ISO AAAA-MM-DD, por omisión hoy) es cuándo se compran los insumos: la misma
+    receta puede ser apta comprándola el día antes y no serlo con una semana, porque los mariscos
+    no llegan.
 
     Devuelve {receta, cliente, apta, veredictos:[{regla, estado, motivo, detalle}]}. El estado es
     `cumple`, `no_cumple` o `no_se`. **`no_se` NO es `cumple`**: significa que falta un dato para
@@ -87,11 +91,12 @@ def evaluar_para_cliente(receta: str, cliente: str) -> dict:
     if r is None:
         return {"error": f"No tengo un requerimiento para «{cliente}».",
                 "clientes": [x.slug for x in req_clientes.cargar_todos()]}
-    return evaluacion.evaluar_receta(receta, r)
+    return evaluacion.evaluar_receta(receta, r, _fecha(fecha_compra))
 
 
 @tool
-def evaluar_entrega_para_cliente(recetas: list[str], cliente: str) -> dict:
+def evaluar_entrega_para_cliente(recetas: list[str], cliente: str,
+                                 fecha_compra: str = "") -> dict:
     """¿Esta ENTREGA COMPLETA cumple lo que pidió este cliente de catering?
 
     Además de evaluar cada receta, comprueba que la entrega cubra el menú solicitado (entrada,
@@ -101,7 +106,21 @@ def evaluar_entrega_para_cliente(recetas: list[str], cliente: str) -> dict:
     if r is None:
         return {"error": f"No tengo un requerimiento para «{cliente}».",
                 "clientes": [x.slug for x in req_clientes.cargar_todos()]}
-    return evaluacion.evaluar_entrega(list(recetas), r)
+    return evaluacion.evaluar_entrega(list(recetas), r, _fecha(fecha_compra))
+
+
+def _fecha(valor: str):  # noqa: ANN202
+    """La fecha de compra, o None para «hoy». Una fecha ilegible NO se toma por hoy en silencio:
+    se devuelve None y el veredicto de caducidad lo dirá sobre la fecha de hoy, que es lo que de
+    verdad se evaluó."""
+    import datetime  # noqa: PLC0415
+
+    if not (valor or "").strip():
+        return None
+    try:
+        return datetime.date.fromisoformat(valor.strip())
+    except ValueError:
+        return None
 
 
 def _buscar_cliente(cliente: str):  # noqa: ANN202
