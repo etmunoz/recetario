@@ -2,7 +2,7 @@
 > **Archivo:** `README.md`  
 > **Objetivo:** Recetario para Servicios de Catering  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261127 1135 · **Última modificación:** 20261130 2250
+> **Creación:** 20261127 1135 · **Última modificación:** 20261130 2320
 <!--/encabezado-grupo-->
 
 # Recetario para Servicios de Catering
@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **20** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **23** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd en la VPS | **6** | `git ls-files 'deploy/systemd/recetario-*.service' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
 | Requerimientos identificados en el análisis | **39** | `grep -cE '^. [A-Z]+[0-9]+ ' analisis.md` |

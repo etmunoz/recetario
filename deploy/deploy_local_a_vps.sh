@@ -30,6 +30,9 @@ EXCLUIR=(
   "prompts_ejecutados" "resultados" "evidencias"
   "credenciales"
   ".langgraph_api" ".pytest_cache"
+  # work/ se versiona (material del taller: casos, pautas, informes del auditor) pero NO se
+  # despliega: no es codigo ni dato del servicio. Decision del PM, registro 0041.
+  "work"
 )
 
 # ¿La ruta la excluye el rsync? Replica la semantica de patron sin anclar: coincide si CUALQUIER

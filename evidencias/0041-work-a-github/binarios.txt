@@ -1,0 +1,33 @@
+EVIDENCIA · Registro 0041 — los binarios de work/ son binarios e idénticos al original
+Capturada: 2026-11-30 22:54 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux)
+Comando:   git check-attr text -- work/*.pdf work/*.pptx ; cmp contra la copia traída del computador del PM
+Qué prueba: tras declarar *.pdf y *.pptx binarios, git ya no los trata como texto, y ningún byte cambió
+---------------------------------------------------------------
+work/Agente_Auditor_Arquitectura_v1.1 (1).pdf: text: unset
+work/Informe_Auditoria_g1_prueba01.pdf: text: unset
+work/Informe_Auditoria_g1_prueba02.pdf: text: unset
+work/Informe_Auditoria_g1_prueba03.pdf: text: unset
+work/Pauta_C_Recetario_Cocina_Chilena.pdf: text: unset
+work/Pauta_C_Recetario_Cocina_Chilena_v2_unificada.pdf: text: unset
+work/Pauta_C_Recetario_Cocina_Chilena_v3_unificada.pdf: text: unset
+work/Plan_Remediacion_AUD-2E9A9EA757.pdf: text: unset
+work/Plan_Remediacion_AUD-49033E11AD.pdf: text: unset
+work/Prueba_C_Los_Alerces_Rendiciones.pdf: text: unset
+work/Prueba_C_Recetario_Cocina_Chilena.pdf: text: unset
+work/Prueba_C_Recetario_Cocina_Chilena_v0.1.1.pdf: text: unset
+work/Prueba_C_Recetario_Cocina_Chilena_v0.1.2.pdf: text: unset
+work/Presentacion_Directorio_g1_prueba03.pptx: text: unset
+idéntico: work/Agente_Auditor_Arquitectura_v1.1 (1).pdf
+idéntico: work/Informe_Auditoria_g1_prueba01.pdf
+idéntico: work/Informe_Auditoria_g1_prueba02.pdf
+idéntico: work/Informe_Auditoria_g1_prueba03.pdf
+idéntico: work/Pauta_C_Recetario_Cocina_Chilena.pdf
+idéntico: work/Pauta_C_Recetario_Cocina_Chilena_v2_unificada.pdf
+idéntico: work/Pauta_C_Recetario_Cocina_Chilena_v3_unificada.pdf
+idéntico: work/Plan_Remediacion_AUD-2E9A9EA757.pdf
+idéntico: work/Plan_Remediacion_AUD-49033E11AD.pdf
+idéntico: work/Prueba_C_Los_Alerces_Rendiciones.pdf
+idéntico: work/Prueba_C_Recetario_Cocina_Chilena.pdf
+idéntico: work/Prueba_C_Recetario_Cocina_Chilena_v0.1.1.pdf
+idéntico: work/Prueba_C_Recetario_Cocina_Chilena_v0.1.2.pdf
+idéntico: work/Presentacion_Directorio_g1_prueba03.pptx

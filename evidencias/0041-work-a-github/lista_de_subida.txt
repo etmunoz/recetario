@@ -1,0 +1,9 @@
+EVIDENCIA · Registro 0041 — lo que subiría el despliegue
+Capturada: 2026-11-30 22:53 (America/Santiago)   ·   Máquina: sesión de trabajo en la nube (Linux), clon de etmunoz/recetario, rama work-a-github-no-a-la-vps
+Comando:   el filtro EXCLUIR + se_excluye de deploy/deploy_local_a_vps.sh aplicado a git ls-files (con work/ ya en el índice)
+Qué prueba: work/ queda versionada y ninguno de sus archivos entra a la lista de subida
+---------------------------------------------------------------
+versionados en work/      : 24
+versionados en total      : 366
+subirían a la VPS         : 147
+de work/ en la subida     : 0
