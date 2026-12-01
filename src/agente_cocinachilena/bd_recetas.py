@@ -70,8 +70,9 @@ _COLS_NUEVAS = (
     # dato —el dato lo tenemos— sino quien es la autoridad sobre el resto.
     ("ficha_proveedor", "INTEGER NOT NULL DEFAULT 0"),
     # CAT-A3 · Merma: fracción (0 a MERMA_MAXIMA) que se pierde al preparar el ingrediente (cáscara,
-    # hueso, evaporación). Parte en 0 —el costeo de siempre— porque la semilla NO inventa mermas:
-    # el dato lo carga quien administra, ingrediente por ingrediente.
+    # hueso, evaporación). La semilla trae un valor POR GRUPO con excepciones por ingrediente: son
+    # órdenes de magnitud del oficio, no mediciones de esta cocina, para que el costeo no parta
+    # mintiendo por debajo. El DEFAULT de la columna sigue en 0 para una fila que nazca sin dato.
     ("merma", "REAL NOT NULL DEFAULT 0"),
     # CAT-C5 · Vida util y conservacion. 0 significa SIN DATO, no «se vence hoy»: igual que con los
     # alergenos, el valor por omision no puede convertirse en una afirmacion. La comprobacion
@@ -891,6 +892,68 @@ def _actualizar_esquema(db) -> None:  # noqa: ANN001
     # CAT-M1 · la categoria del plato. Sin ella no se puede verificar que una entrega cubra el menu
     # que el cliente pidio («entrada, fondo, postre»), que es justo lo que mide esa regla.
     db.execute("ALTER TABLE recetas ADD COLUMN IF NOT EXISTS categoria TEXT NOT NULL DEFAULT 'fondo'")
+    pobladas = _completar_columna_recien_creada(db)
+    if pobladas:
+        print("[catalogo] columnas nuevas pobladas desde la semilla: "
+              + ", ".join(f"{c} ({n} filas)" for c, n in pobladas.items()))
+
+
+def _valor_por_defecto(tipo: str):
+    """Objetivo: el DEFAULT de una columna, leído de su propia declaración en `_COLS_NUEVAS`.
+    Entradas: tipo (str) — p. ej. "REAL NOT NULL DEFAULT 0". Salida: el valor, o None si no declara.
+
+    Se **lee de la declaración** en vez de mantener una segunda lista al lado: una tabla de defaults
+    escrita a mano junto a `_COLS_NUEVAS` se desincroniza en cuanto alguien cambia un DEFAULT, y no
+    falla — sólo deja de ser verdad."""
+    marca = " DEFAULT "
+    if marca not in tipo:
+        return None
+    crudo = tipo.split(marca, 1)[1].strip()
+    if crudo.startswith("'"):
+        return crudo.strip("'")
+    try:
+        return float(crudo) if "." in crudo else int(crudo)
+    except ValueError:
+        return None
+
+
+def _completar_columna_recien_creada(db) -> dict[str, int]:  # noqa: ANN001
+    """Objetivo: poblar desde la semilla una columna opcional que se acaba de agregar.
+    Entradas: db. Salida: dict — {columna: filas pobladas}.
+
+    **Por qué existe.** `ALTER TABLE ADD COLUMN ... NOT NULL DEFAULT` deja las filas que ya estaban
+    en el valor por defecto, y sembrar sólo ocurre con el catálogo vacío. Entre las dos cosas, una
+    columna nueva llegaba a producción **existiendo y vacía**: `vida_util_dias = 0` se lee —bien— como
+    «falta la vida útil», así que CAT-C5 pasaba a retener TODAS las recetas, y nada lo avisaba. Ya
+    había pasado con los alérgenos (defecto del 2026-11-30) y por eso existe
+    `tools/actualizar_catalogo.py`; pero esa herramienta hay que acordarse de correrla, y necesita
+    leer el `PG_DSN` de `/etc`. Lo que no es automático no ocurre.
+
+    **La condición que lo hace seguro, y es estricta:** se puebla una columna **sólo si está entera
+    en su valor por defecto**. Si una sola fila difiere, alguien la estuvo editando y no se toca
+    ninguna. Así una edición del administrador no se pisa nunca — ni la primera vez, ni en los
+    reinicios siguientes— y no hace falta recordar si la migración ya corrió: el estado de la columna
+    lo dice."""
+    hechas: dict[str, int] = {}
+    for col, tipo in _COLS_NUEVAS:
+        defecto = _valor_por_defecto(tipo)
+        if defecto is None:
+            continue
+        tocada = db.execute(f"SELECT COUNT(*) AS n FROM ingredientes WHERE {col} <> %s",
+                            (defecto,)).fetchone()["n"]
+        if tocada:
+            continue   # ya hay dato propio en esa columna: no es una columna recién creada
+        filas = 0
+        for nombre in CATALOGO:
+            valor = _params_semilla(nombre)[col]
+            if valor == defecto or valor is None:
+                continue
+            filas += db.execute(f"UPDATE ingredientes SET {col} = %s "
+                                f"WHERE nombre = %s AND {col} = %s",
+                                (valor, nombre, defecto)).rowcount or 0
+        if filas:
+            hechas[col] = filas
+    return hechas
 
 
 def _rellenar_parametros(db) -> int:

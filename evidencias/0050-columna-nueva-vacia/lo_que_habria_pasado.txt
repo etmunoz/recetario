@@ -1,0 +1,28 @@
+Lo que habría pasado al reiniciar producción sin este arreglo
+========================================================================================================
+  semilla (lo que hay en el código)      vida_util_dias: 103/103 · conservacion: 103/103 · carbohidratos_g: 85/103 · merma: 50/103
+  producción tras el ALTER TABLE         vida_util_dias: 0/103 · conservacion: 0/103 · carbohidratos_g: 0/103 · merma: 0/103
+
+  CAT-C5 con la columna existiendo y vacía:
+    Pastel de choclo     CAT-C5 no_se      bloquea=True   NO se puede confirmar que los insumos lleguen al 2026-12-12: f
+    Ensalada chilena     CAT-C5 no_se      bloquea=True   NO se puede confirmar que los insumos lleguen al 2026-12-12: f
+    Cazuela de vacuno    CAT-C5 no_se      bloquea=True   NO se puede confirmar que los insumos lleguen al 2026-12-12: f
+
+  >>> las tres retenidas por «falta la vida útil». Correcto como lógica —lo desconocido
+  >>> bloquea— y completamente inútil como producto: el dato ESTABA en el código.
+
+========================================================================================================
+  arranque con el arreglo, poblado: {'merma': 50, 'vida_util_dias': 103, 'conservacion': 103, 'precio_actualizado_en': 103, 'carbohidratos_g': 85, 'azucares_g': 62}
+  tras el arranque                       vida_util_dias: 103/103 · conservacion: 103/103 · carbohidratos_g: 85/103 · merma: 50/103
+
+  CAT-C5 ahora:
+    Pastel de choclo     CAT-C5 no_cumple  bloquea=True   Faltan 11 días para el evento y 4 insumo(s) no llegan: choclo,
+    Ensalada chilena     CAT-C5 no_cumple  bloquea=True   Faltan 11 días para el evento y 2 insumo(s) no llegan: tomate,
+    Cazuela de vacuno    CAT-C5 no_cumple  bloquea=True   Faltan 11 días para el evento y 3 insumo(s) no llegan: posta d
+
+  >>> juicio real: qué insumo no llega y cuántos días faltan.
+
+========================================================================================================
+  La condición de seguridad: si UNA fila de la columna tiene dato propio, no se toca ninguna.
+  poblado: {} — nada
+  vida_util con dato: 1/103 — sólo la papa, que quedó en 7
