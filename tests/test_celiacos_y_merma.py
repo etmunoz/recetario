@@ -10,6 +10,8 @@
 
 Sin API key, sin red y sin PostgreSQL (el `conftest` deja todo en el fallback volátil).
 """
+import pytest
+
 from src.agente_cocinachilena import bd_recetas as bd
 from src.agente_cocinachilena.prompts import SYSTEM_COCINA
 
@@ -173,3 +175,58 @@ def test_el_total_es_la_suma_de_sus_lineas():
         r = bd.costear_receta(nombre, 4)
         suma = sum(d["costo_clp"] for d in r["detalle"])
         assert r["total_clp"] == suma, f"«{nombre}»: total {r['total_clp']} contra líneas {suma}"
+
+
+# ── un valor ilegible avisa, no se descarta en silencio (revisión del PR #37) ────────────────────
+
+def _papa():
+    bd.asegurar_bd(forzar=True)
+    p = next(i for i in bd.listar_ingredientes() if i["nombre"] == "papa")
+    return p, dict(nombre="papa", unidad=p["unidad"], precio_clp=p["precio_clp"], kcal=p["kcal"],
+                   grupo=p["grupo"], apto_vegetariano=p["apto_vegetariano"],
+                   apto_vegano=p["apto_vegano"], alergenos=p["alergenos"],
+                   dato_verificado=1, ficha_proveedor=p["ficha_proveedor"])
+
+
+@pytest.mark.parametrize("campo,basura", [
+    ("vida_util_dias", "muchos dias"),
+    ("precio_actualizado_en", "ayer nomas"),
+    ("precio_actualizado_en", "2026-13-45"),   # con forma de fecha y no existe
+    ("carbohidratos_g", "bastante"),
+    ("azucares_g", "poquito"),
+])
+def test_un_valor_ilegible_se_rechaza_con_mensaje(campo, basura):
+    """Se descartaba en silencio y `guardar_ingrediente` devolvía `ok: True`: el formulario del
+    administrador respondía «guardado» y la corrección no había entrado. `merma_pct` ya avisaba
+    desde CAT-A3; no había motivo para que estos cinco se comportaran distinto.
+
+    **Un error que no se ve es peor que uno que frena**, sobre todo en la pantalla donde se van a
+    corregir los valores que cargó el agente."""
+    antes, base = _papa()
+    res = bd.guardar_ingrediente(**base, **{campo: basura})
+    assert res["ok"] is False, f"«{basura}» en {campo} se guardó o se descartó callado"
+    assert basura[:20] in res["error"], res["error"]
+    despues = next(i for i in bd.listar_ingredientes() if i["nombre"] == "papa")
+    assert despues[campo] == antes[campo], "el valor que ya estaba se pisó"
+
+
+def test_un_rechazo_no_escribe_nada_a_medias():
+    """La validación va ANTES del INSERT: si un campo no se puede leer, no se guarda ni el resto."""
+    antes, base = _papa()
+    res = bd.guardar_ingrediente(**base, conservacion="camara de frio",
+                                         vida_util_dias="90", carbohidratos_g="no se")
+    assert res["ok"] is False
+    despues = next(i for i in bd.listar_ingredientes() if i["nombre"] == "papa")
+    for campo in ("conservacion", "vida_util_dias", "carbohidratos_g"):
+        assert despues[campo] == antes[campo], f"{campo} se escribió aunque el guardado falló"
+
+
+def test_una_fecha_de_precio_solo_entra_en_formato_iso():
+    """La columna la lee CAT-A4 para contar días. Guardar texto libre ahí la vuelve ilegible, y
+    aunque la regla lo degrada correctamente a `no_se` —no la trata como vigente—, el dato queda
+    inservible sin que nadie se enterara."""
+    _, base = _papa()
+    assert bd.guardar_ingrediente(**base, precio_actualizado_en="2026-12-01")["ok"] is True
+    assert next(i for i in bd.listar_ingredientes()
+                if i["nombre"] == "papa")["precio_actualizado_en"] == "2026-12-01"
+    assert bd.guardar_ingrediente(**base, precio_actualizado_en="01/12/2026")["ok"] is False

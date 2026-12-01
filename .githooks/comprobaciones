@@ -56,3 +56,9 @@ pruebas|uv run --no-sync python -m pytest -q; c=$?; [ "$c" -eq 2 ] && c=1; exit 
 # Sale con 2 (NO SE) si falta pypdf o un documento no se pudo leer: un documento
 # ilegible no es un documento limpio.
 documentos sin secretos|uv run --no-sync python tools/revisar_secretos_en_documentos.py
+# El inventario de herramientas del manual_agentes es el documento de seguridad que contesta QUE
+# PUEDE DISPARAR EL MODELO, y la regla 9 obliga a actualizarlo en el mismo cambio que agrega una.
+# Las fases 1 y 2 de la remediacion agregaron tres y el manual siguio diciendo diez durante dos PR.
+# Compara contra lo que exponen los paquetes, en las dos direcciones, y revisa cada cifra afirmada.
+# Sale con 2 (NO SE) si no puede importar el inventario real: no da verde sin haber mirado.
+herramientas documentadas|uv run --no-sync python tools/verificar_herramientas_documentadas.py

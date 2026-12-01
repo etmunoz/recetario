@@ -252,3 +252,20 @@ encontró el PM probando a mano en producción**, que es el peor lugar para enco
 comprobación del `pre-push` que falle por una palabra: se verifica el **hecho** (¿dijo que no es sin
 gluten?), no el texto. Y conviene que lo dispare una persona, no un hook, para que el gasto sea una
 decisión y no un efecto secundario de hacer push.
+
+## Una prueba de punta a punta del administrador (POST por HTTP)
+
+**Qué:** ejercer los formularios de `src/canales/admin.py` por HTTP —con cookie de sesión y token
+CSRF—, no llamando a la función que el handler invoca.
+
+**Por qué:** es el hueco que dejó pasar el defecto del `_rellenar_parametros`, que reventaba sólo
+desde el formulario porque la suite nunca corría ese camino, y el que volvió a aparecer en la revisión
+del PR #37: un `<input>` en blanco manda `""` y nunca `None`, y toda la lógica de «None significa no
+lo toques» estaba escrita contra `None`. Las dos veces el defecto vivía **entre** el handler y la
+función, que es el único lugar que ninguna de las dos pruebas mira.
+
+**Quién lo pidió:** el agente, en la revisión del PR #37 (2026-12-01). Sale de
+`resultados/0049-revision-pr37.md`, sección «Lo que esta ronda NO hizo».
+
+**Y lo que falta medir con el mismo criterio:** los formularios de recetas, cantidades y usuarios. No
+hay motivo para sospechar de ellos, pero tampoco se midieron — son dos afirmaciones distintas.

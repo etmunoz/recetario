@@ -12,7 +12,7 @@
 **Audiencia:** quien necesita saber **qué acciones puede desencadenar el modelo de lenguaje** — para evaluarlo, para auditarlo, o antes de agregarle una capacidad nueva.
 **Contesta:** ¿qué puede hacer el modelo en este sistema, qué no puede, y qué lo impide?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: aviso de contaminación cruzada, merma en el costeo, kill switch y enmascarado de datos personales. Antes: 2026-11-29, primera versión. Cubre el hueco que el diagnóstico de adopción marcó: *«no está declarado qué puede disparar el modelo»*.
+**Última actualización:** 2026-12-01 — las tres de cliente (`listar_clientes`, `evaluar_para_cliente`, `evaluar_entrega_para_cliente`), que faltaban desde las fases 1 y 2, y el inventario pasa a verificarse con `tools/verificar_herramientas_documentadas.py`. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: aviso de contaminación cruzada, merma en el costeo, kill switch y enmascarado de datos personales. Antes: 2026-11-29, primera versión. Cubre el hueco que el diagnóstico de adopción marcó: *«no está declarado qué puede disparar el modelo»*.
 
 ---
 
@@ -22,7 +22,7 @@ Un sistema con un modelo de lenguaje adentro tiene una pregunta que no tienen lo
 del mundo real puede provocar el modelo?** Si no está escrita, nadie puede evaluar el riesgo, y la
 respuesta se descubre leyendo código.
 
-Acá está el inventario completo —**diez herramientas**, ninguna más— y los controles que lo acotan.
+Acá está el inventario completo —**trece herramientas**, ninguna más— y los controles que lo acotan.
 
 **Lo que NO está en este manual:**
 
@@ -46,10 +46,16 @@ del catálogo y `consultar` lo invoca por A2A. El `administrador` es uno más de
 
 ## 2. Qué puede disparar el modelo — el inventario completo
 
-Son **diez** herramientas, cinco por agente. **Ninguna** borra, cobra ni envía, y solo **una**
-escribe.
+Son **trece** herramientas: ocho en `cocinachilena` y cinco en `administrador`. **Ninguna** borra,
+cobra ni envía, y solo **una** escribe.
 
-### `cocinachilena` — cinco herramientas, todas de solo lectura
+> Este inventario **se verifica, no se mantiene a mano**: `tools/verificar_herramientas_documentadas.py`
+> lo compara con el que exponen los paquetes de los agentes, en las dos direcciones, y comprueba cada
+> número que esta página afirma. Corre en el `pre-push`. Existe porque las fases 1 y 2 del plan de
+> remediación agregaron las tres de cliente y esta página siguió diciendo *diez* durante
+> dos PR: una lista mantenida al lado de lo que enumera no falla, solo deja de ser verdad.
+
+### `cocinachilena` — ocho herramientas, todas de solo lectura
 
 | Herramienta | Qué hace | Efecto |
 |---|---|---|
@@ -57,7 +63,10 @@ escribe.
 | `ver_receta(nombre)` | una receta con sus ingredientes **y sus alérgenos** (desde 2026-11-30); si es sin gluten, trae `aviso_celiacos` | **lee** |
 | `costear_receta(nombre, personas)` | costo por ingrediente, total y por persona en CLP, sobre la cantidad **bruta** (con merma); `nota_merma` si no hay merma declarada | **lee** |
 | `recomendar_recetas(restriccion, personas)` | filtra por vegetariano, vegano, sin gluten, económica. Devuelve `recetas` **y `no_confirmables` aparte**; para «sin gluten», además `aviso_celiacos` | **lee** |
-| `info_nutricional(nombre, personas)` | estimación en kcal | **lee** |
+| `info_nutricional(nombre, personas)` | estimación en kcal, y los **gramos de carbohidratos y de azúcares** por porción (desde 2026-12-01) | **lee** |
+| `listar_clientes()` | los requerimientos de cliente cargados en `docs/requerimientos/clientes/` | **lee** |
+| `evaluar_para_cliente(receta, cliente, fecha_compra)` | pasa una receta por las reglas del cliente —alérgenos, celíacos, presupuesto, caducidad, diabéticos— y devuelve un veredicto por regla, con las que **bloquean** aparte | **lee** |
+| `evaluar_entrega_para_cliente(recetas, cliente, fecha_compra)` | lo mismo para un menú completo, más la cobertura del menú solicitado. Separa `motivos_de_bloqueo` de `avisos`: lo que **retiene** la entrega de lo que sólo hay que saber | **lee** |
 
 ### `administrador` — cinco herramientas
 

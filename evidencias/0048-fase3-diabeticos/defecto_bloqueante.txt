@@ -1,0 +1,23 @@
+Cliente sin restricciones, evento 2027-06-10, compra 2027-06-09 (un día antes: nada caduca).
+Los precios son del 2026-11-30, así que llevan 191 días sin revisar: CAT-A4 dice no_cumple
+y NO bloquea, por diseño (regla media: un precio viejo no enferma a nadie).
+====================================================================================================
+  CAT-C1   estado=cumple     bloqueante=True   bloquea=False
+  CAT-C2   estado=cumple     bloqueante=True   bloquea=False
+  CAT-C5   estado=cumple     bloqueante=True   bloquea=False
+  CAT-C3   estado=cumple     bloqueante=False  bloquea=False
+  CAT-A1   estado=cumple     bloqueante=True   bloquea=False
+  CAT-A4   estado=no_cumple  bloqueante=False  bloquea=False
+
+  evaluar_receta  -> apta       = True
+  evaluar_entrega -> entregable = True
+
+  motivos_de_bloqueo: ninguno
+  avisos (lo que no bloquea pero hay que saber):
+    · Ensalada chilena: Hay 1 comensal(es) diabético(s). Esta receta aporta 8.2 g de carbohidratos y 4.7 g de azúcares por persona. El sistema NO evalúa si eso está dentro de pauta: esa decisión es de quien define la pauta clínica del comensal.
+    · Ensalada chilena: 4 precio(s) llevan más de 30 días sin revisar (el más viejo, 191). La valorización puede estar desactualizada.
+
+====================================================================================================
+ANTES del arreglo esto decía apta=True / entregable=False: la misma receta, dos respuestas.
+La causa: evaluar_entrega filtraba por `estado` y perdía `bloqueante`, porque
+dataclasses.asdict() descarta las propiedades y el dict salía sin `bloquea`.

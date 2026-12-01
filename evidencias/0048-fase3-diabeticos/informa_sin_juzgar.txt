@@ -1,0 +1,17 @@
+CAT-C3 · lo que el sistema dice de cada receta, con un comensal diabético declarado
+================================================================================================
+Torta de tres leches     [cumple] bloquea=False   74.2 g carb ·   51.2 g azúcar / persona
+Mote con huesillo        [cumple] bloquea=False   91.1 g carb ·   60.8 g azúcar / persona
+Ensalada chilena         [cumple] bloquea=False    8.2 g carb ·    4.7 g azúcar / persona
+Pastel de choclo         [cumple] bloquea=False   42.9 g carb ·   18.1 g azúcar / persona
+
+el sistema juzga la pauta: False
+motivo textual: Hay 1 comensal(es) diabético(s). Esta receta aporta 74.2 g de carbohidratos y 51.2 g de azúcares por persona. El sistema NO evalúa si eso está dentro de pauta: esa decisión es de quien define la pauta clínica del comensal.
+
+sin diabéticos declarados -> No hay comensales diabéticos declarados.
+
+================================================================================================
+Una entrega completa: CAT-C3 nunca aparece entre las que bloquean
+Traceback (most recent call last):
+  File "<stdin>", line 25, in <module>
+KeyError: 'veredictos'

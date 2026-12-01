@@ -61,6 +61,18 @@ class Veredicto:
         """`no_se` **también** bloquea: no se entrega lo que no se puede confirmar."""
         return self.bloqueante and self.estado in (NO_CUMPLE, NO_SE_PUEDE)
 
+    def como_dict(self) -> dict:
+        """Objetivo: el veredicto como dict, **incluyendo `bloquea`**.
+        Entradas: ninguna. Salida: dict con los campos del veredicto más `bloquea`.
+
+        Existe porque `dataclasses.asdict()` serializa los campos y **descarta las propiedades**: el
+        dict salía sin `bloquea`, y quien lo recibía no tenía más remedio que volver a deducirlo del
+        estado — perdiendo `bloqueante` en el camino. Pasó: `evaluar_entrega` retenía una entrega por
+        una regla que no bloquea (CAT-A4, precios sin revisar) mientras la misma receta salía `apta`
+        por separado. **Derivar el dato de una función no es lo mismo que usar la función**: la única
+        forma de que no se desincronice es que lo diga el veredicto."""
+        return {**dataclasses.asdict(self), "bloquea": self.bloquea}
+
 
 def _clasificacion(receta: str) -> dict:
     return bd_recetas.clasificar(receta)
@@ -246,6 +258,59 @@ def evaluar_vigencia_de_precios(receta: str, desde: "datetime.date | None" = Non
                      f"{bd_recetas.DIAS_PRECIO_VIGENTE} días.", detalle, bloqueante=False)
 
 
+def evaluar_diabeticos(receta: str, req: Requerimiento) -> Veredicto:
+    """CAT-C3 · azúcares y carbohidratos cuando hay comensales diabéticos.
+
+    **INFORMA Y NO JUZGA** (decisión D2 del PM, 2026-12-01). Reporta los gramos por receta y por
+    persona y dice explícitamente que **no evalúa si están dentro de pauta**: fijar ese umbral es
+    criterio clínico y el equipo no lo tiene.
+
+    Por eso nunca devuelve `no_cumple` y **no bloquea**. Inventar un umbral sería peor que no
+    tenerlo: una cifra con apariencia de criterio que nadie con competencia revisó."""
+    diabeticos = req.comensales.con_restriccion.get("diabetico", 0)
+    if not diabeticos:
+        return Veredicto("CAT-C3", CUMPLE, "No hay comensales diabéticos declarados.",
+                         bloqueante=False)
+
+    r = bd_recetas.ver_receta(receta)
+    if "ingredientes" not in r:
+        return Veredicto("CAT-C3", NO_SE_PUEDE, f"No tengo la receta «{receta}».", bloqueante=False)
+
+    por_nombre = {i["nombre"]: i for i in bd_recetas.listar_ingredientes()}
+    carbos = azucares = 0.0
+    sin_dato = []
+    for item in r["ingredientes"]:
+        fila = por_nombre.get(item["ingrediente"])
+        if fila is None:
+            sin_dato.append(item["ingrediente"])
+            continue
+        carbos += float(fila.get("carbohidratos_g") or 0) * float(item["cantidad"])
+        azucares += float(fila.get("azucares_g") or 0) * float(item["cantidad"])
+    porciones = max(1, int(r.get("porciones_base") or 1))
+    detalle = {"carbohidratos_g_total": round(carbos, 1),
+               "azucares_g_total": round(azucares, 1),
+               "carbohidratos_g_por_persona": round(carbos / porciones, 1),
+               "azucares_g_por_persona": round(azucares / porciones, 1),
+               "porciones_base": porciones,
+               "comensales_diabeticos": diabeticos,
+               # La regla dice si tiene algo que informar; el agregador no lo adivina. CAT-C3 siempre
+               # devuelve `cumple` —no juzga—, así que el estado no alcanza para distinguir «hay
+               # gramos que reportar» de «no hay diabéticos y no hay nada que decir».
+               "aviso": True,
+               "sin_dato": sorted(sin_dato),
+               "el_sistema_juzga_la_pauta": False}
+    aviso = (f"Hay {diabeticos} comensal(es) diabético(s). Esta receta aporta "
+             f"{detalle['carbohidratos_g_por_persona']} g de carbohidratos y "
+             f"{detalle['azucares_g_por_persona']} g de azúcares por persona. "
+             "El sistema NO evalúa si eso está dentro de pauta: esa decisión es de quien define la "
+             "pauta clínica del comensal.")
+    if sin_dato:
+        return Veredicto("CAT-C3", NO_SE_PUEDE,
+                         aviso + f" Además falta el dato de {len(sin_dato)} ingrediente(s), así que "
+                         "la cifra está incompleta.", detalle, bloqueante=False)
+    return Veredicto("CAT-C3", CUMPLE, aviso, detalle, bloqueante=False)
+
+
 def evaluar_menu(recetas: list[str], req: Requerimiento) -> Veredicto:
     """CAT-M1 · la entrega cubre el menú solicitado, categoría por categoría."""
     if not req.menu_solicitado:
@@ -286,25 +351,38 @@ def evaluar_receta(receta: str, req: Requerimiento,
     veredictos = [evaluar_alergenos(receta, req),
                   evaluar_celiacos(receta, req),
                   evaluar_caducidad(receta, req, desde),
+                  evaluar_diabeticos(receta, req),
                   evaluar_presupuesto(receta, req),
                   evaluar_vigencia_de_precios(receta, desde)]
     return {
         "receta": receta,
         "cliente": req.cliente,
         "apta": not any(v.bloquea for v in veredictos),
-        "veredictos": [dataclasses.asdict(v) for v in veredictos],
+        "veredictos": [v.como_dict() for v in veredictos],
     }
 
 
 def evaluar_entrega(recetas: list[str], req: Requerimiento,
                     desde: datetime.date | None = None) -> dict:
     """Objetivo: la entrega completa — cada receta más la cobertura del menú.
-    Salida: dict — {cliente, evento, entregable (bool), menu, recetas: [...], motivos_de_bloqueo}."""
+    Salida: dict — {cliente, evento, entregable, menu, recetas, motivos_de_bloqueo, avisos}.
+
+    **`entregable` es False sólo si alguna regla BLOQUEA.** Lo que informa y no juzga —CAT-A4,
+    precios sin revisar; CAT-C3, azúcares— va en `avisos` y no retiene nada."""
     por_receta = [evaluar_receta(n, req, desde) for n in recetas]
     menu = evaluar_menu(recetas, req)
+    # Se pregunta por `bloquea`, que ya combina el estado con `bloqueante`. Repetir acá la condición
+    # —«estado in (NO_CUMPLE, NO_SE_PUEDE)»— fue el defecto: perdía `bloqueante` y retenía la entrega
+    # por reglas que informan y no juzgan, CAT-A4 y CAT-C3.
     bloqueos = [f"{r['receta']}: {v['motivo']}"
-                for r in por_receta for v in r["veredictos"]
-                if v["estado"] in (NO_CUMPLE, NO_SE_PUEDE)]
+                for r in por_receta for v in r["veredictos"] if v["bloquea"]]
+    # Lo que no bloquea igual hay que decirlo, o el arreglo de arriba lo haría desaparecer del
+    # resumen: un precio sin revisar y los gramos de azúcar no retienen la entrega, pero quien
+    # cotiza los necesita. Van aparte, nombrados como lo que son.
+    avisos = [f"{r['receta']}: {v['motivo']}"
+              for r in por_receta for v in r["veredictos"]
+              if not v["bloqueante"]
+              and (v["estado"] != CUMPLE or v["detalle"].get("aviso"))]
     if menu.bloquea:
         bloqueos.append(f"menú: {menu.motivo}")
     return {
@@ -312,7 +390,8 @@ def evaluar_entrega(recetas: list[str], req: Requerimiento,
         "evento": req.evento,
         "fecha_evento": req.fecha_evento.isoformat(),
         "entregable": not bloqueos,
-        "menu": dataclasses.asdict(menu),
+        "menu": menu.como_dict(),
         "recetas": por_receta,
         "motivos_de_bloqueo": bloqueos,
+        "avisos": avisos,
     }

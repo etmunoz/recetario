@@ -1,0 +1,12 @@
+Lo que primero creí un defecto y NO lo es: una fecha de precio ilegible ya en la base.
+Mi primera medición usó Pastel de choclo, que no lleva papa, y por eso 'no vi nada'.
+====================================================================================================
+recetas que SÍ llevan papa: 18 — se usa «Cazuela de vacuno»
+
+con la fecha buena : cumple   Todos los precios se revisaron en los últimos 30 días.
+con la fecha ilegible: no_se    1 ingrediente(s) no tienen fecha de precio: la valorización es una est
+  sin_fecha: ['papa']
+
+CORRECTO: cae en `no_se` («es una estimación, no un precio vigente»), NO en «está vigente».
+La defensa en profundidad queda: la validación al guardar impide que el dato entre, y la
+regla igual lo degrada si entrara por otra vía.

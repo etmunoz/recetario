@@ -1,0 +1,23 @@
+Lo que el handler /ingredientes/guardar pasa es TEXTO del formulario, nunca None.
+Un input en blanco manda '', no ausencia. Estos son los tres casos:
+========================================================================================================
+partida: {'vida_util_dias': 60, 'conservacion': 'seco', 'precio_actualizado_en': '2026-11-30', 'carbohidratos_g': 0.18, 'azucares_g': 0.01}
+
+1· en blanco (input vacío)         ok=True   
+                                   queda: vida_util=60 conserv='seco' precio_rev='2026-11-30' carb=0.18
+2· valores válidos                 ok=True   
+                                   queda: vida_util=40 conserv='bodega' precio_rev='2026-12-01' carb=0.21
+3· fecha mal escrita               ok=False  La fecha de revisión del precio va como AAAA-MM-DD; llegó «aye
+                                   queda: vida_util=40 conserv='bodega' precio_rev='2026-12-01' carb=0.21
+4· fecha con forma, inexistente    ok=False  La fecha de revisión del precio va como AAAA-MM-DD; llegó «202
+                                   queda: vida_util=40 conserv='bodega' precio_rev='2026-12-01' carb=0.21
+5· fecha en otro formato           ok=False  La fecha de revisión del precio va como AAAA-MM-DD; llegó «01/
+                                   queda: vida_util=40 conserv='bodega' precio_rev='2026-12-01' carb=0.21
+6· números que no son números      ok=False  La vida útil debe ser un número de días (0 o más); llegó «much
+                                   queda: vida_util=40 conserv='bodega' precio_rev='2026-12-01' carb=0.21
+7· mezcla: uno bueno y uno malo    ok=False  Los carbohidratos van en gramos por unidad (número, 0 o más); 
+                                   queda: vida_util=40 conserv='bodega' precio_rev='2026-12-01' carb=0.21
+
+========================================================================================================
+El caso 7 es el que importa: ANTES guardaba `conservacion` y `vida_util_dias` y descartaba
+`carbohidratos_g` en silencio, devolviendo ok=True. El formulario decía «guardado».

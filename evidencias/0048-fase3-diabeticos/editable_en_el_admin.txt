@@ -1,0 +1,19 @@
+103 ingredientes + 1 formulario de alta = 104 campos esperados
+
+  name=precio_clp                104  ok
+  name=kcal                      104  ok
+  name=merma_pct                 104  ok
+  name=vida_util_dias            104  ok
+  name=conservacion              104  ok
+  name=precio_actualizado_en     104  ok
+  name=carbohidratos_g           104  ok
+  name=azucares_g                104  ok
+
+columnas en la tabla: ['Vida útil', 'Conserv.', 'Precio rev.', 'Carb. g', 'Azúc. g']
+
+Un campo que se deja en blanco NO borra el que estaba:
+  papa.vida_util_dias       antes=60             después=60             intacto
+  papa.conservacion         antes=seco           después=seco           intacto
+  papa.carbohidratos_g      antes=0.18           después=0.18           intacto
+  papa.azucares_g           antes=0.01           después=0.01           intacto
+  papa.merma                antes=0.2            después=0.2            intacto

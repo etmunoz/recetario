@@ -5,7 +5,7 @@
 > **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
+**Última revisión:** 2026-12-01 — fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -169,7 +169,7 @@ flowchart TB
 | Tabla | Qué guarda |
 |---|---|
 | `recetas` | nombre (clave), porciones base, descripción |
-| `ingredientes` | nombre (clave), unidad, precio CLP, kcal, grupo, aptitudes, **`alergenos`**, **`alergenos_estado`**, **`ficha_proveedor`**, `merma` (fracción 0 a 0,95; parte en 0) |
+| `ingredientes` | nombre (clave), unidad, precio CLP, kcal, grupo, aptitudes, **`alergenos`**, **`alergenos_estado`**, **`ficha_proveedor`**, `merma` (fracción 0 a 0,95), `vida_util_dias` + `conservacion` (CAT-C5), `precio_actualizado_en` (CAT-A4), `carbohidratos_g` + `azucares_g` (CAT-C3) |
 | `receta_items` | qué cantidad de qué ingrediente lleva cada receta |
 | `ingrediente_componentes` | un ingrediente **se compone** de otros, y hereda sus alérgenos (E3) |
 | `ingrediente_sinonimos` | nombre comercial o regional → ingrediente del catálogo (E4) |
@@ -193,8 +193,20 @@ un componente en `sin_dato` queda él mismo en `sin_dato`. Lo contrario habría 
 desconocimiento en seguridad, un nivel más abajo y más difícil de ver. Es a prueba de ciclos.
 
 **`merma` (CAT-A3)** — la cantidad de `receta_items` es **neta**; el costeo paga la **bruta**,
-`neta / (1 − merma)`. Parte en 0 para todos: la semilla no inventa mermas, las carga quien
-administra. Con merma 0 el costo es el de siempre, y `costear_receta` lo dice (`nota_merma`).
+`neta / (1 − merma)`. La semilla **trae un valor por grupo** —50 de 103 ingredientes tienen merma
+hoy— con excepciones por ingrediente: son órdenes de magnitud del oficio, no mediciones de esta
+cocina, y se corrigen desde el administrador. Con merma 0 el costo es el de siempre, y
+`costear_receta` lo dice (`nota_merma`). *Hasta el 2026-12-01 esta página afirmaba que partían en
+0 para todos: era verdad cuando se escribió y dejó de serlo en el PR siguiente, que cargó la
+semilla y no volvió a esta línea.*
+
+**`carbohidratos_g` y `azucares_g` (CAT-C3)** — **no se declaran: se derivan de `kcal`**, con una
+fracción por grupo (`CARBOHIDRATOS_GRUPO`) y excepciones por ingrediente, a 4 kcal por gramo de
+carbohidrato. Derivarlos es lo que impide que queden en contradicción con las kcal del mismo
+ingrediente, que es lo que pasa cuando dos cifras del mismo hecho se mantienen por separado. El
+sistema **informa y no juzga**: reporta los gramos por receta y por persona y dice explícitamente
+que no evalúa si están dentro de pauta. **No hay umbral clínico en el código** — fijarlo es
+criterio médico y el equipo no lo tiene (decisión D2 del plan de remediación).
 
 **«Sin gluten» es composición, no cocina (CAT-C2).** `clasificar()` decide `sin_gluten` solo por
 los ingredientes y sus componentes; la contaminación cruzada no está modelada. Por eso toda salida
