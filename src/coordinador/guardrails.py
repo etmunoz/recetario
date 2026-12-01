@@ -3,7 +3,7 @@
 # Objetivo: Guardrails del coordinador: controles de entrada, salida y comunicación A2A.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261111 0730
-# Última modificación: 20261111 2049
+# Última modificación: 20261130 2150
 # --8<-- fin-encabezado-grupo
 
 """Guardrails del coordinador: controles de entrada, salida y comunicación A2A.
@@ -206,6 +206,33 @@ def redactar_secretos(texto: str) -> tuple[str, list[str]]:
         if patron.search(out):
             encontrados.append(nombre)
             out = patron.sub("[REDACTADO]", out)
+    return out, encontrados
+
+
+# Datos personales que el sistema NO necesita para recetas, costeo ni nutrición (DOC-G05/G08).
+# El orden importa: la tarjeta (13 a 16 dígitos) va antes que el teléfono, que es más corto.
+_PII: list[tuple[str, re.Pattern, str]] = [
+    ("tarjeta", re.compile(r"\b(?:\d[ -]?){13,16}\b"), "[TARJETA]"),
+    ("rut", re.compile(r"\b\d{1,2}\.\d{3}\.\d{3}-[\dkK]\b|\b\d{7,8}-[\dkK]\b"), "[RUT]"),
+    ("telefono", re.compile(r"(?:\+?56[\s-]?)?\b9[\s-]?\d{4}[\s-]?\d{4}\b"), "[TELÉFONO]"),
+    ("correo", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[CORREO]"),
+]
+
+
+def enmascarar_pii(texto: str) -> tuple[str, list[str]]:
+    """Objetivo (DOC-G05/G08 · auditoría AUD-2E9A9EA757): enmascarar RUT, teléfono, correo y tarjeta.
+    Entradas: texto (str). Salida: (texto_enmascarado (str), encontrados (list[str]) tipos hallados).
+
+    Lo aplica el **gateway** a la pregunta ANTES de guardarla y antes de pasarla al coordinador, y a
+    la respuesta antes de guardarla. Así el dato no llega ni a `conversaciones`, ni a los checkpoints
+    del hilo, ni al proveedor del modelo: un recetario no necesita el RUT de nadie. No es lo mismo que
+    `redactar_secretos`, que protege credenciales en la SALIDA; esto protege a las personas."""
+    out = texto if isinstance(texto, str) else ("" if texto is None else str(texto))
+    encontrados: list[str] = []
+    for nombre, patron, marca in _PII:
+        if patron.search(out):
+            encontrados.append(nombre)
+            out = patron.sub(marca, out)
     return out, encontrados
 
 

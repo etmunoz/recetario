@@ -3,7 +3,7 @@
 # Objetivo: Gateway FastAPI: unico punto de entrada a los agentes (API_KEY); ruta por turno, correo y aviso de cuota.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1544
-# Última modificación: 20261117 1941
+# Última modificación: 20261130 2150
 # --8<-- fin-encabezado-grupo
 
 """Gateway FastAPI (requisito duro §2): todo pasa por aquí; los agentes nunca se llaman directo.
@@ -27,6 +27,7 @@ from pydantic import BaseModel, StringConstraints
 
 from src.api.seguridad import verificar_api_key
 from src.config import estado
+from src.coordinador import guardrails
 from src.fichas import FICHAS
 
 app = FastAPI(title="Gateway · Recetario para Servicios de Catering", version="0.2.0")
@@ -135,8 +136,12 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
     sesion = c.sesion or uuid.uuid4().hex
     hilo = f"{(x_usuario or 'anon')}:{sesion}"
     cfg = {"configurable": {"thread_id": hilo}}
+    # DOC-G05/G08 · Minimización: RUT, teléfono, correo y tarjeta se enmascaran AQUÍ, antes de guardar
+    # la pregunta y antes de pasarla al coordinador. Así no llegan a `conversaciones`, ni a los
+    # checkpoints del hilo, ni al proveedor del modelo. Ninguna receta necesita esos datos.
+    pregunta, _pii = guardrails.enmascarar_pii(c.pregunta)
     try:
-        memoria.guardar_mensaje(hilo, "usuario", c.pregunta)
+        memoria.guardar_mensaje(hilo, "usuario", pregunta)
     except Exception:  # noqa: BLE001
         pass
     # ruta acumulada previa: para devolver SOLO los pasos de este turno
@@ -153,7 +158,7 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
         agente_previo = ""
     try:
         res = _coordinador().invoke(
-            {"messages": [HumanMessage(content=c.pregunta)], "agente_previo": agente_previo,
+            {"messages": [HumanMessage(content=pregunta)], "agente_previo": agente_previo,
              "usuario": (x_usuario or "")}, cfg)
     except Exception as e:  # noqa: BLE001
         _motivo = estado.motivo(str(e))
@@ -174,7 +179,7 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
         return {"sesion": sesion, "error": "interno", "elegido": None, "motivo": None, "origen": "error",
                 "ruta": [], "respuesta": "Ocurrió un error procesando la consulta. Intenta nuevamente."}
     estado.set_gemini(True, "ok")
-    respuesta = res.get("respuesta") or ""
+    respuesta, _pii_resp = guardrails.enmascarar_pii(res.get("respuesta") or "")
     ruta = (res.get("ruta") or [])[prev:]
     try:
         memoria.guardar_mensaje(hilo, "asistente", respuesta, agente=res.get("elegido"))
