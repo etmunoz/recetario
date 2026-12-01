@@ -226,6 +226,15 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   cinco herramientas» pasa, porque cinco es el número del otro agente). Corre en el `pre-push` y en un
   repositorio vacío sale con **2 (NO SÉ)**, no con 0.
 
+- **Verificar un efecto por su rastro en un log no es verificarlo.** Para comprobar que las columnas
+  nuevas llegaron pobladas a producción indiqué buscar una línea en el journal. No apareció, y el
+  silencio no significaba nada: la línea la imprime el administrador (el único `asegurar_bd()` fuera
+  del módulo está en `admin.py`), no el gateway que nombré, **y ninguna unidad systemd declaraba
+  `PYTHONUNBUFFERED`**, así que el `stdout` de un proceso que queda vivo puede quedarse en un buffer
+  de bloque y no salir nunca. **Un log que no salió y un dato que no se escribió se ven idénticos.**
+  El arreglo: `PYTHONUNBUFFERED=1` en las seis unidades, y `tools/ver_estado_catalogo.py`, que le
+  pregunta a los datos y sale con **2 (NO SÉ)** si el backend no es durable.
+
 - **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.

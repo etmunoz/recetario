@@ -304,3 +304,17 @@ def test_un_solo_dato_propio_en_la_columna_la_deja_intacta(columna):
     assert papa[columna] == propio, "se pisó una edición del administrador"
     otros = [i for i in bd.listar_ingredientes() if i["nombre"] != "papa"]
     assert all(i[columna] == defecto for i in otros), "se pobló una columna que alguien ya tocaba"
+
+
+def test_el_verificador_de_estado_no_afirma_sobre_produccion_sin_postgres():
+    """`tools/ver_estado_catalogo.py` existe porque buscar en el journal una línea de arranque falló
+    por dos motivos a la vez —el servicio equivocado y el stdout sin flush—, y **un log que no salió
+    y un dato que no se escribió se ven idénticos**. Con el backend volátil tiene que decir NO SÉ
+    (código 2), no dar un verde sobre un catálogo que no es el de producción."""
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    r = subprocess.run([sys.executable, "tools/ver_estado_catalogo.py"],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 2, f"salió {r.returncode}:\n{r.stdout[-600:]}"
+    assert "NO ES producción" in r.stdout or "NO SÉ" in r.stdout
