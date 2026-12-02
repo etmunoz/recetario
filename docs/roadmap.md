@@ -247,6 +247,11 @@ encontró el PM probando a mano en producción**, que es el peor lugar para enco
 
 **Quién lo pidió:** sale de ese defecto (bitácora 0030), no de una petición del PM.
 
+> **Construido el 2026-12-02** (bitácora 0064): `src/evaluacion/golden.py` con **12 casos** y
+> `tools/correr_golden_set.py` para ejecutarlos. **Todavía no se ha corrido contra el modelo real**:
+> eso es una decisión de gasto. Lo que sigue abajo describía el trabajo antes de hacerlo y se conserva
+> porque explica los dos costos que lo vuelven una decisión.
+
 **Lo que hay que saber antes de empezar:** esto **cuesta dinero** —son llamadas reales a Gemini— y es
 **no determinista**: la misma pregunta puede dar dos redacciones distintas. Así que no puede ser una
 comprobación del `pre-push` que falle por una palabra: se verifica el **hecho** (¿dijo que no es sin

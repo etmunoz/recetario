@@ -214,7 +214,12 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 5 · Verificación continua
 
-- [ ] **El golden set** contra el modelo real. *El ticket **DOC-G10 se cerró** el 2026-12-02 con la
+- [ ] **El golden set** contra el modelo real — **construido el 2026-12-02, sin correr todavía.**
+      *`src/evaluacion/golden.py` tiene los **12 casos** con el hecho que cada respuesta debe cumplir,
+      y `tools/correr_golden_set.py` los ejecuta contra el gateway. Lo que falta es **correrlo**, y eso
+      es una decisión de gasto del PM: son doce llamadas reales al modelo. La herramienta no gasta sin
+      `--ejecutar`.*
+      *El ticket **DOC-G10 se cerró** el 2026-12-02 con la
       §6.5 de la ficha —métricas, umbrales y frecuencia de re-auditoría declarados—; lo que queda
       abierto es el conjunto de consultas en sí. Ya está propuesto en
       [`roadmap.md`](../roadmap.md), con la nota de que cuesta dinero y es no determinista.*
