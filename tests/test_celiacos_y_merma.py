@@ -408,3 +408,95 @@ def test_un_ingrediente_que_la_semilla_no_declara_se_reporta_como_alta_del_admin
     difs = _comparar()
     assert len(difs) == 1, difs
     assert "pebre de la casa" in difs[0] and "administrador" in difs[0]
+
+
+# ── el vocabulario de alérgenos, que era texto libre ────────────────────────────────────────────
+
+def test_todo_alergeno_del_catalogo_esta_en_el_vocabulario():
+    """Hasta el 2026-12-02 el vocabulario vivía en un **comentario**, así que nada lo validaba. Un
+    alérgeno fuera de él no lo reconoce ningún filtro."""
+    fuera = {}
+    for nombre in bd.CATALOGO:
+        for a in (bd._params_semilla(nombre)["alergenos"] or "").split(","):  # noqa: SLF001
+            if a and a not in bd.ALERGENOS_RSA:
+                fuera.setdefault(a, []).append(nombre)
+    assert fuera == {}, f"alérgenos fuera del vocabulario: {fuera}"
+
+
+def test_un_alergeno_mal_escrito_habria_declarado_la_receta_libre_de_el():
+    """**El defecto, medido antes de arreglarlo.** Un ingrediente con «glutem» hacía que su receta
+    saliera `sin_gluten: si` **y** `dato_de_alergenos_completo: True`: el filtro busca «gluten» y el
+    tipeo no coincide. El sistema le afirmaba a una persona celíaca que no lleva gluten.
+
+    Es la familia de R-11 —una declaración que parece completa y afirma seguridad— y por eso el
+    arreglo va en el **borde de escritura**: un alérgeno desconocido no entra."""
+    bd.asegurar_bd(forzar=True)
+    res = bd.guardar_ingrediente("harina rara", "g", 2, 3, "cereal", 1, 0, "glutem", 1)
+    assert res["ok"] is False
+    assert "glutem" in res["error"] and "vocabulario" in res["error"]
+    assert not any(i["nombre"] == "harina rara" for i in bd.listar_ingredientes()), \
+        "se guardó el ingrediente con el alérgeno inválido"
+
+
+def test_el_rechazo_no_guarda_NADA_del_ingrediente():
+    """Si guardara el resto y descartara el alérgeno, quedaría un ingrediente con la lista vacía —que
+    significa «no tiene alérgenos»— en vez de uno que no existe. Lo primero afirma; lo segundo no."""
+    bd.asegurar_bd(forzar=True)
+    antes = len(bd.listar_ingredientes())
+    bd.guardar_ingrediente("cosa nueva", "g", 5, 10, "otro", 1, 1, "gluten,inventado", 1)
+    assert len(bd.listar_ingredientes()) == antes
+
+
+@pytest.mark.parametrize("entrada,esperado", [
+    ("gluten,soya", "gluten,soya"),
+    ("  GLUTEN , Soya ", "gluten,soya"),     # se normaliza mayúsculas y espacios
+    ("soya,gluten", "gluten,soya"),          # y se ordena, para que comparar sea comparar
+    ("", ""),
+])
+def test_lo_que_SI_entra_se_normaliza_igual(entrada, esperado):
+    bd.asegurar_bd(forzar=True)
+    p = next(i for i in bd.listar_ingredientes() if i["nombre"] == "papa")
+    assert bd.guardar_ingrediente("papa", p["unidad"], p["precio_clp"], p["kcal"], p["grupo"],
+                                  1, 1, entrada, 1)["ok"] is True
+    assert next(i for i in bd.listar_ingredientes() if i["nombre"] == "papa")["alergenos"] == esperado
+
+
+# ── el documento de revisión se genera, no se mantiene ──────────────────────────────────────────
+
+def test_el_documento_de_alergenos_cuenta_lo_que_de_verdad_lista():
+    """El documento anterior se escribió a mano con **88** declaraciones y dos días después el
+    catálogo tenía **103**: las cifras del encabezado y las filas de la tabla eran dos listas
+    paralelas. Acá se cuentan sobre las mismas filas, en la misma corrida."""
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location(
+        "exportar", pathlib.Path(__file__).resolve().parent.parent
+        / "tools" / "exportar_declaraciones_alergenos.py")
+    exportar = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exportar)
+
+    texto, cifras = exportar.construir()
+    assert cifras["total"] == len(bd.CATALOGO)
+    assert f"**{len(bd.CATALOGO)} declaraciones**" in texto
+    assert f"| Ingredientes | **{len(bd.CATALOGO)}** |" in texto
+    # Y la tabla tiene una fila por ingrediente, que es lo que el encabezado promete.
+    filas = [l for l in texto.splitlines() if l.startswith("| ") and l.count("|") == 9]
+    assert len(filas) == len(bd.CATALOGO) + 1, "la tabla no tiene una fila por ingrediente (+cabecera)"
+    for nombre in bd.CATALOGO:
+        assert nombre in texto, f"«{nombre}» no está en el documento"
+
+
+def test_el_documento_declara_lo_que_NO_incluye():
+    """Un documento que se manda a revisar afuera tiene que decir su alcance, o quien lo revisa
+    supone que cubre todo."""
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location(
+        "exportar", pathlib.Path(__file__).resolve().parent.parent
+        / "tools" / "exportar_declaraciones_alergenos.py")
+    exportar = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exportar)
+    texto, _ = exportar.construir()
+    for debe in ("Lo que esta tabla NO incluye", "ediciones del administrador",
+                 "contaminación cruzada", "se genera"):
+        assert debe in texto, f"el documento no declara: {debe}"

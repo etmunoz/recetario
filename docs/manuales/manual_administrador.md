@@ -218,6 +218,17 @@ La **fecha de revisión del precio** entra sólo como `AAAA-MM-DD`. No es una fo
 la que el sistema cuenta para avisar que una cotización está vieja, y texto libre ahí la vuelve
 ilegible — el sistema lo degrada correctamente a «no sé», pero el dato queda inservible.
 
+### Los alérgenos sólo aceptan el vocabulario
+
+El campo de alérgenos **no es texto libre**: admite sólo los trece del Reglamento Sanitario (más
+sésamo y mostaza). Si escribís algo fuera de esa lista, **no se guarda nada** del ingrediente y el
+mensaje te dice cuáles se admiten.
+
+No es una formalidad: un alérgeno mal escrito **no lo reconoce ningún filtro**, así que la receta
+saldría declarada como libre de él. Se midió con «glutem»: la receta salía `sin gluten` y con el dato
+marcado como completo. Guardar el resto y descartar el alérgeno sería peor que rechazar — dejaría el
+ingrediente con la lista vacía, que significa «no tiene alérgenos».
+
 ### Las decisiones del sistema, en el monitor
 
 El monitor (`:8812`) muestra **Decisiones (traza)**: las últimas consultas con el modelo, la versión

@@ -12,7 +12,7 @@
 **Audiencia:** el PM y quien opere el sistema.
 **Contesta:** ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-12-02 — **R-13** pasa de *aceptado* a **mitigado**: hay política de retención (DOC-G05, decisión D4). Antes: 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
+**Última actualización:** 2026-12-02 — **R-19**: el vocabulario de alérgenos era texto libre y un tipeo hacía que una receta se declarara libre de ese alérgeno. Antes: **R-13** pasa de *aceptado* a **mitigado**: hay política de retención (DOC-G05, decisión D4). Antes: 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
 tal como están. Quedan **5 abiertos**, ninguno con daño físico.
 
 ---
@@ -484,6 +484,25 @@ en ❌ (caducidad y trazabilidad, que son otra cosa).
 
 ---
 
+### R-19 · El vocabulario de alérgenos era texto libre, y un tipeo afirmaba seguridad
+
+**Impacto: alto · Estado: MITIGADO · 2026-12-02**
+
+El vocabulario vivía en un **comentario**, así que nada lo validaba. Un alérgeno mal escrito no lo
+reconoce ningún filtro, y el efecto medido es el peor posible: un ingrediente con «glutem» hacía que
+su receta saliera **`sin_gluten: si`** con **`dato_de_alergenos_completo: True`**. *El sistema le
+afirmaba a una persona celíaca que no lleva gluten.*
+
+**Mitigación:** `ALERGENOS_RSA` es ahora una constante declarada y `guardar_ingrediente` **rechaza** lo
+que no esté en ella, **sin guardar nada** del ingrediente —guardar el resto dejaría la lista vacía, que
+significa «no tiene alérgenos»—. Más una prueba que recorre las 103 declaraciones del catálogo.
+
+**Apareció** construyendo el exportador del documento de revisión de R-11: el vocabulario no existía
+como constante para poder imprimirlo. **No cierra R-11**, que es otra cosa: que una persona revise las
+declaraciones con la etiqueta a la vista. Lo que cierra es un modo de falla que R-11 no cubría.
+
+---
+
 ### R-13 · No hay tratamiento especial de datos personales
 
 **Impacto: alto · Estado: MITIGADO · 2026-12-02** *(estuvo ACEPTADO desde el 2026-11-29)*
@@ -540,7 +559,7 @@ mensaje de cada hook.
 | Estado | Cuántos | Cuáles |
 |---|---|---|
 | **Abiertos** | 5 | R-02, R-03, R-04, R-06, R-07 |
-| **Mitigados** | 11 | R-01, **R-05**, R-08, R-09, R-10, R-12, **R-13**, R-15, R-16, R-17, **R-18** |
+| **Mitigados** | 12 | R-01, **R-05**, R-08, R-09, R-10, R-12, **R-13**, R-15, R-16, R-17, **R-18**, **R-19** |
 | **Aceptados** | 2 | **R-11**, R-14 |
 
 **Total: 18 riesgos.**

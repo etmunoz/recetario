@@ -101,15 +101,18 @@ def _bloque_trazas() -> str:
 <div class=cards>
   <div class=card>Decisiones<b>{r['decisiones']}</b></div>
   <div class=card>Latencia media<b>{_o(r['latencia_ms_media'], ' ms')}</b><span class=no style="font-size:11px">{f" ({r['sin_latencia']} sin dato)" if r['sin_latencia'] else ""}</span></div>
-  <div class=card>Tokens (total)<b>{_o(r['tokens_total'])}</b></div>
-  <div class=card>Costo CLP<b>{_o(r['costo_clp_total'])}</b></div>
+  <div class=card>Tokens del ruteo<b>{_o(r['tokens_total'])}</b></div>
+  <div class=card>Costo CLP (parcial)<b>{_o(r['costo_clp_total'])}</b></div>
   <div class=card>Sin tokens<b class=no>{r['sin_tokens']}</b></div>
 </div>
 <p>Por resultado: {", ".join(f"<b>{k}</b> {v}" for k, v in sorted(r['por_resultado'].items())) or "&mdash;"}.
 <br>Herramientas que llamo el agente: <b>{r['herramientas_llamadas']}</b> &mdash; el coordinador habla
 por A2A y recibe el texto final; lo que el agente hizo adentro no viaja en esa respuesta.
-<br>Costo en blanco = no hay precio declarado (<code>PRECIO_POR_MTOKEN_CLP</code>). Tokens en blanco =
-el proveedor no los informo. <b>En blanco significa &laquo;no se sabe&raquo;, no cero.</b></p>
+<br>Los tokens y el costo son <b>PARCIALES</b>: cubren {", ".join(r['uso_cubre'])} &mdash; la llamada
+del supervisor para decidir el agente. La respuesta la genera el agente dentro de langgraph, invocado
+por A2A, y <b>sus tokens no vuelven</b>. Leer esta cifra como el gasto de la consulta la SUBESTIMA.
+<br>Costo en blanco = no hay precio declarado (<code>PRECIO_POR_MTOKEN_CLP</code>).
+<b>En blanco significa &laquo;no se sabe&raquo;, no cero.</b></p>
 <p>Limites vigentes (DOC-G11/G16): consulta &le; <b>{lim['max_caracteres_consulta']}</b> caracteres
 (~{lim['max_tokens_consulta_estimado']} tokens estimados) &middot; pasos &le; <b>{lim['max_pasos_grafo']}</b>
 &middot; respuesta &le; <b>{lim['max_tokens_respuesta']}</b> tokens &middot; ritmo

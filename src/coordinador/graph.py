@@ -79,6 +79,7 @@ class Estado(TypedDict):
     origen: str
     bloqueado: bool
     ruta: Annotated[list[str], operator.add]
+    uso_modelo: dict     # DOC-G08: tokens del supervisor. Vacío si el proveedor no los informó
     agente_previo: str  # agente del turno anterior (memoria durable); lo setea el gateway por turno
     usuario: str        # login del usuario (lo setea el gateway); se pasa como contexto al administrador
 
@@ -178,6 +179,25 @@ def _agente_previo(messages: list, nombres: list[str]) -> str | None:
     return None
 
 
+def _decision_y_uso(bruto) -> tuple:  # noqa: ANN001
+    """Objetivo: separar la decisión del supervisor de los tokens que gastó.
+    Entradas: lo que devuelve `with_structured_output(..., include_raw=True)`.
+    Salida: (Decision, dict de uso) — el dict queda **vacío** si el proveedor no informó nada.
+
+    Tolera las dos formas: con `include_raw` es un dict `{raw, parsed, parsing_error}`; sin él, el
+    objeto parseado a secas. Se acepta la segunda para no romper si la librería cambia la forma —
+    perder los tokens es aceptable, perder el ruteo no."""
+    if isinstance(bruto, dict) and "parsed" in bruto:
+        decision = bruto["parsed"]
+        crudo = bruto.get("raw")
+        uso = getattr(crudo, "usage_metadata", None) or {}
+        if uso:
+            return decision, {"entrada": uso.get("input_tokens"),
+                              "salida": uso.get("output_tokens"), "cubre": "ruteo"}
+        return decision, {}
+    return bruto, {}
+
+
 def enrutar(estado: Estado) -> dict:
     """Objetivo (nodo): el supervisor decide a qué agente mandar la pregunta leyendo el catálogo.
     Ante una pregunta de SEGUIMIENTO corta, mantiene (de forma determinista) el agente del turno
@@ -202,12 +222,18 @@ def enrutar(estado: Estado) -> dict:
                    "al mismo agente, manténlo; si el nuevo lugar, entidad o tema corresponde a OTRO "
                    "agente del catálogo, elige ese.</pista>\n\n")
     humano += f"Pregunta del usuario:\n{pregunta}"
-    d = modelo.with_structured_output(Decision).invoke([
+    # DOC-G08 · `include_raw=True` en vez de la forma simple. No es un detalle de estilo: la forma
+    # simple devuelve SOLO el objeto parseado y **descarta el mensaje**, y con él su
+    # `usage_metadata` — los tokens que el proveedor sí manda. Hasta el 2026-12-02 la traza los
+    # registraba en NULL y yo había concluido que el proveedor no los enviaba: **los tiraba mi
+    # código**. El sintoma de un dato descartado es idéntico al de un dato que no existe.
+    bruto = modelo.with_structured_output(Decision, include_raw=True).invoke([
         SystemMessage(content=SYSTEM_SUPERVISOR),
         HumanMessage(content=humano),
     ])
+    d, uso = _decision_y_uso(bruto)
     elegido = _normalizar_elegido(d.agente, catalogo)
-    return {"elegido": elegido, "motivo": d.motivo, "ruta": ["supervisor"]}
+    return {"elegido": elegido, "motivo": d.motivo, "ruta": ["supervisor"], "uso_modelo": uso}
 
 
 def consultar(estado: Estado, config: RunnableConfig) -> dict:
