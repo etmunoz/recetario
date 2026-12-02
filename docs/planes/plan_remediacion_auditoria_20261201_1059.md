@@ -61,6 +61,7 @@ de la primera.
 | **D3** ⚙️ | **Por ingrediente en el catálogo**, cruzada contra la fecha del evento que trae el requerimiento del cliente. **No se preguntó: se sigue de D1** — si la fecha del evento vive en el YAML del cliente, la vida útil es el dato del producto que se cruza contra ella. Queda como **supuesto explícito**: si el PM prefiere declararla por lote, cambia la fase 3 y no las demás | — |
 | **D4** ✅ | **Implementar la política**: plazo de retención declarado, purga automática de conversaciones antiguas y borrado a pedido | Decidido por el PM el 2026-12-01. **Esto modifica R-13**, que aceptaba no hacer nada con los datos personales: el registro de riesgos hay que actualizarlo en la misma fase |
 | **D6** ✅ | **Los topes de los límites, y cerrar DOC-G08 con la excepción.** Consulta ≤ 4.000 caracteres · ≤ 12 pasos · ≤ 2.048 tokens de respuesta · 20 consultas por usuario y **200 en total** cada 60 s. Y **DOC-G08 se cierra** aunque no registre qué herramientas llamó el agente | Confirmado por el PM el 2026-12-02. *Los había elegido el agente y los presentó como propios: un límite que frena a un usuario es decisión de producto, igual que los plazos de retención — y esos sí se habían preguntado. La excepción de DOC-G08 queda escrita en el ticket y en el roadmap, no en silencio* |
+| **D7** ✅ | **Las mermas cargadas se quedan como están.** No se van a medir en la cocina: los valores de referencia del oficio son los definitivos por ahora | Decidido por el PM el 2026-12-02, ante la pregunta de si mantenerlos o ponerlos en cero. *Cierra la **tarea**, no el **límite**: siguen sin ser mediciones de esta cocina, y la ficha y el verificador lo siguen diciendo — CAT-A3 se queda en **Parcial** a propósito. Ponerlos en cero habría hecho que el costeo cobrara la cantidad neta y **subestimara lo que hay que comprar** en 50 de 103 ingredientes* |
 | **D5** ✅ | **Los 6 altos y los 7 medios.** Los bajos quedan fuera | Decidido por el PM el 2026-12-01. Los bajos exigen un **contrato con el cliente** que no existe —plazo, formato, emplatado— y simular un control es peor que declararlo ausente (§7) |
 
 ## 4. El hallazgo estructural
@@ -159,10 +160,16 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 - [x] **CAT-C3** (`TK-36143FC1`) · `azucares_g` y `carbohidratos_g` por ingrediente. Por **D2**, el
       sistema **informa y no juzga**: reporta los gramos por receta y por persona y dice
       explícitamente que no evalúa si están dentro de pauta. **No se inventa un umbral clínico.**
-- [ ] **CAT-A3** · cargar las mermas **reales**. *La columna existe y 50 de 103 traen un valor por
-      grupo, cargado por el agente: órdenes de magnitud del oficio, no mediciones de esta cocina. Es
-      lo que el PM aprobó el 2026-12-01 («después los iremos complementando»), y la casilla queda
-      abierta a propósito hasta que las ponga quien conoce la cocina — igual que R-11.*
+- [x] **CAT-A3** · las mermas cargadas **se quedan** — **decisión D7 del PM, 2026-12-02**.
+      *50 de 103 ingredientes traen un valor por grupo del oficio, con excepciones por ingrediente
+      (choclo 0,45 «desgranar»; limón 0,55 «sólo se usa el jugo»). **No son mediciones de esta
+      cocina**, y eso no cambia: lo sigue diciendo la ficha §4, el manual del administrador y el
+      verificador de cumplimiento, que deja **CAT-A3 en Parcial a propósito**. La decisión cierra la
+      tarea, no el límite.*
+      *Se preguntó porque las dos lecturas daban sistemas opuestos. **Ponerlas en cero** habría hecho
+      que el costeo cobrara la cantidad neta en vez de la bruta y **subestimara lo que hay que
+      comprar** en esos 50 ingredientes — un presupuesto que se queda corto en la compra. Se corrigen
+      desde el administrador, ingrediente por ingrediente, cuando alguien las mida.*
 - [ ] **CAT-M3 / CAT-MB3** · pasos de preparación en el catálogo.
       *Sigue abierta **a propósito**: es dato de cocina, lo escribe quien sabe cocinar. Al aceptar
       **R-20** —la logística y la presentación, que sí quedan fuera de alcance— esta regla se dejó
