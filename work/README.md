@@ -29,7 +29,8 @@ tal cual al auditor o al taller, y el encabezado terminaría dentro del document
 | `Prueba_C_Recetario_Cocina_Chilena_v0.2.1.*` | **Ficha vigente — es la que se sube.** Agrega el conjunto de consultas corrido contra el modelo real, la derivación a una persona corregida, y los dos límites declarados | Generada desde el código |
 | `Pauta_C_Recetario_Cocina_Chilena.*` | Pauta del profesor para la v0.1.0 — **no se sube al auditor** | Generada |
 | `Pauta_C_Recetario_Cocina_Chilena_v2_unificada.*` | Pauta + ficha v0.1.0 en un documento | Generada |
-| `Pauta_C_Recetario_Cocina_Chilena_v3_unificada.*` | Pauta + ficha **v0.1.2**, estados esperados tras la remediación. **Desactualizada**: describe una ficha de dos versiones atrás y da `DOC-G10` por *Parcial* «sin golden set», que ya no es cierto. Sirve de vara sólo si se actualiza | Generada |
+| `Pauta_C_Recetario_Cocina_Chilena_v3_unificada.*` | Pauta + ficha **v0.1.2** — **superada por la v4**. Se conserva como registro: es la vara con la que se leyeron las corridas de noviembre | Generada |
+| `Pauta_C_Recetario_Cocina_Chilena_v4.*` | **Pauta vigente**, para la ficha **v0.2.1**. **No se sube al auditor.** Ya no reproduce la ficha —la cita—, y cada cita se verifica contra ella con una prueba | Generada |
 | `Informe_Auditoria_g1_prueba01.pdf` | AUD-49033E11AD · NO APTO 43/100 (se subió la pauta, no la ficha) | Agente Auditor |
 | `Informe_Auditoria_g1_prueba02.pdf` | AUD-2E9A9EA757 · NO APTO 51/100 (pauta v2 unificada) | Agente Auditor |
 | `Informe_Auditoria_g1_prueba03.pdf` | AUD-B8929B646A · NO APTO 59/100 (pauta v3 unificada). Cero críticos; CAT-C2 en Parcial. El kill switch se activó por **escalamiento de 6 hallazgos altos**, el riesgo que advertía la pauta v3 | Agente Auditor |

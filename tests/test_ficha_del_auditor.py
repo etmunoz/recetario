@@ -3,7 +3,7 @@
 # Objetivo: Que la ficha que se le entrega al auditor cumpla el template del profesor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 2240
-# Última modificación: 20261202 2310
+# Última modificación: 20261202 2340
 # --8<-- fin-encabezado-grupo
 
 """Que la ficha que se sube al auditor cumpla el template del profesor.
@@ -132,3 +132,64 @@ def test_las_versiones_de_la_ficha_se_ordenan_por_numero_y_no_por_texto():
     v = _verificador()._version
     assert v("work/x_v0.10.0.md") > v("work/x_v0.9.0.md")
     assert v("work/x_v0.2.1.md") > v("work/x_v0.2.0.md")
+
+
+# ── la pauta cita a la ficha, y las citas se comprueban ─────────────────────────────────────────
+
+def _pauta() -> pathlib.Path:
+    """La pauta vigente: la de versión más alta, derivada igual que la ficha."""
+    pautas = sorted(RAIZ.glob("work/Pauta_C_Recetario_Cocina_Chilena_v[0-9]*.md"),
+                    key=lambda r: _numero_de_version(r.name))
+    if not pautas:
+        pytest.skip("no hay pauta en work/")
+    return pautas[-1]
+
+
+def _numero_de_version(nombre: str) -> tuple[int, ...]:
+    import re as _re  # noqa: PLC0415
+
+    return tuple(int(x) for x in _re.findall(r"\d+", nombre.rsplit("_v", 1)[-1]))
+
+
+def test_toda_cita_de_la_pauta_existe_LITERAL_en_la_ficha():
+    """EL DEFECTO QUE ESTO CIERRA, medido el 2026-12-02.
+
+    La pauta es la vara con la que se lee el resultado del auditor, y su valor está en las **citas
+    textuales** del documento. La v3 citaba una ficha de **dos versiones atrás** y había quedado
+    diciendo cosas falsas: que no existía un conjunto de consultas contra el modelo real, que no
+    había límite de ritmo, y que «todas las mermas están en 0» cuando 50 de 103 traen valor.
+
+    *Una pauta vieja es peor que ninguna: no deja de informar, informa en la dirección equivocada.*
+
+    Acá las citas se comprueban contra la ficha vigente. Si alguien reescribe una frase citada, esto
+    cae y la pauta se corrige con ella — en vez de separarse en silencio durante dos versiones."""
+    import re as _re  # noqa: PLC0415
+
+    ficha = _re.sub(r"\s+", " ", _ficha().read_text(encoding="utf-8"))
+    pauta = _pauta().read_text(encoding="utf-8")
+    # Sólo las citas de las tablas: una cita vive en una celda, entre « ».
+    citas = [c for linea in pauta.splitlines() if linea.startswith("|")
+             for c in _re.findall(r"«([^»]{15,})»", linea)]
+    assert citas, "la pauta no trae ninguna cita textual: sin citas no es una vara"
+    faltan = [c for c in citas if _re.sub(r"\s+", " ", c) not in ficha]
+    assert faltan == [], (
+        f"{_pauta().name} cita frases que NO están en {_ficha().name}:\n  "
+        + "\n  ".join(f"«{c}»" for c in faltan)
+        + "\n\nO la ficha cambió y la pauta quedó atrás, o la cita se escribió de memoria.")
+
+
+def test_la_pauta_vigente_corresponde_a_la_ficha_vigente():
+    """Una pauta que nombra otra ficha se lee como si describiera la que se va a subir. La v3 decía
+    «v0.1.2» mientras se auditaba la v0.2.0, y nadie lo notó hasta que las cifras mintieron."""
+    version = _ficha().name.rsplit("_v", 1)[-1].removesuffix(".md")
+    pauta = _pauta().read_text(encoding="utf-8")
+    assert version in pauta, (
+        f"{_pauta().name} no nombra la ficha vigente (v{version}): "
+        "la pauta describe los estados esperados de un documento, y hay que saber de cuál.")
+
+
+def test_la_pauta_dice_que_NO_se_sube_al_auditor():
+    """Subirla fue lo que contaminó las corridas 01 a 03: trae los estados esperados adentro, y
+    además declara el caso. El aviso va en el documento, no en la memoria de quien lo sube."""
+    primeras = _pauta().read_text(encoding="utf-8")[:400].upper()
+    assert "NO SUBIR AL AUDITOR" in primeras, "el aviso tiene que estar arriba del todo"
