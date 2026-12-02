@@ -3,7 +3,7 @@
 # Objetivo: El ÚNICO cargador del .env para las herramientas de tools/.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1950
-# Última modificación: 20261202 2020
+# Última modificación: 20261202 2055
 # --8<-- fin-encabezado-grupo
 
 """El **único** cargador del `.env` para las herramientas de `tools/`.
@@ -131,12 +131,28 @@ def avisar_de_duplicadas(que_hace: str, ruta: pathlib.Path | None = None) -> boo
     if not duplicadas:
         return False
     peligrosas = {k: v for k, v in duplicadas.items() if k in CLAVES_QUE_DECIDEN_DONDE_SE_BORRA}
+    inocuas = sorted(set(duplicadas) - set(peligrosas))
+
+    # Una duplicada inocua se resuelve en UNA línea, no en un bloque. El motivo es concreto: un
+    # `.env` puede tener un duplicado legítimo y permanente —un bloque «sólo local» que pisa el
+    # puerto del servidor, por ejemplo—, y entonces el bloque completo saldría en CADA corrida
+    # destructiva, para siempre, diciendo algo que no cambia y que no decide nada.
+    # *Un aviso que siempre aparece por un motivo legítimo enseña a ignorar el aviso*, y el que
+    # importa —el de la clave que decide dónde se borra— viaja en el mismo canal.
+    if not peligrosas:
+        print(f"AVISO: el .env define más de una vez: {', '.join(inocuas)}. "
+              "Manda la ÚLTIMA, y ninguna decide dónde se borra.")
+        return False
+
     print(f"AVISO: el .env define {len(duplicadas)} clave(s) más de una vez. Manda la ÚLTIMA.")
-    for clave, lineas in sorted(duplicadas.items()):
-        marca = "  ← DECIDE DÓNDE SE BORRA" if clave in peligrosas else ""
+    for clave, lineas in sorted(peligrosas.items()):
         # Líneas, nunca valores: PG_DSN lleva la contraseña de la base.
-        print(f"  · {clave}: líneas {', '.join(map(str, lineas))} — manda la {lineas[-1]}{marca}")
-    if peligrosas:
-        print(f"\n  {que_hace} depende de esas claves, y están definidas dos veces. "
-              "Cuál manda es determinista,\n  pero no es evidente al leer el archivo, y esto borra.")
-    return bool(peligrosas)
+        print(f"  · {clave}: líneas {', '.join(map(str, lineas))} — manda la {lineas[-1]}"
+              "  ← DECIDE DÓNDE SE BORRA")
+    if inocuas:
+        # Las otras no se esconden: se nombran sin ocupar el espacio de las que importan.
+        verbo = "decide" if len(inocuas) == 1 else "deciden"
+        print(f"  (y {len(inocuas)} que no {verbo} dónde se borra: {', '.join(inocuas)})")
+    print(f"\n  {que_hace} depende de esas claves, y están definidas dos veces. "
+          "Cuál manda es determinista,\n  pero no es evidente al leer el archivo, y esto borra.")
+    return True

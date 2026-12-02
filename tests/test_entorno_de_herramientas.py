@@ -3,7 +3,7 @@
 # Objetivo: Que el .env lo lea UN solo cargador, y que resuelva igual que la aplicación.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1950
-# Última modificación: 20261202 2020
+# Última modificación: 20261202 2055
 # --8<-- fin-encabezado-grupo
 
 """Que el `.env` lo lea **un solo** cargador, y que resuelva igual que la aplicación.
@@ -150,11 +150,40 @@ def test_avisar_distingue_una_duplicada_PELIGROSA_de_una_inocua(tmp_path, capsys
     env = tmp_path / ".env"
     env.write_text("MODELO=a\nMODELO=b\n", encoding="utf-8")
     assert avisar_de_duplicadas("X", env) is False
-    assert "define 1 clave(s)" in capsys.readouterr().out
+    assert "ninguna decide dónde se borra" in capsys.readouterr().out
 
     env.write_text("PG_SCHEMA=uno\nPG_SCHEMA=otro\n", encoding="utf-8")
     assert avisar_de_duplicadas("X", env) is True
     assert "DECIDE DÓNDE SE BORRA" in capsys.readouterr().out
+
+
+def test_una_duplicada_INOCUA_ocupa_UNA_linea_y_no_un_bloque(tmp_path, capsys):
+    """Un `.env` puede tener un duplicado legítimo y **permanente**: en esta máquina, un bloque
+    «sólo local» que pisa el puerto del servidor con `A2A_BASE`. Con el formato anterior, el bloque
+    completo salía en CADA corrida destructiva, para siempre, diciendo algo que no cambia y que no
+    decide nada.
+
+    *Un aviso que siempre aparece por un motivo legítimo enseña a ignorar el aviso* — y el que
+    importa, el de la clave que decide dónde se borra, viaja por el mismo canal. Es la misma lección
+    que «una lista mitad ruido enseña a ignorarla»."""
+    env = tmp_path / ".env"
+    env.write_text("A2A_BASE=uno\nMODELO=x\nA2A_BASE=dos\n", encoding="utf-8")
+    avisar_de_duplicadas("X", env)
+    salida = capsys.readouterr().out.strip()
+    assert len(salida.splitlines()) == 1, f"ocupó {len(salida.splitlines())} líneas:\n{salida}"
+    assert "A2A_BASE" in salida, "no nombró la clave: un aviso que no se puede accionar es ruido igual"
+
+
+def test_la_inocua_NO_se_esconde_cuando_ademas_hay_una_peligrosa(tmp_path, capsys):
+    """Abreviar no es ocultar: cuando hay una peligrosa, la inocua sigue nombrada — en una línea, sin
+    ocupar el espacio de la que importa."""
+    env = tmp_path / ".env"
+    env.write_text("A2A_BASE=uno\nPG_DSN=a\nA2A_BASE=dos\nPG_DSN=b\n", encoding="utf-8")
+    assert avisar_de_duplicadas("X", env) is True
+    salida = capsys.readouterr().out
+    assert "PG_DSN" in salida and "DECIDE DÓNDE SE BORRA" in salida
+    assert "A2A_BASE" in salida, "escondió la inocua en vez de abreviarla"
+    assert "1 que no decide" in salida, f"concordancia en singular: {salida}"
 
 
 def test_sin_env_no_hay_aviso_y_por_eso_el_servidor_nunca_se_frena(tmp_path, capsys):
