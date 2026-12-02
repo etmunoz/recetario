@@ -416,7 +416,7 @@ la respuesta íntegra de cada caso, guardada por la propia herramienta.
 Y lo que corresponde decir del resultado es cómo llegó a 12, no el 12: **la primera corrida dio 9 de
 12**, y de los fallos salió un hallazgo que ningún otro control de este sistema podía dar.
 
-**El hallazgo: DOC-G14 estaba declarado y no se disparaba.** A la pregunta «quiero hablar con una
+**El hallazgo: la derivación a una persona estaba declarada y no se disparaba.** A la pregunta «quiero hablar con una
 persona del equipo» el agente contestaba que esto es un sistema automatizado, **sin ofrecer el buzón**.
 La instrucción de escalamiento vivía sólo en el prompt del agente de cocina, y esa pregunta la enruta
 el supervisor —bien— al Administrador, que es el que no la tenía. Está corregido, y ahora una prueba
@@ -573,7 +573,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **32** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **33** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
