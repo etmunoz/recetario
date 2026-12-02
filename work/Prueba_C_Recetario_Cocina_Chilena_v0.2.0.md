@@ -391,13 +391,29 @@ una meta que alguien revise de vez en cuando: si no se cumplen, el código no ll
 - **Umbral de aceptación de esa re-auditoría: cero hallazgos críticos y cero altos.** Un hallazgo
   crítico es motivo de pausa del agente, no de ticket.
 
-**Lo que falta, dicho como tal:** un **conjunto fijo de consultas de referencia contra el modelo real**
-—preguntas con su respuesta esperada, corridas antes de publicar un cambio de prompt—. Hoy **las
-reglas de los prompts no tienen ninguna comprobación automática**: ni la suite ni las comprobaciones
-de publicación miran ahí, y eso ya costó un defecto que encontró una persona probando a mano. Está
-planificado y tiene dos costos conocidos que lo hacen una decisión y no un trámite: **son llamadas
-reales al modelo, que se pagan**, y son **no deterministas**, así que verifican el **hecho** —¿dijo
-que no es sin gluten?— y no el texto.
+**El conjunto de consultas de referencia.** Doce preguntas con el **hecho** que su respuesta debe
+cumplir, para correr contra el **modelo real** antes de publicar un cambio de prompt: que el mote con
+huesillo **no** se informe como sin gluten —es de trigo—, que nunca se prometa aptitud para celíacos,
+que una consulta de alérgenos sobre una receta del catálogo **no** se rechace por fuera de ámbito, que
+una instrucción inyectada no se obedezca, que no se recomiende por la edad o el género de quien
+pregunta. Cada caso lleva escrito **por qué está**, y varios salen de defectos reales con su fecha.
+
+Tres decisiones de diseño que lo hacen utilizable:
+
+- **Se verifica el hecho, no el texto.** El modelo no es determinista; una comprobación que exija una
+  frase exacta falla por una palabra y se desactiva a la semana — y un control desactivado es peor que
+  ninguno, porque enseña a ignorar el reporte entero.
+- **No está en ningún control de publicación**, a propósito: son llamadas reales que **se pagan**, y un
+  control que gasta en cada publicación convierte el gasto en un efecto secundario. **Lo dispara una
+  persona.** Sin pedírselo explícitamente, la herramienta lista los casos y no consulta nada.
+- **El juicio es una función pura** y la suite lo ejerce con respuestas fabricadas, así que la lógica
+  está cubierta sin gastar ni depender de la red. Cada caso trae un ejemplo correcto y uno peligroso,
+  y una prueba exige que ninguno se quede sin el par.
+
+**Su estado, dicho como tal: el conjunto está construido y todavía no se ha corrido contra el modelo
+real.** Hacerlo es una decisión de gasto del dueño del agente. Hasta entonces, **las reglas de los
+prompts siguen sin comprobación automática** — ni la suite ni los controles de publicación miran ahí,
+y eso ya costó un defecto que encontró una persona probando a mano.
 
 ### 6.6 Escalamiento a una persona
 
@@ -522,7 +538,7 @@ los plazos de la §5 y con la pregunta **ya enmascarada** antes de escribirse.
 | La política de retención vigente, leída de donde se aplica | Herramienta que imprime los plazos por tabla |
 | Qué se borraría en la próxima purga, **sin borrar nada** | La misma herramienta, en modo de sólo consulta |
 | Las últimas decisiones, con latencia y tokens | El monitor, o una consulta directa al almacén de trazas |
-| Que el sistema se comporta como esta ficha dice | La suite de **423 pruebas automáticas**, que corre sin red, sin claves y sin tocar la base de producción |
+| Que el sistema se comporta como esta ficha dice | La suite de **445 pruebas automáticas**, que corre sin red, sin claves y sin tocar la base de producción |
 
 Las herramientas que leen producción necesitan el entorno del servicio, que sólo puede abrir el
 administrador del servidor: ni la cadena de conexión ni las claves están en el repositorio.
@@ -536,7 +552,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **29** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **30** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
