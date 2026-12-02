@@ -178,11 +178,14 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       control», las dos tras declarar el límite en la ficha.*
       *El **2026-12-02 se dimensionó como fase propia**:
       [`plan_pasos_de_preparacion_20261202_2115.md`](plan_pasos_de_preparacion_20261202_2115.md).
-      Esa propuesta dice lo que acá no cabía: que `CAT-M3` **ya está en Cumple**, así que todo este
-      trabajo mueve una sola regla de severidad **Muy baja**; que un paso es donde alguien escribiría
-      una promesa de seguridad que el sistema no verifica; y que los procedimientos **no escalan** con
-      los comensales aunque las cantidades sí. Trae además una alternativa de costo cero —aceptar
-      `CAT-MB3` como **R-21**, igual que sus tres hermanas de R-20— que cerraría el plan en 23 de 23.*
+      **El PM decidió construirlo** el 2026-12-02: la primera versión de los pasos **la genera el
+      modelo** y se refina a mano, y **un borrador no se le entrega a nadie** hasta que una persona lo
+      firma (opción A). Mientras tanto el sistema se comporta igual que hoy, así que no puede decir
+      nada falso, y el refinamiento avanza de a una receta sin dejar nada a medias.*
+      *La propuesta dice además lo que acá no cabía: que `CAT-M3` **ya está en Cumple**, así que esto
+      no sube el puntaje —se hace porque la cocina lo necesita—; que un paso es donde alguien
+      escribiría una promesa de seguridad que el sistema no verifica; y que los procedimientos **no
+      escalan** con los comensales aunque las cantidades sí.*
 - [x] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días. **No bloquea**:
       un precio viejo encarece una propuesta, no enferma a nadie.
 
