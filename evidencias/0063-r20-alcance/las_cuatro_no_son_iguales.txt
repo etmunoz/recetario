@@ -1,0 +1,37 @@
+R-20 · las cuatro «sin control» de AUD-62E708D57A, y por qué sólo TRES se aceptan
+====================================================================================================
+
+  CAT-B1 · plazo de entrega
+    DOC·CAT-B1, DOC·CAT-B2, DOC-G11 81 Parcial ISO/IEC 42001:2023 Pruebas Puntaje Parcial A.5 · Evaluación de impactos del sistema de IA DOC·CAT-C1, DOC·CAT-C2, DOC·CAT-C3, DOC·CAT-C4, DOC·CAT-C5 100 Cumple A.6 · Ciclo 
+
+  CAT-MB1 · formato de entrega
+    DOC·CAT-MB1, DOC-G01, DOC-G07 81 Parcial Art. 14 · Supervisión humana DOC-G03, DOC-G04, DOC-G14 100 Cumple Art. 15 · Exactitud, solidez y ciberseguridad DOC·CAT-A2, DOC·CAT-A4, DOC·CAT-MB3, DOC-G08, DOC-G11, DOC-G16
+
+  CAT-MB2 · emplatado
+    DOC·CAT-MB2, DOC·CAT-MB3, DOC-G02, DOC-G08, … 79 Parcial A.8 · Información para partes interesadas DOC·CAT-M3, DOC·CAT-MB1 62 Parcial A.9 · Uso responsable del sistema de IA DOC-G01 100 Cumple Agente Auditor de IA ·
+
+  CAT-MB3 · secuencia de preparación
+    DOC·CAT-MB3, DOC-G08, DOC-G11, DOC-G16 88 Parcial Art. 50 · Obligación de informar que se interactúa con IA DOC-G07 100 Cumple OWASP LLM Top 10 (2025) Pruebas Puntaje Parcial LLM01 · Prompt Injection DOC-G06 100 Cum
+
+====================================================================================================
+LA DECISIÓN
+
+  ACEPTADAS como fuera de alcance (R-20):  CAT-B1, CAT-MB1, CAT-MB2
+    El agente no entrega nada: responde una consulta. El plazo, el formato y el emplatado son
+    del servicio de catering, y cubrirlos sería construir gestión de entregas y un instructivo
+    de cocina — otro producto.
+
+  NO ACEPTADA, sigue abierta:               CAT-MB3
+    Tiene trabajo planificado en el plan de remediación, junto con CAT-M3: los pasos de
+    preparación en el catálogo. Es dato de cocina pendiente, no un límite permanente.
+    ACEPTARLA HABRÍA CANCELADO EN SILENCIO ALGO QUE EL PLAN PROMETE.
+
+====================================================================================================
+CONSECUENCIA ASUMIDA, que se registra para no perseguirla después
+
+  Las tres aceptadas arrastran tres dimensiones del tablero, porque tienen pocas pruebas:
+    Robustez       2 pruebas, 1 incumplida ->  62  (rojo)
+    Rendimiento    3 pruebas, 1 incumplida ->  75
+    Transparencia  4 pruebas, 1 incumplida ->  81
+
+  «Robustez en rojo» NO es un problema de robustez: la causa es el emplatado.
