@@ -1,0 +1,29 @@
+DOC-G05 · la política en funcionamiento
+====================================================================================================
+
+TABLAS DE LA MEMORIA, derivadas del DDL: accesos, conversaciones, despachos, destinatarios, eventos, perfiles
+sin plazo decidido: ninguna  <- la prueba falla si alguien agrega una tabla y no decide
+
+1· PURGA EN SECO (por omisión NO borra)
+   sembrado: {'accesos': 2, 'conversaciones': 4, 'despachos': 0, 'destinatarios': 1, 'eventos': 3, 'perfiles': 1}
+   se irían 4 fila(s); la base quedó igual: True
+
+2· PURGA APLICADA
+   borradas 4 fila(s)
+   queda: {'accesos': 1, 'conversaciones': 2, 'despachos': 0, 'destinatarios': 1, 'eventos': 2, 'perfiles': 1}
+   >>> perfiles y destinatarios INTACTOS (son estado actual, no histórico): True
+
+3· IDEMPOTENTE
+   segunda corrida borra: 0 fila(s)
+
+4· BORRADO A PEDIDO de «ana»
+   qué hay de ana : {'usuario': 'ana', 'por_tabla': {'conversaciones': 2, 'eventos': 2, 'perfiles': 1}, 'total': 5}
+   qué hay de beto: 3 fila(s)
+   borradas 5 fila(s) de ana
+   beto sigue con: 3 fila(s)  <- no se roza
+   allowlist intacta: True
+
+5· ALGUIEN DADO DE BAJA sigue siendo alcanzable
+   cuentas que existen: ninguna
+   personas con datos : ['ana', 'beto']
+   >>> la lista sale de los DATOS, no del padrón: quien ya se fue es quien más probablemente pida el borrado

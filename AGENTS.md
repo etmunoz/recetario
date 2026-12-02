@@ -72,7 +72,8 @@ Seis reglas duras. Las seis salen de algo que ya pasó o que ya costó caro.
 | Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |
 | Arquitectura técnica (viva) | [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md) — **la única**; el diagrama ASCII de orientación rápida está en el [`README.md`](README.md) |
 | **Qué puede disparar el modelo** | [`docs/manuales/manual_agentes.md`](docs/manuales/manual_agentes.md) — las 13 herramientas, una sola escribe |
-| Los manuales (seis) | [`docs/manuales/`](docs/manuales/) — usuario · administrador · técnico · despliegue · agentes · resolución de problemas |
+| Los manuales (nueve) | [`docs/manuales/`](docs/manuales/) — usuario · administrador · técnico · despliegue · agentes · resolución de problemas · seguridad · riesgos · **datos personales** |
+| **Qué se guarda de las personas, y cómo se borra** | [`docs/manuales/manual_datos_personales.md`](docs/manuales/manual_datos_personales.md) — plazos, purga automática y borrado a pedido |
 | Decisiones tomadas | [`docs/decisiones/`](docs/decisiones/) — ADR-0001 y ADR-0002 |
 | Plan de origen y backlog | [`plan_scaffold_20261127_1135.md`](docs/planes/historicos/plan_scaffold_20261127_1135.md) · [`docs/MEJORAS_FUTURAS.md`](docs/roadmap.md) |
 | Gotchas que ya costaron horas | [`docs/APRENDIZAJES.md`](docs/APRENDIZAJES.md) |

@@ -258,6 +258,36 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   desviada sí. Calcular lo esperado sobre el catálogo completo en vez de sobre lo que está en los dos
   lados hacía que un ingrediente faltante produjera ocho diferencias para un solo hecho.
 
+- **Un permiso gobernado por una lista a mano al lado de la lista que debería gobernarlo.** El
+  administrador decidía el permiso del `GET` con una tupla de páginas admin y el del `POST` con una
+  lista de prefijos escrita aparte. Al agregar la sección `/datos` quedó fuera de la segunda: **un
+  usuario logueado sin rol admin podía borrar los datos de otra persona** armando el `POST` a mano. No
+  falló nada, no avisó nada — la pestaña estaba oculta, y ocultar una pestaña nunca fue el control.
+  **El arreglo:** una sola tupla `SOLO_ADMIN` de la que derivan las pestañas, el gate del `GET` y el
+  del `POST`, más una prueba por HTTP que arma el pedido con una sesión sin rol y exige 403.
+  Verificado revirtiendo el arreglo: con el gate viejo devuelve 200. Es la misma familia que el
+  inventario de herramientas y el recuento de riesgos; **acá la consecuencia era un agujero de
+  autorización, no una cifra vieja.**
+
+- **Verificar un efecto por su rastro en un log no es verificarlo** *(ya anotado arriba)*, y su
+  gemelo: **un control que reporta 46 líneas de ruido no protege.** El verificador de cifras del
+  manual central existía y nunca se había declarado en este clon (`git config
+  ingenieria.verificar-cifras`); al correrlo encontró el README afirmando **23** archivos de prueba
+  cuando había **26**. Pero esa única discrepancia real estaba enterrada entre 46 «mal formadas», todas
+  de la bitácora —que **afirma un momento, no el presente**, y por eso no se edita—. Se corre sobre los
+  documentos vivos (`tools/verificar_cifras_vivas.sh`, en el `pre-push`) y la necesidad de declarar esa
+  exclusión subió como propuesta al manual central. **Las rutas van separadas por NUL**: pasarlas sin
+  comillas en zsh las mandó como un solo argumento y la herramienta leyó 1 documento en vez de 28 —
+  dijo NO SÉ en vez de dar verde, que es lo único que salvó la medición.
+
+- **Un envoltorio tiene que cumplir el contrato de quien lo invoca, no el que uno supone.** El
+  `post-commit` ejecuta el verificador de cifras **con el intérprete de Python y sin argumentos**,
+  sobre un `git worktree` temporal del commit. El envoltorio se escribió en `sh`: Python se lo comió y
+  devolvió un `SyntaxError` que el hook reportó como *«el commit no coincide con lo que afirma»* — un
+  mensaje que apunta al contenido cuando el problema era el lenguaje. **Se vio corriendo el hook, no
+  leyéndolo.** Y la trampa gemela: apuntar la clave de config al envoltorio y que el envoltorio lea
+  esa misma clave es recursión; el envoltorio se niega explícitamente si la clave apunta a sí mismo.
+
 - **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.

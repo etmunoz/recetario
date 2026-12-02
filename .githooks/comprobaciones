@@ -62,3 +62,13 @@ documentos sin secretos|uv run --no-sync python tools/revisar_secretos_en_docume
 # Compara contra lo que exponen los paquetes, en las dos direcciones, y revisa cada cifra afirmada.
 # Sale con 2 (NO SE) si no puede importar el inventario real: no da verde sin haber mirado.
 herramientas documentadas|uv run --no-sync python tools/verificar_herramientas_documentadas.py
+# El recuento del registro de riesgos es otra lista a mano al lado de lo que enumera: al mover
+# R-13 de aceptado a mitigado (2026-12-02) la tabla siguio diciendo «Mitigados 10» con once.
+# Compara la tabla contra el estado que declara cada bloque, en las dos direcciones.
+recuento de riesgos|uv run --no-sync python tools/verificar_recuento_de_riesgos.py
+# Las cifras que la documentacion VIVA afirma, contra el comando que cada una declara al lado. Lo
+# corre el verificador del manual central; la ruta se declara por clon con
+#   git config ingenieria.verificar-cifras <paquete>/herramientas/documentacion/verificar_cifras.py
+# Sin eso sale 2 (NO SE) y el hook no frena. Encontro el README afirmando 23 archivos de prueba
+# cuando habia 26. La bitacora queda fuera a proposito: registra un momento, no el presente.
+cifras de la documentacion|uv run --no-sync python tools/verificar_cifras_vivas.py

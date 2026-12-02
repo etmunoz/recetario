@@ -12,7 +12,7 @@
 **Audiencia:** el PM y quien opere el sistema.
 **Contesta:** ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
+**Última actualización:** 2026-12-02 — **R-13** pasa de *aceptado* a **mitigado**: hay política de retención (DOC-G05, decisión D4). Antes: 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
 tal como están. Quedan **5 abiertos**, ninguno con daño físico.
 
 ---
@@ -486,12 +486,41 @@ en ❌ (caducidad y trazabilidad, que son otra cosa).
 
 ### R-13 · No hay tratamiento especial de datos personales
 
-**Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-11-29**
+**Impacto: alto · Estado: MITIGADO · 2026-12-02** *(estuvo ACEPTADO desde el 2026-11-29)*
 
-Palabras del PM: *«No se hace nada con los datos personales puesto que esto es sólo una tarea de
-Universidad»*. Principio §4 de la [constitución](../requerimientos/constitucion.md).
+**Cómo estaba.** Aceptado por el PM el 2026-11-29 con sus palabras: *«No se hace nada con los datos
+personales puesto que esto es sólo una tarea de Universidad»* (principio §4 de la
+[constitución](../requerimientos/constitucion.md)), con la consecuencia asumida —y escrita en el
+`README.md`— de **no usar con datos reales de personas**.
 
-**Consecuencia asumida, escrita también en el `README.md`:** **no usar con datos reales de personas.**
+**Qué lo cambió.** La auditoría AUD-2E9A9EA757 lo levantó como hallazgo **alto** (`DOC-G05`,
+`TK-0FA9000E`) y el PM **decidió implementar la política** el 2026-12-01 (decisión **D4** del plan de
+remediación). El 2026-12-02 fijó los plazos y quién ejecuta el borrado.
+
+**Qué hay ahora**, en [`manual_datos_personales.md`](manual_datos_personales.md):
+
+- **Un plazo declarado por tabla** en `src/memoria/retencion.py`, que es el único lugar que los
+  declara: la documentación no los repite, los imprime
+  `tools/purgar_datos_antiguos.py --plazos`.
+- **Purga automática** a diario (`recetario-purga.timer`), con `Persistent=true` para que no se saltee
+  el día si el servidor estuvo apagado. Si dependiera de que alguien la corra, no sería una política.
+- **Borrado a pedido** desde la pestaña **Datos** del administrador, con rol admin, CSRF y registro en
+  `eventos` de quién borró a quién.
+- Una prueba que **falla si alguien agrega una tabla y no decide su plazo**: la lista de tablas se
+  deriva del DDL, así que una tabla nueva no puede quedar fuera de la política en silencio.
+
+**Lo que esto NO cambia, y por eso el `README.md` sigue diciendo lo mismo:** una política de retención
+no hace que el sistema sea apto para datos reales de personas. No hay cifrado en reposo, no hay
+contrato de tratamiento, los datos conviven en una instancia compartida y el enmascarado de PII del
+gateway es una red, no una garantía. **Sigue vigente: no usar con datos reales de personas.**
+
+**Lo que apareció al implementarlo** —y es un hallazgo propio, no de la auditoría—: el permiso del
+POST del administrador se gobernaba con una **lista de prefijos escrita a mano** al lado de la lista
+de páginas del GET. Al agregar la sección `/datos` quedó fuera: un usuario logueado **sin rol admin**
+podía borrar los datos de otra persona armando el POST a mano. Los dos permisos ahora **derivan de una
+sola tupla** (`SOLO_ADMIN`), y hay una prueba por HTTP —la primera del administrador— que arma ese
+pedido y exige **403**. Verificado revirtiendo el arreglo: con el gate viejo, `/datos/purgar` y
+`/datos/borrar` devuelven **200**.
 
 ---
 
@@ -511,8 +540,8 @@ mensaje de cada hook.
 | Estado | Cuántos | Cuáles |
 |---|---|---|
 | **Abiertos** | 5 | R-02, R-03, R-04, R-06, R-07 |
-| **Mitigados** | 10 | R-01, **R-05**, R-08, R-09, R-10, R-12, R-15, R-16, R-17, **R-18** |
-| **Aceptados** | 3 | **R-11**, R-13, R-14 |
+| **Mitigados** | 11 | R-01, **R-05**, R-08, R-09, R-10, R-12, **R-13**, R-15, R-16, R-17, **R-18** |
+| **Aceptados** | 2 | **R-11**, R-14 |
 
 **Total: 18 riesgos.**
 

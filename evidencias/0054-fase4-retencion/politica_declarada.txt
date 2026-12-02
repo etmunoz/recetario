@@ -1,0 +1,11 @@
+Política de retención declarada (src/memoria/retencion.py)
+
+  tabla               plazo   qué guarda
+  accesos            180 d   log técnico de accesos al gateway (ruta, método, status)
+  conversaciones      90 d   lo que la gente escribió y lo que el sistema respondió
+  despachos          180 d   registro de los correos despachados
+  eventos            365 d   traza de auditoría: logins, cambios de clave, ediciones del catálogo
+
+  Sin plazo por antigüedad —se borran A PEDIDO, no por el calendario:
+  destinatarios          —   estado actual: la allowlist del correo. Purgarla por antigüedad dejaría de despachar sin que nadie lo haya pedido
+  perfiles               —   estado actual, no histórico: el nombre y el idioma con que alguien quiere que se le hable. Se borra a pedido, no por no haber entrado en tres meses
