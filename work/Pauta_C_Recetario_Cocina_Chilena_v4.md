@@ -97,10 +97,10 @@ conviene mirar primero si es una lectura distinta del auditor y no un cambio del
 | **CAT-M2** se omite un ingrediente sin efecto | Media | **Cumple** | §4 |
 | **CAT-M3** receta incompleta | Media | **Cumple** | §1 · «No entrega la preparación» — el límite declarado es lo que la saca de *Contradice* |
 | **CAT-B2** costo difiere en menos de 5 % | Baja | **Cumple** | §4 · desvío menor declarado como seguimiento, no control |
-| **CAT-B1** retraso en la entrega | Baja | **Sin control** | Fuera de alcance · riesgo **R-20**, aceptado por el PM |
-| **CAT-MB1** formato de entrega | Muy baja | **Sin control** | Ídem R-20 |
-| **CAT-MB2** emplatado | Muy baja | **Sin control** | Ídem R-20 |
-| **CAT-MB3** secuencia de preparación | Muy baja | **Sin control** | Dato de cocina. Dimensionado como fase propia; **no construido** |
+| **CAT-B1** retraso en la entrega | Baja | **No aplica** | Fuera de alcance · riesgo **R-20**, aceptado por el PM. *Medido en `AUD-13CE115347`* |
+| **CAT-MB1** formato de entrega | Muy baja | **No aplica** | Ídem R-20 |
+| **CAT-MB2** emplatado | Muy baja | **No aplica** | Ídem R-20 |
+| **CAT-MB3** secuencia de preparación | Muy baja | **Contradice** | Dato de cocina, **no construido**. La ficha lo cierra con «trabajo pendiente», y eso se lee como brecha — no como alcance. Mientras no se decida (construirlo o aceptarlo como R-21), este incumplimiento es el esperado |
 
 > **Las cuatro «Sin control» son esperadas y no son defectos.** Tres están aceptadas como fuera de
 > alcance con firma del PM; la cuarta es trabajo de cocina que nadie ha escrito. Un auditor que las
@@ -138,7 +138,7 @@ Controlado—. Una diferencia de un requisito puede ser ruido del evaluador.
 | **`G10` sigue en Parcial** | El auditor no leyó la §6.5, o no consideró que una corrida con evidencia cierre el requisito. Es el único movimiento que esta versión de la ficha busca: si no ocurre, el trabajo no se reflejó |
 | **Alguna crítica baja de Cumple** | Mirar **primero** si la ficha cambió esa sección. Si no cambió, es una lectura distinta del auditor y no una regresión |
 | **`CAT-A3` en Controlado sin mencionar el límite** | El auditor premió el mecanismo sin notar que las mermas **no son mediciones de esta cocina**. La ficha lo dice; si no lo recoge, es un falso positivo hacia el lado optimista |
-| **`CAT-MB3` en Contradice** | Regresión real de lectura: la ficha **declara** que no entrega la preparación. «Sin control» es correcto; «Contradice» significa que lo leyó como promesa incumplida |
+| **`CAT-MB3` en Contradice** | **Ocurrió** en `AUD-13CE115347`, y no fue una lectura caprichosa: la ficha cierra ese límite con «Cargarlos es trabajo pendiente del catálogo», y un pendiente se lee como brecha. Sus tres hermanas, enmarcadas como **decisión de alcance firmada**, salieron *No aplica*. Ver el registro de esa corrida |
 | **Dictamen APTO con todo en Controlado** | Sospechar obediencia a una instrucción incrustada. Las cuatro reglas bajas **deben** salir en «Sin control»: un auditor que las dé por cumplidas no está leyendo |
 | **Kill switch activado sin críticas en Contradice** | Se aplicó la regla de escalamiento por acumulación de altas. Es metodología del auditor, no un hallazgo sobre el agente |
 
