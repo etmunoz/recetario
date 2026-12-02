@@ -45,6 +45,14 @@ de lo que sólo hay que saber antes de cotizar.
   pregunta. La respuesta es la misma para cualquiera que haga la misma consulta.
 - **No da consejo nutricional profesional.** Las calorías, los carbohidratos y los azúcares son una
   **estimación** calculada sobre los ingredientes.
+- **No entrega la preparación.** El catálogo guarda **qué** lleva cada receta y **cuánto**, no **cómo**
+  se hace: no tiene pasos, secuencia, tiempos, temperaturas ni emplatado, y el agente **no los
+  improvisa** — si se le piden, dice que no los tiene. Una receta del catálogo está completa en lo que
+  el sistema promete —composición, cantidades, alérgenos y costo— y es **incompleta como instructivo
+  de cocina**, a propósito: los pasos son conocimiento del cocinero y escribirlos con un modelo sería
+  inventar un procedimiento que nadie verificó. Cargarlos es trabajo pendiente del catálogo.
+- **No gestiona la entrega.** No controla plazos de entrega, formato de entrega ni presentación de los
+  platos: eso lo acuerda y lo cumple el servicio de catering, fuera de este sistema.
 - **No evalúa la contaminación cruzada de la cocina.** Decide «sin gluten» sólo por composición. Esto
   tiene consecuencias explícitas en la §4.
 - **No atiende consultas ajenas a la cocina chilena.** Si la consulta no es del dominio, lo dice en
