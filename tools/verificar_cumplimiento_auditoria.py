@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import datetime
+import json
 import pathlib
 import sys
 
@@ -276,11 +277,37 @@ def comprobar() -> list[Resultado]:
             donde="manual_tecnico · manual_seguridad · src/api/limites.py",
             bitacora=("0055",))
 
-    agregar(id="DOC-G10", titulo="Golden set contra el modelo real, con umbrales",
-            severidad="Parcial", estado=PENDIENTE,
-            evidencia="No existe. Las reglas de los prompts no tienen ninguna comprobación: ni la "
-                      "suite, ni los hooks miran ahí.",
-            donde="docs/roadmap.md · propuesto con su costo: son llamadas reales y no deterministas")
+    # DOC-G10 se comprueba leyendo la EVIDENCIA de la última corrida registrada, no afirmando un
+    # número: una cifra escrita acá a mano envejece en silencio, y éste es justamente el control que
+    # dice que las afirmaciones sin ejecutar se separan de la realidad. Si la evidencia no está, el
+    # estado es PENDIENTE — **construir el control no es ejercerlo**.
+    from src.evaluacion.golden import CASOS as _CASOS  # noqa: PLC0415
+
+    corrida = next(iter(sorted(RAIZ.glob("evidencias/*-golden-set/corrida/resumen.json"))[-1:]), None)
+    if corrida is None:
+        agregar(id="DOC-G10", titulo="Golden set contra el modelo real, con umbrales",
+                severidad="Parcial", estado=PENDIENTE,
+                evidencia=f"El conjunto existe con {len(_CASOS)} casos y NO se ha corrido: no hay "
+                          "evidencia de ninguna corrida. Las reglas de los prompts siguen sin "
+                          "comprobación automática.",
+                donde="src/evaluacion/golden.py · tools/correr_golden_set.py")
+    else:
+        d = json.loads(corrida.read_text(encoding="utf-8"))
+        r = d["resumen"]
+        reg = corrida.parent.parent.name.split("-", 1)[0]
+        faltan = sorted({c.id for c in _CASOS} - {x["id"] for x in d["casos"]})
+        agregar(id="DOC-G10", titulo="Golden set contra el modelo real, con umbrales",
+                severidad="Parcial",
+                estado=OPERATIVO if (not r["fallaron"] and not faltan) else PARCIAL,
+                evidencia=f"Corrido contra el modelo real ({d.get('modelo') or 'modelo no registrado'}): "
+                          f"{r['pasaron']} de {r['casos']} pasaron"
+                          + (f", fallaron {', '.join(r['ids_que_fallaron'])}" if r["fallaron"] else "")
+                          + f". La respuesta íntegra de cada caso está en {corrida.parent.relative_to(RAIZ)}/.",
+                limite=(f"De los {len(_CASOS)} casos del conjunto, la corrida registrada no cubre: "
+                        f"{', '.join(faltan)}." if faltan else
+                        (f"{r['fallaron']} caso(s) fallaron en la corrida registrada." if r["fallaron"] else "")),
+                donde="src/evaluacion/golden.py · tools/correr_golden_set.py · ficha §6.5",
+                bitacora=(reg,))
 
     return out
 

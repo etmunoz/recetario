@@ -3,7 +3,7 @@
 # Objetivo: Pruebas del enmascarado de PII en el gateway (DOC-G05/G08) y del saludo que declara la IA (G07/G14).
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 2205
-# Última modificación: 20261201 2159
+# Última modificación: 20261202 1830
 # --8<-- fin-encabezado-grupo
 
 """Pruebas de la remediación de la auditoría AUD-2E9A9EA757: datos personales y transparencia.
@@ -80,6 +80,40 @@ def test_el_saludo_dice_que_es_ia_y_ofrece_una_persona():
     from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
     assert "inteligencia artificial" in web.PAGINA and "no una persona" in web.PAGINA
     assert CORREO_DERIVACION in web.PAGINA and "__CORREO_DERIVACION__" not in web.PAGINA
+
+
+def test_TODO_agente_que_atiende_a_una_persona_ofrece_el_canal_de_derivacion():
+    """DOC-G14 · EL DEFECTO QUE ENCONTRÓ LA PRIMERA CORRIDA DEL CONJUNTO DE REFERENCIA (2026-12-02).
+
+    La instrucción de escalamiento estaba **solo en el prompt del agente de cocina**. Y la pregunta
+    «quiero hablar con una persona del equipo» la enruta el supervisor —bien— al **Administrador**,
+    que es justo el que no la tenía: contestaba que esto es un sistema automatizado y dejaba a la
+    persona sin salida. El control estaba escrito, implementado en un lugar, y **no se disparaba con
+    la forma más natural de pedirlo**.
+
+    Nada lo había visto: la suite no mira los prompts, y el documento de la auditoría declaraba
+    G14 «Controlado» citando la línea del prompt de cocina — que existe, pero no en el agente que
+    recibe la consulta. *Un control implementado en un solo camino de los dos no es un control.*
+
+    La lista de agentes se **deriva de `src/fichas.py`**, que es la declaración de qué agentes hay:
+    un agente nuevo queda cubierto el día que se declara, sin que nadie se acuerde de esta prueba."""
+    import importlib  # noqa: PLC0415
+
+    from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
+    from src.fichas import FICHAS  # noqa: PLC0415
+
+    sin_canal = []
+    for grafo in FICHAS:
+        prompts = importlib.import_module(f"src.{grafo}.prompts")
+        textos = [v for k, v in vars(prompts).items()
+                  if k.startswith("SYSTEM") and isinstance(v, str)]
+        assert textos, f"{grafo}: no se encontró ningún SYSTEM_* en su prompts.py"
+        if not any(CORREO_DERIVACION in s for s in textos):
+            sin_canal.append(grafo)
+    assert sin_canal == [], (
+        f"estos agentes atienden personas y NO ofrecen el canal de derivación: {sin_canal}. "
+        "DOC-G14 declara un solo camino de escalamiento; si un agente no lo nombra, la persona "
+        "que le pide hablar con alguien queda sin salida.")
 
 
 def test_el_buzon_del_proyecto_no_se_enmascara():

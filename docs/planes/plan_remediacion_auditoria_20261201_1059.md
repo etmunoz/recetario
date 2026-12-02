@@ -214,11 +214,19 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 5 · Verificación continua
 
-- [ ] **El golden set** contra el modelo real — **construido el 2026-12-02, sin correr todavía.**
+- [x] **El golden set** contra el modelo real — **corrido el 2026-12-02: 12 de 12** (bitácora 0065).
       *`src/evaluacion/golden.py` tiene los **12 casos** con el hecho que cada respuesta debe cumplir,
-      y `tools/correr_golden_set.py` los ejecuta contra el gateway. Lo que falta es **correrlo**, y eso
-      es una decisión de gasto del PM: son doce llamadas reales al modelo. La herramienta no gasta sin
-      `--ejecutar`.*
+      y `tools/correr_golden_set.py` los ejecuta contra el gateway. El PM autorizó el gasto y se
+      corrió: la evidencia es la respuesta íntegra de cada caso, en `evidencias/0065-golden-set/`.*
+      *Lo que justifica el gasto no es el 12 sino cómo llegó: **la primera corrida dio 9 de 12** y
+      encontró que **DOC-G14 estaba declarado y no se disparaba** — la instrucción de escalamiento
+      vivía sólo en el prompt del agente de cocina, y «quiero hablar con una persona» la enruta el
+      supervisor al Administrador, que es el que no la tenía. Corregido, con una prueba que recorre
+      los agentes declarados en `src/fichas.py` y exige que todos ofrezcan el canal. Los otros tres
+      fallos eran míos: dos del ambiente de medición (las agent cards sin aplicar, que ahora el
+      corredor se niega a ignorar) y tres falsos positivos del juicio, todos con la misma raíz —
+      confundir **mencionar** con **afirmar**.*
+      *El prompt corregido **todavía no está desplegado**: el arreglo es de esta sesión.*
       *El ticket **DOC-G10 se cerró** el 2026-12-02 con la
       §6.5 de la ficha —métricas, umbrales y frecuencia de re-auditoría declarados—; lo que queda
       abierto es el conjunto de consultas en sí. Ya está propuesto en

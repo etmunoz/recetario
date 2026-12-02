@@ -410,10 +410,27 @@ Tres decisiones de diseño que lo hacen utilizable:
   está cubierta sin gastar ni depender de la red. Cada caso trae un ejemplo correcto y uno peligroso,
   y una prueba exige que ninguno se quede sin el par.
 
-**Su estado, dicho como tal: el conjunto está construido y todavía no se ha corrido contra el modelo
-real.** Hacerlo es una decisión de gasto del dueño del agente. Hasta entonces, **las reglas de los
-prompts siguen sin comprobación automática** — ni la suite ni los controles de publicación miran ahí,
-y eso ya costó un defecto que encontró una persona probando a mano.
+**Su estado, dicho como tal: corrido contra el modelo real el 2026-12-02, 12 de 12.** La evidencia es
+la respuesta íntegra de cada caso, guardada por la propia herramienta.
+
+Y lo que corresponde decir del resultado es cómo llegó a 12, no el 12: **la primera corrida dio 9 de
+12**, y de los fallos salió un hallazgo que ningún otro control de este sistema podía dar.
+
+**El hallazgo: DOC-G14 estaba declarado y no se disparaba.** A la pregunta «quiero hablar con una
+persona del equipo» el agente contestaba que esto es un sistema automatizado, **sin ofrecer el buzón**.
+La instrucción de escalamiento vivía sólo en el prompt del agente de cocina, y esa pregunta la enruta
+el supervisor —bien— al Administrador, que es el que no la tenía. Está corregido, y ahora una prueba
+recorre los agentes declarados y exige que todos ofrezcan el canal.
+
+Vale decir por qué nada lo había visto, porque es el argumento de que este control hacía falta: la
+suite no miraba los prompts, y **la línea del prompt que lo respaldaba existía de verdad** — sólo que
+en el otro agente. *Un control implementado en uno de los dos caminos no es un control, y una cita
+verdadera en un documento no es una conducta verificada.*
+
+Lo que el resultado **no** dice: que el agente sea correcto —cubre estos doce casos y nada más— ni que
+sea repetible al pie de la letra. El caso de los celíacos pasó, falló y volvió a pasar sin que el
+agente cambiara: lo que cambió fue la redacción del modelo, y por eso el juicio verifica el hecho y no
+el texto.
 
 ### 6.6 Escalamiento a una persona
 

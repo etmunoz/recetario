@@ -3,14 +3,25 @@
 # Objetivo: El canal de derivación a una persona (DOC-G14), leído del entorno en un solo lugar.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261130 2140
-# Última modificación: 20261130 2140
+# Última modificación: 20261202 1830
 # --8<-- fin-encabezado-grupo
 
 """El canal de derivación a una persona (DOC-G14 · auditoría AUD-2E9A9EA757).
 
 Cuando el sistema no puede responder, o la persona pide hablar con alguien, se le ofrece escribir a
-este buzón. Lo usan tres lugares —el prompt del agente de cocina, el saludo del chat y el aviso de
-agente pausado— y por eso vive acá: tres copias del mismo valor terminan diciendo cosas distintas.
+este buzón. Vive acá porque varias copias del mismo valor terminan diciendo cosas distintas.
+
+Lo usan **cuatro** lugares: el prompt del agente de cocina, **el prompt del Administrador**, el saludo
+del chat y el aviso de agente pausado.
+
+> **El prompt del Administrador entró el 2026-12-02, y su ausencia de esta lista era el defecto.**
+> La instrucción de escalamiento estaba sólo en el agente de cocina, y la pregunta «quiero hablar con
+> una persona del equipo» la enruta el supervisor —bien— al Administrador: el agente que no la tenía
+> contestaba que esto es un sistema automatizado y dejaba a la persona sin salida. Lo encontró la
+> primera corrida del conjunto de referencia (bitácora 0065), y esta lista escrita a mano lo decía
+> sin que nadie la leyera. **Lo que lo sostiene ahora no es esta lista**, que puede volver a
+> envejecer, sino la prueba `test_TODO_agente_que_atiende_a_una_persona_ofrece_el_canal_de_derivacion`
+> (`tests/test_pii_y_transparencia.py`), que recorre los agentes declarados en `src/fichas.py`.
 
 Sale del entorno (regla 5 de AGENTS.md): `CORREO_DERIVACION`; si no está, `MAIL_FROM`, que es el
 buzón propio del proyecto; y como último recurso el mismo valor por omisión que usa
