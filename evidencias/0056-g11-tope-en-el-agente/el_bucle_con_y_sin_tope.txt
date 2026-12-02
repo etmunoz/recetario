@@ -1,0 +1,29 @@
+DOC-G11 (corrección) · el tope tenía que ir en el grafo que ITERA
+====================================================================================================
+El coordinador es aciclico: guardia_entrada -> enrutar -> consultar -> guardia_salida.
+El que itera es el agente: create_agent, bucle modelo -> herramienta -> modelo.
+Cada vuelta de ese bucle es UNA LLAMADA AL MODELO que se paga.
+
+SIN tope (lo que habia antes: solo el recursion_limit de LangGraph):
+   herramienta llamada 15 veces · EXCEPCIÓN: Recursion limit of 30 reached without hitting a stop condition. You ca
+
+CON tope de 2 llamadas al modelo:
+   herramienta llamada 2 veces · el agente TERMINÓ SOLO
+
+CON tope de 5:
+   herramienta llamada 5 veces · el agente TERMINÓ SOLO
+
+====================================================================================================
+Va como MIDDLEWARE y no como recursion_limit porque al agente lo invoca `langgraph dev`
+por A2A: ese config es suyo, no nuestro. Un middleware se aplica adentro del agente.
+exit_behavior='end' y no 'error': al tope se llega por una consulta enredada, no por un
+ataque, y una excepcion el usuario la lee como una caida.
+
+El agente de cocina, compilado, con los dos topes cableados:
+   ModelCallLimitMiddleware.after_model
+   ModelCallLimitMiddleware.before_model
+   ToolCallLimitMiddleware.after_model
+   __end__
+   __start__
+   model
+   tools

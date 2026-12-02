@@ -183,6 +183,14 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       *El tamaño se mide en **caracteres**, con la equivalencia a tokens declarada: contar tokens de
       verdad exige el tokenizador del proveedor. Una consulta que pasa el tope se **rechaza, no se
       recorta**.*
+      **Corregido el 2026-12-02, por decisión del PM de reabrirlo en esta fase.** El primer cierre
+      puso el tope de pasos en el grafo del **coordinador**, que es acíclico y no podía iterar nunca:
+      estaba donde no hacía falta y faltaba donde sí. El que itera es el **agente de cocina**
+      (`create_agent`, el bucle modelo→herramienta→modelo), y su techo era el de LangGraph por
+      omisión. Ahora lleva `ModelCallLimitMiddleware` y `ToolCallLimitMiddleware` **dentro** —no un
+      `recursion_limit`, porque al agente lo invoca `langgraph dev` por A2A y ese `config` no es
+      nuestro—. Verificado con un modelo que nunca para: sin tope revienta con `GraphRecursionError`
+      tras 15 vueltas; con tope, corta exacto y **termina solo**.
 - [x] **DOC-G16** · rate limiting en el gateway.
       *Por usuario y por origen, en un middleware para que cubra todos los endpoints. El contador es
       por proceso y en memoria: con dos instancias el límite efectivo sería el doble, y está

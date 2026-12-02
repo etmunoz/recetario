@@ -212,6 +212,16 @@ rompe. Tokens y costo quedan en **NULL cuando no se saben** —el proveedor no s
 traza NO puede decir** es qué herramientas llamó el agente: el coordinador habla por A2A y recibe el
 texto final. Está en [`docs/roadmap.md`](../roadmap.md).
 
+**El tope de pasos va en los DOS grafos, y el que importa es el segundo.** El coordinador es
+acíclico y no puede iterar; lleva `recursion_limit` como defensa ante un ciclo introducido por error.
+**El agente de cocina sí itera** —`create_agent`, el bucle modelo→herramienta→modelo, y cada vuelta
+es una llamada al modelo que se paga— y su techo era el de LangGraph por omisión hasta el 2026-12-02.
+Va como **middleware** (`ModelCallLimitMiddleware`, `ToolCallLimitMiddleware`) y no como
+`recursion_limit`, porque **a ese agente lo invoca `langgraph dev` por A2A** y el `config` de esa
+invocación es suyo: el límite tiene que viajar dentro. `exit_behavior="end"`, no `"error"`: al tope se
+llega por una consulta enredada y es mejor devolver lo que se tenga que una excepción que el usuario
+lee como una caída. *El primer cierre de DOC-G11 puso el límite en el grafo que no lo necesitaba.*
+
 **Límites propios (DOC-G11 y DOC-G16).** `src/api/limites.py` declara los topes y el gateway los
 aplica: tamaño de la consulta **antes** de tocar la memoria y el modelo (se **rechaza**, no se
 recorta: recortar cambiaría la pregunta), `recursion_limit` en el grafo, `max_output_tokens` en el
