@@ -200,6 +200,15 @@ cocina, y se corrigen desde el administrador. Con merma 0 el costo es el de siem
 0 para todos: era verdad cuando se escribió y dejó de serlo en el PR siguiente, que cargó la
 semilla y no volvió a esta línea.*
 
+**El vocabulario de alérgenos está declarado y se valida.** `ALERGENOS_RSA` en `bd_recetas.py` es la
+lista cerrada (DS 977/96 art. 107, más sésamo y mostaza), y `guardar_ingrediente` **rechaza** lo que no
+esté en ella, sin guardar nada del ingrediente. *Hasta el 2026-12-02 el vocabulario vivía en un
+comentario y la columna era texto libre: un ingrediente con «glutem» hacía que su receta saliera
+`sin_gluten: si` con `dato_de_alergenos_completo: True` — el filtro busca «gluten» y el tipeo no
+coincidía. **El sistema le afirmaba a una persona celíaca que no lleva gluten.*** Guardar el resto y
+descartar el alérgeno habría sido peor: dejaría un ingrediente con la lista vacía, que significa «no
+tiene alérgenos».
+
 **Traza por decisión (DOC-G08).** `src/memoria/trazas.py` guarda una fila por consulta resuelta:
 modelo, **versión** —el commit desplegado, leído de `.desplegado`, que es lo que de verdad está
 corriendo—, agente elegido, ruta, latencia, tokens y resultado. **No guarda el texto** de la pregunta

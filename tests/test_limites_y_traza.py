@@ -446,3 +446,125 @@ def test_el_tope_del_agente_NO_se_pone_con_recursion_limit_y_el_motivo_esta_escr
     assert "middleware=[" in fuente
     assert "with_config" not in fuente, (
         "el tope del agente volvió a depender del config de quien lo invoca, que no controlamos")
+
+
+# ── DOC-G08 (corrección) · los tokens los descartaba nuestro código ─────────────────────────────
+
+def test_la_decision_del_supervisor_se_separa_de_su_uso_de_tokens():
+    """El defecto: `with_structured_output(Decision)` devuelve el objeto parseado y **descarta el
+    mensaje**, con su `usage_metadata` adentro. La traza registraba `NULL` y la conclusión fue que el
+    proveedor no los mandaba. **Los mandaba.** El síntoma de un dato descartado es idéntico al de un
+    dato que no existe.
+
+    Se prueban las dos formas, porque el código tolera las dos: perder los tokens es aceptable,
+    perder el ruteo no."""
+    from src.coordinador.graph import Decision, _decision_y_uso  # noqa: PLC0415
+
+    d = Decision(agente="Agente de Cocina Chilena", motivo="es de cocina")
+
+    # Forma con include_raw: el mensaje viene al lado y sus tokens se recuperan.
+    crudo = AIMessage(content="", usage_metadata={"input_tokens": 412, "output_tokens": 38,
+                                                 "total_tokens": 450})
+    decision, uso = _decision_y_uso({"raw": crudo, "parsed": d, "parsing_error": None})
+    assert decision is d
+    assert uso == {"entrada": 412, "salida": 38, "cubre": "ruteo"}
+
+    # Sin usage_metadata: dict vacío, no ceros.
+    _dec, uso = _decision_y_uso({"raw": AIMessage(content=""), "parsed": d, "parsing_error": None})
+    assert uso == {}
+
+    # Forma simple (si la librería cambiara): el ruteo sigue funcionando, sin tokens.
+    decision, uso = _decision_y_uso(d)
+    assert decision is d and uso == {}
+
+
+def test_el_coordinador_pide_include_raw_o_los_tokens_se_pierden():
+    """Si alguien vuelve a la forma simple, los tokens vuelven a `NULL` **y nada falla**: es
+    exactamente el defecto original. Se comprueba sobre la fuente porque no hay forma de observarlo
+    sin llamar al modelo."""
+    fuente = (pathlib.Path(__file__).resolve().parent.parent / "src" / "coordinador"
+              / "graph.py").read_text(encoding="utf-8")
+    assert "with_structured_output(Decision, include_raw=True)" in fuente, (
+        "el supervisor volvió a descartar el mensaje del modelo, y con él los tokens")
+
+
+def test_la_traza_dice_QUE_PARTE_del_gasto_cubre(gateway):
+    """Lo medido es el ruteo, no el total: la respuesta la genera el agente por A2A y sus tokens no
+    vuelven. Reportar el gasto del ruteo como «el de la consulta» daría una cifra con forma de
+    medición que **subestima**, y eso es peor que un `NULL`."""
+    cliente, falso, trazas = gateway
+    falso.invoke = lambda _e, _c: {"respuesta": "ok", "elegido": "A", "ruta": [], "messages": [],
+                                   "uso_modelo": {"entrada": 412, "salida": 38, "cubre": "ruteo"}}
+    _consultar(cliente)
+    fila = trazas.ultimas(1)[0]
+    assert fila["tokens_entrada"] == 412 and fila["tokens_salida"] == 38
+    assert fila["uso_cubre"] == "ruteo", "la fila no dice qué parte del gasto midió"
+    r = trazas.resumen()
+    assert r["costo_es_parcial"] is True
+    assert "ruteo" in r["uso_cubre"]
+
+
+def test_sin_uso_del_modelo_la_fila_dice_nada_y_no_cero(gateway):
+    cliente, _falso, trazas = gateway
+    _consultar(cliente)   # el coordinador falso no devuelve `uso_modelo`
+    fila = trazas.ultimas(1)[0]
+    assert fila["tokens_entrada"] is None and fila["uso_cubre"] == "nada"
+
+
+def test_el_monitor_no_presenta_la_cifra_parcial_como_total(gateway):
+    """Una cifra parcial con etiqueta de total es peor que ninguna: nadie la va a cuestionar."""
+    cliente, falso, _trazas = gateway
+    falso.invoke = lambda _e, _c: {"respuesta": "ok", "elegido": "A", "ruta": [], "messages": [],
+                                   "uso_modelo": {"entrada": 412, "salida": 38, "cubre": "ruteo"}}
+    _consultar(cliente)
+    from src.canales.monitor import _pagina_panel  # noqa: PLC0415
+
+    html = _pagina_panel().decode("utf-8")
+    assert "Tokens del ruteo" in html and "Costo CLP (parcial)" in html
+    assert "PARCIAL" in html and "SUBESTIMA" in html
+
+
+def test_una_columna_nueva_llega_a_la_tabla_que_YA_existe():
+    """El mismo defecto que el catálogo pagó el 2026-12-01, en la tabla de trazas: `CREATE TABLE IF
+    NOT EXISTS` no agrega una columna a una tabla que ya está, y `registrar()` falla **en silencio**
+    —está hecho para no tumbar la consulta que venía a observar—. La traza dejaría de grabar y nadie
+    se enteraría.
+
+    Se simula la tabla **como está en producción** antes del cambio."""
+    from src.memoria import trazas  # noqa: PLC0415
+
+    vieja = ("CREATE TABLE trazas (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, "
+             "hilo TEXT NOT NULL, usuario TEXT, modelo TEXT NOT NULL, version TEXT NOT NULL, "
+             "elegido TEXT, ruta TEXT, origen TEXT, latencia_ms INTEGER, tokens_entrada INTEGER, "
+             "tokens_salida INTEGER, costo_clp REAL, pregunta_largo INTEGER, pregunta_hash TEXT, "
+             "resultado TEXT NOT NULL)")
+    with trazas._conn() as db:  # noqa: SLF001
+        db.execute("DROP TABLE IF EXISTS trazas")
+        db.execute(vieja)
+        db.execute("INSERT INTO trazas (ts, hilo, modelo, version, resultado) "
+                   "VALUES ('2026-12-02','a','m','v','ok')")
+    trazas._ESQUEMA_AL_DIA.clear()  # noqa: SLF001 - el proceso ya creía tener el esquema al día
+
+    assert trazas.registrar("u:s", "u", "hola", "ok", uso_cubre="ruteo")["ok"] is True
+    filas = trazas.ultimas(5)
+    assert filas[0]["uso_cubre"] == "ruteo", "la columna no se agregó"
+    assert filas[-1]["uso_cubre"] == "nada", "la fila que ya estaba no quedó con el DEFAULT"
+    # Y correrlo de nuevo no rompe: intentar el ALTER es idempotente, suponerlo no.
+    assert trazas.registrar("u:s", "u", "chao", "ok")["ok"] is True
+
+
+def test_toda_columna_del_ddl_de_trazas_existe_despues_de_migrar():
+    """Deriva del DDL las columnas que la tabla debe tener y las compara con las que tiene. Con una
+    lista a mano, una columna agregada al DDL y olvidada en `_COLS_AGREGADAS` volvería a fallar en
+    silencio — que es exactamente el defecto de arriba, una vuelta más adelante."""
+    import re  # noqa: PLC0415
+
+    from src.memoria import trazas  # noqa: PLC0415
+
+    declaradas = set(re.findall(r"(\w+) (?:TEXT|INTEGER|REAL)", trazas._ddl("x")[0]))  # noqa: SLF001
+    with trazas._conn() as db:  # noqa: SLF001
+        trazas._asegurar_columnas(db)  # noqa: SLF001
+        existentes = {f[1] for f in db.execute("PRAGMA table_info(trazas)").fetchall()} \
+            if db.backend == "mem" else declaradas
+    faltan = sorted(declaradas - existentes)
+    assert faltan == [], f"el DDL declara columnas que la tabla no tiene: {faltan}"

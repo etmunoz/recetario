@@ -172,6 +172,19 @@ FECHA_PRECIOS = "2026-11-30"
 # viejo sigue sirviendo para estimar, lo que no se puede es presentarlo como vigente sin decirlo.
 DIAS_PRECIO_VIGENTE = 30
 
+# El VOCABULARIO de alérgenos, declarado. Hasta el 2026-12-02 vivía en un comentario, y por eso nada
+# lo validaba: la columna era texto libre. Un tipeo convertía un alérgeno en uno nuevo que ningún
+# filtro reconoce, y el efecto medido es el peor posible — un ingrediente con «glutem» hacía que su
+# receta saliera `sin_gluten: si` con `dato_de_alergenos_completo: True`. **El sistema le afirmaba a
+# una persona celíaca que no lleva gluten.** Es la familia de R-11: una declaración que parece
+# completa y afirma seguridad.
+#
+# Son los del Reglamento Sanitario de los Alimentos de Chile (DS 977/96, art. 107) más sésamo y
+# mostaza, habituales en catering. Agregar uno es una decisión de seguridad alimentaria: va acá, y la
+# prueba que recorre el catálogo lo exige.
+ALERGENOS_RSA = ("gluten", "lactosa", "huevo", "pescado", "crustaceos", "moluscos", "soya",
+                 "mani", "frutos_secos", "sesamo", "mostaza", "sulfitos", "apio")
+
 CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     # --- cereales y masas ---
     "harina":              ("g", 1.1, 3.6, "cereal", 1, 1, "gluten", False),
@@ -1502,7 +1515,18 @@ def guardar_ingrediente(nombre: str, unidad: str, precio_clp, kcal=0, grupo: str
     vegano = 1 if str(apto_vegano) in ("1", "True", "true", "on") else 0
     if vegano and not veg:
         return {"ok": False, "error": "Si no es apto vegetariano, no puede ser apto vegano."}
-    alerg = ",".join(sorted({a.strip().lower() for a in (alergenos or "").split(",") if a.strip()}))
+    alerg_set = {a.strip().lower() for a in (alergenos or "").split(",") if a.strip()}
+    # Un alérgeno fuera del vocabulario NO se guarda. Era texto libre, y un tipeo —«glutem»— hacía
+    # que la receta saliera `sin_gluten: si`: el filtro busca «gluten» y no lo encontraba. Normalizar
+    # en silencio sería peor que rechazar: dejaría al administrador creyendo que declaró algo.
+    desconocidos = sorted(alerg_set - set(ALERGENOS_RSA))
+    if desconocidos:
+        return {"ok": False,
+                "error": (f"Alérgeno(s) que no están en el vocabulario: {', '.join(desconocidos)}. "
+                          f"Los admitidos son: {', '.join(ALERGENOS_RSA)}. "
+                          "No se guarda nada: un alérgeno mal escrito no lo reconoce ningún filtro, "
+                          "y la receta saldría declarada como libre de él.")}
+    alerg = ",".join(sorted(alerg_set))
     estado = ESTADO_DECLARADO if str(dato_verificado) in ("1", "True", "true", "on") else ESTADO_SIN_DATO
     ficha = 1 if str(ficha_proveedor) in ("1", "True", "true", "on") else 0
 

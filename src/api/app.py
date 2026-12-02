@@ -156,18 +156,28 @@ def registrar_correo(c: RegistroCorreo, x_usuario: str | None = Header(default=N
     return {"ok": True, "correo": correo.lower()}
 
 
-def _tokens_de(res: dict) -> tuple[int | None, int | None]:
-    """Objetivo: los tokens de la respuesta del modelo, si el proveedor los informó.
-    Entradas: res (dict) — el estado final del grafo. Salida: (entrada, salida), None si no vinieron.
+def _tokens_de(res: dict) -> tuple[int | None, int | None, str]:
+    """Objetivo: los tokens que el sistema puede medir, y **qué parte cubren**.
+    Entradas: res (dict) — el estado final del grafo.
+    Salida: (entrada, salida, qué cubre) — `(None, None, "nada")` si no hay dato.
 
-    **Devuelve None y no 0 cuando no hay dato.** Con `with_structured_output` el metadato de uso a
-    veces no viaja, y un 0 registrado como medición convertiría «no se sabe» en «no gastó nada» —el
-    mismo error que el catálogo de alérgenos pagó con 30 ingredientes presentados como seguros."""
-    for mensaje in reversed(res.get("messages") or []):
-        uso = getattr(mensaje, "usage_metadata", None)
-        if isinstance(uso, dict) and uso:
-            return uso.get("input_tokens"), uso.get("output_tokens")
-    return None, None
+    **Devuelve None y no 0 cuando no hay dato.** Un 0 registrado como medición convertiría «no se
+    sabe» en «no gastó nada» — el mismo error que el catálogo de alérgenos pagó con 30 ingredientes
+    presentados como seguros.
+
+    **Y devuelve QUÉ cubre, que es la parte importante.** Lo medido es la llamada del **supervisor**
+    —la decisión de a qué agente mandar la consulta—, no el gasto total: la respuesta la genera el
+    agente dentro de `langgraph dev`, invocado por A2A, y esos tokens no viajan de vuelta. Reportar
+    los del ruteo como «los tokens de la consulta» daría una cifra con forma de medición que
+    **subestima el gasto real**, que es peor que no tenerla.
+
+    Antes se buscaban en `res["messages"]`, donde no están: el supervisor llama al modelo adentro del
+    nodo y ese mensaje no entra al estado. Por eso siempre salía `None`, y la conclusión fue que el
+    proveedor no los mandaba. Los mandaba; los descartaba `with_structured_output`."""
+    uso = res.get("uso_modelo") or {}
+    if uso.get("entrada") is not None or uso.get("salida") is not None:
+        return uso.get("entrada"), uso.get("salida"), uso.get("cubre") or "ruteo"
+    return None, None, "nada"
 
 
 @app.post("/consulta", dependencies=[Depends(verificar_api_key)])
@@ -249,11 +259,12 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
     ruta = (res.get("ruta") or [])[prev:]
     # DOC-G08 · la traza de la decisión. Los tokens salen de `usage_metadata` si el proveedor la
     # manda; si no, quedan en NULL y el resumen lo informa aparte. NULL es «no se sabe», no cero.
-    _tok_in, _tok_out = _tokens_de(res)
+    _tok_in, _tok_out, _cubre = _tokens_de(res)
     trazas.registrar(hilo=hilo, usuario=(x_usuario or ""), pregunta=pregunta,
                      resultado=("bloqueado" if res.get("bloqueado") else "ok"),
                      elegido=res.get("elegido") or "", ruta=ruta, origen=res.get("origen") or "",
-                     latencia_ms=_latencia, tokens_entrada=_tok_in, tokens_salida=_tok_out)
+                     latencia_ms=_latencia, tokens_entrada=_tok_in, tokens_salida=_tok_out,
+                     uso_cubre=_cubre)
     try:
         memoria.guardar_mensaje(hilo, "asistente", respuesta, agente=res.get("elegido"))
     except Exception:  # noqa: BLE001

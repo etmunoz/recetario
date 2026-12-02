@@ -1,0 +1,18 @@
+[coordinador] checkpointer: memoria
+DOC-G08 · los tokens no los negaba el proveedor: los descartaba nuestro código
+====================================================================================================
+`with_structured_output(Decision)` devuelve el OBJETO PARSEADO y tira el mensaje, con su
+`usage_metadata` adentro. La traza registraba NULL, y la conclusión del 2026-12-02 fue que el
+proveedor no los mandaba. LOS MANDABA.
+
+El síntoma de un dato DESCARTADO es idéntico al de un dato que NO EXISTE, y sólo se
+distinguen leyendo quién lo descarta.
+
+  include_raw=True, con usage_metadata     ruteo=Agente de Cocina Chilena uso={'entrada': 412, 'salida': 38, 'cubre': 'ruteo'}
+  include_raw=True, sin usage_metadata     ruteo=Agente de Cocina Chilena uso={}
+  forma simple (si la librería cambiara)   ruteo=Agente de Cocina Chilena uso={}
+
+Lo que se recupera es el gasto del RUTEO, no el total: la respuesta la genera el agente
+dentro de langgraph, invocado por A2A, y sus tokens no vuelven. Por eso cada fila de la traza
+lleva `uso_cubre`, y el resumen marca el costo como PARCIAL. Una cifra parcial presentada como
+total subestima el gasto, y eso es peor que un NULL honesto.

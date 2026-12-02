@@ -31,12 +31,24 @@ sería una medida de minimización sino la apariencia de una.
 | `modelo` | la variable `MODELO` del entorno, que es la que se le pasa al proveedor |
 | `version` | el commit desplegado (`.desplegado`), o la versión del paquete; `no_se` si ninguno |
 | `latencia_ms` | medida alrededor de la invocación del grafo |
-| `tokens_entrada` / `tokens_salida` | `usage_metadata` de la respuesta del modelo, **si el proveedor la manda**; `NULL` si no |
+| `tokens_entrada` / `tokens_salida` | `usage_metadata` de la llamada del **supervisor**, pedida con `include_raw=True` |
+| `uso_cubre` | **qué parte del gasto cubren esos tokens**: `ruteo`, o `nada` si no hubo dato |
 | `costo_clp` | **sólo si hay un precio declarado** (`PRECIO_POR_MTOKEN_CLP`). Sin precio queda `NULL` |
 
 **`NULL` acá significa «no se sabe», no «cero»**, y es la misma disciplina que en el catálogo de
-alérgenos: un costo de 0 porque el proveedor no mandó los tokens sería una cifra inventada con
-apariencia de medición. `resumen()` lo informa aparte.
+alérgenos: un costo de 0 sería una cifra inventada con apariencia de medición. `resumen()` lo informa
+aparte.
+
+**Y los tokens son PARCIALES, lo que es distinto de ser inciertos.** Cubren la llamada del
+supervisor —decidir a qué agente va la consulta—, no el gasto total: la respuesta la genera el agente
+dentro de `langgraph dev`, invocado por A2A, y sus tokens no vuelven. Por eso cada fila dice
+`uso_cubre`, y `resumen()` nombra el costo como parcial. *Reportar el gasto del ruteo como «el gasto
+de la consulta» daría una cifra con forma de medición que **subestima**, y eso es peor que un `NULL`.*
+
+*El 2026-12-02 estos campos salían siempre en `NULL` y la conclusión fue que el proveedor no mandaba
+`usage_metadata`. **Los mandaba**: `with_structured_output` devuelve el objeto parseado y descarta el
+mensaje que los lleva. **El síntoma de un dato descartado es idéntico al de un dato que no existe**, y
+sólo se distinguen leyendo quién lo descarta.*
 
 **Lo que esta traza NO puede decir, y hay que saberlo antes de confiar en ella:** qué **herramientas**
 llamó el agente. El coordinador habla con los agentes por A2A y recibe el texto final; lo que el
@@ -65,12 +77,40 @@ def _ddl(idcol: str) -> list[str]:
         f"CREATE TABLE IF NOT EXISTS trazas (id {idcol}, ts TEXT NOT NULL, hilo TEXT NOT NULL, "
         "usuario TEXT, modelo TEXT NOT NULL, version TEXT NOT NULL, elegido TEXT, ruta TEXT, "
         "origen TEXT, latencia_ms INTEGER, tokens_entrada INTEGER, tokens_salida INTEGER, "
-        "costo_clp REAL, pregunta_largo INTEGER, pregunta_hash TEXT, resultado TEXT NOT NULL)",
+        "costo_clp REAL, pregunta_largo INTEGER, pregunta_hash TEXT, resultado TEXT NOT NULL, "
+        # QUÉ cubren los tokens de la fila. Sin esta columna, 'tokens_entrada: 820' se leía como el
+        # gasto de la consulta cuando es el del RUTEO: la respuesta la genera el agente por A2A y su
+        # gasto no vuelve. Una cifra parcial presentada como total subestima, y eso es peor que un
+        # NULL honesto.
+        "uso_cubre TEXT NOT NULL DEFAULT 'nada')",
     ]
 
 
 _ALM = Almacen("trazas", _ddl)
 _conn = _ALM.conn
+
+# Columnas agregadas DESPUÉS de que la tabla existiera en producción. `CREATE TABLE IF NOT EXISTS` no
+# las agrega a una tabla que ya está, así que sin este paso la columna nueva no llega y `registrar()`
+# falla —en silencio, porque está hecho para no tumbar la consulta que venía a observar—: la traza
+# dejaría de grabar y nadie se enteraría. Es el mismo defecto que el catálogo pagó el 2026-12-01, y se
+# arregla igual. Medido antes de desplegar, no después.
+_COLS_AGREGADAS = (("uso_cubre", "TEXT NOT NULL DEFAULT 'nada'"),)
+_ESQUEMA_AL_DIA: set[str] = set()
+
+
+def _asegurar_columnas(db) -> None:  # noqa: ANN001
+    """Agrega las columnas que falten, una vez por backend y por proceso.
+
+    No usa `ADD COLUMN IF NOT EXISTS` porque el fallback InMem es SQLite y no lo soporta: se intenta
+    y se ignora el error de «ya existe». Intentarlo es idempotente; suponerlo no."""
+    if db.backend in _ESQUEMA_AL_DIA:
+        return
+    for col, tipo in _COLS_AGREGADAS:
+        try:
+            db.execute(f"ALTER TABLE trazas ADD COLUMN {col} {tipo}")
+        except Exception:  # noqa: BLE001 - ya existe, que es el caso normal
+            pass
+    _ESQUEMA_AL_DIA.add(db.backend)
 
 
 def tablas() -> list[str]:
@@ -136,7 +176,8 @@ def _costo(tokens_entrada: int | None, tokens_salida: int | None) -> float | Non
 
 def registrar(hilo: str, usuario: str, pregunta: str, resultado: str, elegido: str = "",
               ruta: list[str] | None = None, origen: str = "", latencia_ms: int | None = None,
-              tokens_entrada: int | None = None, tokens_salida: int | None = None) -> dict:
+              tokens_entrada: int | None = None, tokens_salida: int | None = None,
+              uso_cubre: str = "nada") -> dict:
     """Objetivo: dejar la traza de una decisión. Nunca levanta: una traza que rompe la consulta que
     venía a observar es peor que no tenerla.
     Entradas: hilo, usuario, pregunta (sólo para medir largo y huella), resultado
@@ -158,11 +199,13 @@ def registrar(hilo: str, usuario: str, pregunta: str, resultado: str, elegido: s
         "pregunta_largo": len(pregunta or ""),
         "pregunta_hash": huella(pregunta),
         "resultado": resultado,
+        "uso_cubre": uso_cubre,
     }
     try:
         cols = ", ".join(fila)
         marcas = ",".join(["%s"] * len(fila))
         with _conn() as db:
+            _asegurar_columnas(db)
             db.execute(f"INSERT INTO trazas ({cols}) VALUES ({marcas})", tuple(fila.values()))
     except Exception as error:  # noqa: BLE001
         return {"ok": False, "error": f"{type(error).__name__}: {error}"}
@@ -197,6 +240,9 @@ def resumen(limite: int = 500) -> dict:
         "tokens_total": sum((f.get("tokens_entrada") or 0) + (f.get("tokens_salida") or 0)
                             for f in con_tokens) or None,
         "costo_clp_total": round(sum(con_costo), 2) if con_costo else None,
+        # Qué parte del gasto cubre lo sumado arriba. Sin esto, «costo total» se lee como el costo.
+        "uso_cubre": sorted({f.get("uso_cubre") or "nada" for f in filas}) or ["nada"],
+        "costo_es_parcial": True,
         # `sin_latencia` se informa igual que `sin_tokens`. Faltaba, y el panel mostraba «latencia
         # media 842 ms» sobre dos decisiones de las que sólo una la tenía: el mismo defecto que este
         # resumen existe para evitar, en el campo de al lado.

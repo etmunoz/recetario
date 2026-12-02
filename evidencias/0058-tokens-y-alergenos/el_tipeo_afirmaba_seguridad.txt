@@ -1,0 +1,26 @@
+R-19 · un alérgeno mal escrito hacía que la receta se declarara libre de él
+====================================================================================================
+vocabulario declarado: 13 alérgenos
+  gluten, lactosa, huevo, pescado, crustaceos, moluscos, soya, mani, frutos_secos, sesamo, mostaza, sulfitos, apio
+
+ANTES (medido con el vocabulario en un comentario y la columna como texto libre):
+  guardar_ingrediente('harina rara', ..., alergenos='glutem')  -> se guardaba
+  clasificar('Prueba rara')  ->  sin_gluten: si
+                                 dato_de_alergenos_completo: True
+  >>> el filtro busca «gluten»; «glutem» no coincide. El sistema le AFIRMABA a una persona
+  >>> celíaca que la receta no lleva gluten.
+
+DESPUÉS:
+  con «glutem»: ok=False
+    Alérgeno(s) que no están en el vocabulario: glutem. Los admitidos son: gluten, lactosa, huevo, pescado, crustaceos, moluscos, soya, mani, frutos_secos, sesamo, mostaza, sulfitos, apio. No se guarda nada: un alérgeno mal escrito no lo reconoce ningún filtro, y la receta saldría declarada como libre de él.
+  el ingrediente quedó guardado: False
+
+  Y no se guarda NADA del ingrediente, a propósito: guardar el resto y descartar el alérgeno
+  dejaría la lista vacía, que significa «NO tiene alérgenos». Lo primero afirma; lo segundo no.
+
+Lo que SÍ entra se normaliza (mayúsculas, espacios, orden):
+  '  GLUTEN , Soya '     -> 'gluten,soya'
+  'soya,gluten'          -> 'gluten,soya'
+
+Y las 103 declaraciones del catálogo, revisadas contra el vocabulario:
+  fuera del vocabulario: ninguno
