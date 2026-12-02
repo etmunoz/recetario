@@ -226,7 +226,11 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       fallos eran míos: dos del ambiente de medición (las agent cards sin aplicar, que ahora el
       corredor se niega a ignorar) y tres falsos positivos del juicio, todos con la misma raíz —
       confundir **mencionar** con **afirmar**.*
-      *El prompt corregido **todavía no está desplegado**: el arreglo es de esta sesión.*
+      *Desplegado y **verificado en producción** el 2026-12-02 (commit 242be51, servicios
+      reiniciados 17:59 UTC): el caso `deriva-a-una-persona` corrió contra el gateway del servidor
+      **dos veces y pasó las dos**, y las agent cards vivas coinciden con `src/fichas.py` después de
+      los reinicios. Los otros once casos se midieron en local; una corrida completa contra
+      producción sería bitácora propia.*
       *El ticket **DOC-G10 se cerró** el 2026-12-02 con la
       §6.5 de la ficha —métricas, umbrales y frecuencia de re-auditoría declarados—; lo que queda
       abierto es el conjunto de consultas en sí. Ya está propuesto en

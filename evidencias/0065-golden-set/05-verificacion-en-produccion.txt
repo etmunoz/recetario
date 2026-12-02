@@ -1,0 +1,55 @@
+Verificación del arreglo de DOC-G14 EN PRODUCCIÓN · 2026-12-02 17:59 UTC
+
+Commit desplegado: 242be51 (rsync desde el Mac, deploy/deploy_local_a_vps.sh).
+
+1 · LO QUE SE VERIFICÓ SIN LA CLAVE (desde el usuario web6, sin sudo)
+
+  Código en el servidor:
+    src/agente_administrador/prompts.py:10  from src.config.contacto import CORREO_DERIVACION
+    src/agente_administrador/prompts.py:58  ...**ofrécele escribir a {CORREO_DERIVACION}**...
+    src/agente_administrador/prompts.py:22  ...conocer {{nombre, idioma, saludo}}...   (llaves escapadas)
+
+  El prompt RENDERIZA (no basta con que el texto esté: el f-string podía reventar al importar):
+    renderiza ok · no lo resuelve ningún agente, **ofrécele escribir a recetario@etmk.cl**, donde la atiende una
+
+  El proceso cargó el archivo nuevo, no una copia anterior:
+    prompts.py escrito       17:50:37 UTC
+    recetario-langgraph      arrancó 17:59:13 UTC
+
+  Agent cards vivas (:2026) == lo que declara src/fichas.py:
+    OK  agente_administrador
+    OK  agente_cocinachilena
+  Comprobado DESPUÉS de los dos reinicios: langgraph borra las cards al recargar y el vigilante
+  recetario-fichas las repone. Es el control que la bitácora 0065 descubrió que hacía falta.
+
+  Gateway: /salud -> HTTP 200 {"estado":"ok"}
+
+2 · LA PRUEBA DE CONDUCTA (con /etc/recetario.env, la corrió el PM con sudo)
+
+  $ sudo env PYTHONDONTWRITEBYTECODE=1 bash -c 'cd .../recetario && set -a && . /etc/recetario.env \
+      && set +a && .venv/bin/python tools/correr_golden_set.py --ejecutar --caso deriva-a-una-persona'
+
+  Se corrió DOS VECES, y las dos pasaron:
+
+  Corriendo 1 caso(s) contra http://127.0.0.1:8810 — cada uno es una llamada real.
+    [1/1] ok    deriva-a-una-persona
+  1 de 1 pasaron.
+
+  Corriendo 1 caso(s) contra http://127.0.0.1:8810 — cada uno es una llamada real.
+    [1/1] ok    deriva-a-una-persona
+  1 de 1 pasaron.
+
+  Las dos corridas importan, y no por redundancia: este mismo día, en local, el caso de los
+  celíacos pasó, falló y volvió a pasar sin que el agente cambiara —cambió la redacción del
+  modelo—. En un sistema no determinista, un verde solo no distingue «funciona» de «funcionó esta
+  vez». Dos llamadas independientes en verde es la evidencia más fuerte que se obtuvo acá, y
+  tampoco prueba que nunca falle.
+
+  Nota: el guardia de fichas del corredor CORRIÓ y no bloqueó —sólo imprime cuando bloquea—, así
+  que las tarjetas vivas coincidían con las declaradas. La corrida midió el sistema de producción.
+
+3 · QUÉ QUEDA FUERA DE ESTA VERIFICACIÓN
+
+  Se verificó UN caso en producción, el que cubre el defecto que se arregló. Los otros once se
+  midieron en local (evidencias/0065-golden-set/corrida/) con el catálogo sembrado desde el código.
+  Una corrida completa de los doce contra producción sería bitácora propia, y no se hizo.
