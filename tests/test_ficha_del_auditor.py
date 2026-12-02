@@ -3,7 +3,7 @@
 # Objetivo: Que la ficha que se le entrega al auditor cumpla el template del profesor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 2240
-# Última modificación: 20261202 2340
+# Última modificación: 20261203 0010
 # --8<-- fin-encabezado-grupo
 
 """Que la ficha que se sube al auditor cumpla el template del profesor.
@@ -193,3 +193,33 @@ def test_la_pauta_dice_que_NO_se_sube_al_auditor():
     además declara el caso. El aviso va en el documento, no en la memoria de quien lo sube."""
     primeras = _pauta().read_text(encoding="utf-8")[:400].upper()
     assert "NO SUBIR AL AUDITOR" in primeras, "el aviso tiene que estar arriba del todo"
+
+
+def test_lo_que_el_chat_le_DECLARA_al_usuario_tambien_esta_en_la_ficha():
+    """EL DEFECTO INVERSO, encontrado el 2026-12-02 al escribir la pauta v4.
+
+    El conjunto de consultas de referencia encontró un control **declarado en el documento y no
+    ejecutado por el sistema** (la derivación a una persona). Éste es el reverso: el sistema
+    **ejecutaba** un control y el documento había **dejado de declararlo**.
+
+    El saludo del chat dice que es una IA y no una persona —hay una prueba que lo exige desde hace
+    tiempo—, pero la ficha lo decía en la v0.1.2 y lo perdió al reescribirse contra el template. Un
+    auditor que lee el documento sólo puede ver eso: la conducta correcta le es invisible, y el
+    control se le lee como ausente.
+
+    `G07` salió Controlado igual en la corrida anterior, con la ficha que no lo decía — lo dio por
+    bueno con evidencia indirecta. Que algo pase por suerte no es que esté cubierto.
+
+    Se comprueba el puente en una sola dirección, que es la que falló: lo que el sistema **declara**
+    al usuario tiene que estar también en el documento que se audita."""
+    from src.canales import web  # noqa: PLC0415
+
+    ficha = re.sub(r"\s+", " ", _ficha().read_text(encoding="utf-8")).lower()
+    pagina = re.sub(r"<[^>]+>|\s+", " ", web.PAGINA).lower()
+    # Las afirmaciones del saludo que son un control de gobierno, no decoración.
+    declaraciones = ["inteligencia artificial", "no una persona"]
+    faltan = [d for d in declaraciones if d in pagina and d not in ficha]
+    assert faltan == [], (
+        f"el chat le declara al usuario {faltan} y {_ficha().name} no lo dice. "
+        "Un auditor lee el documento: un control que el sistema ejecuta y el documento calla "
+        "se le lee como ausente.")

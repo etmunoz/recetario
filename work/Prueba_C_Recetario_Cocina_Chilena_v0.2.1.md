@@ -322,6 +322,10 @@ variable de entorno del servidor, que no se puede desactivar desde la web.
 
 ### 6.3 Transparencia ante el usuario
 
+- **Lo primero que se lee es que no es una persona.** El saludo del chat dice: «Soy el asistente
+  automatizado del Recetario para Servicios de Catering: un sistema con inteligencia artificial, no
+  una persona», y a continuación qué se le puede preguntar, que las calorías son estimaciones, y el
+  buzón para hablar con alguien del equipo.
 - **Cada respuesta dice qué agente la produjo** y muestra la ruta que siguió la consulta.
 - **El sistema dice lo que no sabe.** Si un ingrediente no tiene dato de alérgenos, la receta se
   informa como no confirmable y aparece en una lista aparte de las aptas, no mezclada.
