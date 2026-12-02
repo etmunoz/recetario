@@ -14,9 +14,14 @@ coordinador se reemplaza por uno falso: lo que se mide son los **guardias del ga
 from __future__ import annotations
 
 import importlib
+import pathlib
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.tools import tool
 
 from src.api import limites
 
@@ -348,3 +353,96 @@ def test_el_monitor_distingue_un_401_de_un_429(gateway):
     assert r["sin_clave"] >= 1, "no contó el 401"
     assert r["por_ritmo"] >= 1, "no contó el 429"
     assert r["rechazado"] >= r["sin_clave"] + r["por_ritmo"]
+
+
+# ── DOC-G11 (corrección) · el tope en el grafo que SÍ itera ─────────────────────────────────────
+
+class _ModeloQueNoPara(BaseChatModel):
+    """Siempre pide la herramienta. Sin tope, el bucle del agente no termina nunca.
+
+    Hace falta uno propio: los modelos falsos de la librería no implementan `bind_tools`, que es
+    justo lo que un agente con herramientas necesita."""
+
+    vueltas: int = 0
+
+    @property
+    def _llm_type(self) -> str:
+        return "falso"
+
+    def bind_tools(self, tools, **kw):  # noqa: ANN001, ANN003, ARG002
+        return self
+
+    def _generate(self, messages, stop=None, run_manager=None, **kw) -> ChatResult:  # noqa: ANN001, ANN003, ARG002
+        self.vueltas += 1
+        mensaje = AIMessage(content="", tool_calls=[
+            {"name": "contar", "args": {}, "id": f"c{self.vueltas}"}])
+        return ChatResult(generations=[ChatGeneration(message=mensaje)])
+
+
+def _agente_de_prueba(topes: list | None = None):
+    """Un agente con la misma forma que el de cocina: `create_agent` con una herramienta."""
+    from langchain.agents import create_agent  # noqa: PLC0415
+
+    cuenta = {"n": 0}
+
+    @tool
+    def contar() -> str:
+        """Cuenta una llamada."""
+        cuenta["n"] += 1
+        return "ok"
+
+    agente = create_agent(model=_ModeloQueNoPara(), tools=[contar], system_prompt="x",
+                          middleware=topes or [])
+    return agente, cuenta
+
+
+def test_sin_tope_el_bucle_del_agente_no_termina():
+    """Lo que había antes de la corrección: el único techo del agente era el `recursion_limit` de
+    LangGraph, y llegar a él es una **excepción**, no una respuesta. Cada vuelta del bucle es una
+    llamada al modelo que se paga."""
+    from langgraph.errors import GraphRecursionError  # noqa: PLC0415
+
+    agente, cuenta = _agente_de_prueba()
+    with pytest.raises(GraphRecursionError):
+        agente.invoke({"messages": [("user", "dale")]}, {"recursion_limit": 30})
+    assert cuenta["n"] > 5, "el bucle ni siquiera iteró: la prueba no mide nada"
+
+
+@pytest.mark.parametrize("tope", [2, 5])
+def test_el_tope_de_llamadas_al_modelo_corta_el_bucle_y_termina_bien(tope):
+    """Con el middleware, el agente **termina solo** en el tope en vez de lanzar una excepción.
+    `exit_behavior="end"` y no `"error"`: al tope se llega por una consulta enredada, no por un
+    ataque, y es mejor devolver lo que se tenga que una caída."""
+    from langchain.agents.middleware import ModelCallLimitMiddleware  # noqa: PLC0415
+
+    agente, cuenta = _agente_de_prueba(
+        [ModelCallLimitMiddleware(run_limit=tope, exit_behavior="end")])
+    agente.invoke({"messages": [("user", "dale")]}, {"recursion_limit": 100})
+    assert cuenta["n"] == tope
+
+
+def test_el_agente_de_cocina_lleva_los_dos_topes_puestos():
+    """El defecto que esto fija: el límite propio del proyecto estaba en el grafo del **coordinador**,
+    que es acíclico y no podía iterar nunca. El que sí itera es este, y su tope era el de LangGraph
+    por omisión.
+
+    Se comprueba sobre los nodos del grafo **compilado**, no leyendo el archivo: lo que importa es
+    que el middleware quedó cableado, no que la línea esté escrita."""
+    from src.agente_cocinachilena.graph import graph  # noqa: PLC0415
+
+    nodos = set(graph.get_graph().nodes)
+    assert any("ModelCallLimitMiddleware" in n for n in nodos), (
+        f"el agente no tiene tope de llamadas al modelo. Nodos: {sorted(nodos)}")
+    assert any("ToolCallLimitMiddleware" in n for n in nodos), (
+        f"el agente no tiene tope de llamadas a herramientas. Nodos: {sorted(nodos)}")
+
+
+def test_el_tope_del_agente_NO_se_pone_con_recursion_limit_y_el_motivo_esta_escrito():
+    """A este agente lo invoca `langgraph dev` por A2A, y el `config` de esa invocación es **suyo**:
+    un `recursion_limit` puesto desde acá no viajaría. Por eso va como middleware, que se aplica
+    adentro. Si alguien lo cambia por un `with_config`, el tope deja de existir sin que nada falle."""
+    fuente = (pathlib.Path(__file__).resolve().parent.parent / "src" / "agente_cocinachilena"
+              / "graph.py").read_text(encoding="utf-8")
+    assert "middleware=[" in fuente
+    assert "with_config" not in fuente, (
+        "el tope del agente volvió a depender del config de quien lo invoca, que no controlamos")

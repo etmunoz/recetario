@@ -307,7 +307,23 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   ms» sobre dos decisiones de las que sólo una tenía latencia. Escribir el principio no lo aplica:
   hay que recorrer los campos.
 
-- **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
+- **Un límite puesto en el grafo que no itera protege nada, y se ve igual que un límite puesto.**
+  DOC-G11 pedía un tope de pasos; se puso `recursion_limit` en el grafo del **coordinador**, que es
+  acíclico y nunca pudo iterar. El que itera es el agente (`create_agent`, modelo→herramienta→modelo,
+  cada vuelta una llamada que se paga) y su techo seguía siendo el de la librería. El ticket se cerró
+  igual. **Antes de dar por cumplido un control, hay que preguntar sobre QUÉ se aplica**, no sólo si
+  está escrito.
+  Y el detalle que decide la implementación: al agente lo invoca `langgraph dev` por A2A, así que un
+  `recursion_limit` puesto desde nuestro lado **no viaja** — el tope tiene que ir como middleware,
+  dentro. Verificado con un modelo que nunca para: sin tope revienta tras 15 vueltas, con tope corta
+  exacto y termina solo.
+
+- **Lo primero que midió la traza fue un problema que nadie sabía que existía.** La primera consulta
+  real en producción tardó **82 segundos**. No había regresión: **nunca se había medido**. Un sistema
+  sin instrumentación no es un sistema rápido, es uno del que no se sabe nada — y el número apareció
+  solo, el día que hubo dónde anotarlo.
+
+ Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.
 

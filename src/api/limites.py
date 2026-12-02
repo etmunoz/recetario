@@ -27,11 +27,24 @@ sistema respondería a otra cosa sin decirlo — y con alérgenos de por medio, 
 
 ## DOC-G11 · los pasos del grafo
 
-El grafo del coordinador es **acíclico** —`guardia_entrada → enrutar → consultar|sin_agente →
-guardia_salida`—, así que hoy no puede iterar. El tope se declara igual, por dos motivos: un
-`recursion_limit` explícito convierte un ciclo introducido por error en un error claro en vez de un
-gasto silencioso, y **lo que protege un invariante que nadie declaró se pierde el día que el
-invariante cambia**. Hay una prueba que compara el tope con los nodos que el grafo realmente tiene.
+Hay **dos** grafos y hacían falta dos topes. La primera versión puso uno solo, y en el grafo
+equivocado.
+
+**El coordinador** es acíclico —`guardia_entrada → enrutar → consultar|sin_agente → guardia_salida`—,
+así que hoy no puede iterar. Lleva `recursion_limit` igual, porque convierte un ciclo introducido por
+error en un error claro en vez de un gasto silencioso, y porque **lo que protege un invariante que
+nadie declaró se pierde el día que el invariante cambia**. Hay una prueba que compara el tope con los
+nodos que el grafo realmente tiene.
+
+**El agente de cocina sí itera**: es un `create_agent`, el bucle modelo→herramienta→modelo, y cada
+vuelta es una llamada al modelo que se paga. Su tope era el de LangGraph por omisión. Y no se puede
+poner desde acá con un `config` de invocación, porque **al agente lo invoca `langgraph dev` por A2A**
+y ese `config` es suyo: el límite tiene que viajar **dentro** del agente. Por eso va como
+`middleware` —`ModelCallLimitMiddleware` y `ToolCallLimitMiddleware`, que LangChain ya trae—, que se
+aplica adentro y no depende de quién invoque.
+
+`exit_behavior="end"` y no `"error"`: al tope se llega por una consulta enredada, no por un ataque, y
+es mejor devolver lo que se tenga con un aviso que una excepción que el usuario lee como una caída.
 
 ## DOC-G16 · el ritmo
 
@@ -70,6 +83,12 @@ import time
 MAX_CARACTERES = int(os.environ.get("MAX_CARACTERES_CONSULTA", "4000"))
 CARACTERES_POR_TOKEN = 4          # equivalencia declarada; en español ronda esto
 MAX_PASOS = int(os.environ.get("MAX_PASOS_GRAFO", "12"))
+# El tope que de verdad hacía falta. `MAX_PASOS` cubre el grafo del COORDINADOR, que es acíclico y no
+# podía iterar nunca: el límite estaba puesto donde no hacía falta. El que SÍ itera es el agente de
+# cocina —`create_agent`, el bucle modelo→herramienta→modelo— y su tope era el de LangGraph por
+# omisión, no uno nuestro. Un bucle ahí gasta una llamada al modelo por vuelta, que es dinero.
+MAX_LLAMADAS_AL_MODELO = int(os.environ.get("MAX_LLAMADAS_AL_MODELO", "8"))
+MAX_LLAMADAS_A_HERRAMIENTAS = int(os.environ.get("MAX_LLAMADAS_A_HERRAMIENTAS", "12"))
 MAX_TOKENS_RESPUESTA = int(os.environ.get("MAX_TOKENS_RESPUESTA", "2048"))
 
 # ── DOC-G16 · ritmo ─────────────────────────────────────────────────────────────────────────────
@@ -175,6 +194,8 @@ def declarados() -> dict:
         "max_tokens_consulta_estimado": MAX_CARACTERES // CARACTERES_POR_TOKEN,
         "caracteres_por_token": CARACTERES_POR_TOKEN,
         "max_pasos_grafo": MAX_PASOS,
+        "max_llamadas_al_modelo_por_agente": MAX_LLAMADAS_AL_MODELO,
+        "max_llamadas_a_herramientas_por_agente": MAX_LLAMADAS_A_HERRAMIENTAS,
         "max_tokens_respuesta": MAX_TOKENS_RESPUESTA,
         "ritmo_ventana_s": VENTANA_S,
         "ritmo_max_usuario": MAX_POR_USUARIO,
