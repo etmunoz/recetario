@@ -1,0 +1,18 @@
+# --8<-- encabezado-grupo
+# Archivo: deploy/systemd/recetario-purga.timer
+# Objetivo: Disparar la purga de retencion una vez al dia (la purga AUTOMATICA que pide D4).
+# Proyecto: Recetario para Servicios de Catering.
+# Nota: Persistent=true hace que, si el servidor estuvo apagado a la hora prevista, la purga corra
+#       al arrancar en vez de saltarse el dia. Una purga que se saltea no es una politica.
+# --8<-- fin-encabezado-grupo
+[Unit]
+Description=Recetario - dispara la purga de retencion a diario
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=recetario-purga.service
+
+[Install]
+WantedBy=timers.target

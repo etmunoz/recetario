@@ -1,0 +1,24 @@
+# --8<-- encabezado-grupo
+# Archivo: deploy/systemd/recetario-purga.service
+# Objetivo: Servicio systemd (oneshot) · Purga de retencion de datos (DOC-G05, decision D4 del PM).
+# Proyecto: Recetario para Servicios de Catering (aislado de t2c2-*; puertos y env propios).
+# Nota: NO declara [Install]/WantedBy a proposito: la dispara recetario-purga.timer, no el arranque.
+#       El script de despliegue lista para reiniciar solo las unidades con WantedBy=, asi que esta
+#       NO aparece en ese comando: un "systemctl restart recetario-purga" EJECUTARIA la purga.
+# --8<-- fin-encabezado-grupo
+[Unit]
+Description=Recetario - Purga de retencion de datos (DOC-G05)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=web6
+Group=client1
+WorkingDirectory=/var/www/clients/client1/web6/home/etmkuseretmk2/recetario
+Environment=HOME=/var/www/clients/client1/web6/home/etmkuseretmk2
+Environment=PATH=/var/www/clients/client1/web6/home/etmkuseretmk2/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/recetario.env
+ExecStart=/var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python tools/purgar_datos_antiguos.py --aplicar

@@ -12,7 +12,7 @@
 **Audiencia:** quien **opera** el sistema ya instalado — actualizar el código, reiniciar servicios, dar de alta usuarios, cambiar claves, cargar el catálogo y mirar que todo esté sano.
 **Contesta:** ¿cómo configuro, opero y rescato el Recetario día a día?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-12-01 — columnas **Vida útil**, **Conserv.**, **Precio rev.**, **Carb. g** y **Azúc. g** en Ingredientes; corrige lo que decía de las mermas. Antes: 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
+**Última actualización:** 2026-12-02 — pestaña **Datos**: retención, purga y borrado a pedido (DOC-G05). Antes: 2026-12-01 — columnas **Vida útil**, **Conserv.**, **Precio rev.**, **Carb. g** y **Azúc. g** en Ingredientes; corrige lo que decía de las mermas. Antes: 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
 
 ---
 
@@ -103,6 +103,7 @@ sin rol que pida `/config`, `/pausas` o `/usuarios/...` recibe **403**, aunque a
 | **Recetas** | alta, edición y baja de recetas y de las cantidades de cada ingrediente |
 | **Usuarios** | crear, cambiar rol, resetear clave, borrar |
 | **Pausas** (`/pausas`) | el **kill switch**: pausar un agente y reactivarlo |
+| **Datos** (`/datos`) | retención: qué se guarda de las personas, qué se purga y **borrado a pedido** |
 | **Claves** (`/config`) | `GOOGLE_API_KEY`, `API_KEY`, `SMTP_PASS` y las de RAG/MCP, **sin tocar `/etc`** |
 
 **Lo que se edita acá rige de inmediato**: el agente de cocina lee las mismas tablas.
@@ -216,6 +217,22 @@ silencio: el error que no se ve es el que deja a alguien creyendo que corrigió 
 La **fecha de revisión del precio** entra sólo como `AAAA-MM-DD`. No es una formalidad: esa columna es
 la que el sistema cuenta para avisar que una cotización está vieja, y texto libre ahí la vuelve
 ilegible — el sistema lo degrada correctamente a «no sé», pero el dato queda inservible.
+
+### Datos de las personas: retención y borrado
+
+La pestaña **Datos** muestra, por cada tabla, su **plazo declarado** y cuántas filas lo pasaron. **Abrir la página no borra nada**: lo que ves es un conteo.
+
+La purga corre **sola, todos los días** (`recetario-purga.timer`). El botón *Purgar ahora* sólo la adelanta, y dice cuántas filas se van antes de que confirmes.
+
+Abajo está el **borrado a pedido**: por cada persona de la que haya algo guardado, cuántas filas hay y en qué tablas. Tres cosas antes de apretar:
+
+- **Se lleva su traza de auditoría.** Es lo que se pidió, y tiene un costo: se pierde el registro de qué hizo. Lo que queda es **el hecho del borrado** —quién, sobre quién, cuántas filas— en los eventos.
+- **No borra su cuenta.** Dar de baja a alguien es otro pedido y se hace en **Usuarios**. Si el borrado diera también de baja, pedir que borren tus datos te dejaría sin poder entrar.
+- **No toca la allowlist del correo.** No es un dato de esa persona: es a quién puede escribirle el sistema.
+
+Aparece gente con la marca **`sin cuenta`**: son personas dadas de baja cuyos datos siguen ahí. La lista sale de los datos, no del padrón de cuentas, justamente porque **quien ya se fue es la persona más probable que pida el borrado**.
+
+Los plazos no se repiten en este manual: los imprime `.venv/bin/python tools/purgar_datos_antiguos.py --plazos`. El detalle completo está en [`manual_datos_personales.md`](manual_datos_personales.md).
 
 ### Las descripciones no prometen aptitud para celíacos
 

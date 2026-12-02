@@ -12,7 +12,7 @@
 **Audiencia:** quien va a **usar** el Recetario para pedir recetas, costos y datos nutricionales — sin leer una línea de código.
 **Contesta:** ¿cómo hago mi trabajo con esto?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-11-29 — primera versión.
+**Última actualización:** 2026-12-02 — qué se guarda de ti y cómo pedir que se borre. Antes: 2026-11-29 — primera versión.
 
 ---
 
@@ -130,8 +130,11 @@ El sistema recuerda tu **nombre, idioma y saludo** preferidos entre sesiones. Na
 - **No modifica recetas ni precios.** Eso es del sitio de administración.
 - **No sabe de nada que no sea cocina chilena** del catálogo cargado.
 - **No es un consejo nutricional profesional.** Las kcal son una **estimación** sobre los ingredientes.
-- **No usar con datos reales de personas.** Es un trabajo de universidad y no tiene tratamiento
-  especial de datos personales — decisión explícita, principio §4.
+- **No usar con datos reales de personas.** Es un trabajo de universidad. Desde el 2026-12-02 **sí**
+  se borra lo viejo —hay un plazo declarado por tipo de dato y una purga diaria— y se puede pedir que
+  se borre todo lo tuyo; eso lo hace un administrador. Lo que falta para ser apto para datos reales es
+  otra cosa: cifrado en reposo y un contrato de tratamiento. Ver
+  [`manual_datos_personales.md`](manual_datos_personales.md).
 
 ---
 

@@ -195,10 +195,19 @@ echo "OK · codigo desplegado a la VPS ($SHA)."
 # `recetario-admin`: el 2026-11-30 el sitio de administracion estuvo CINCO HORAS con codigo viejo,
 # porque cada reinicio se hizo copiando esta linea. Es la misma forma de defecto que las listas
 # paralelas del catalogo — una lista mantenida a mano al lado de lo que enumera.
-SERVICIOS=$(cd "$RAIZ/deploy/systemd" 2>/dev/null && ls -1 recetario-*.service 2>/dev/null | sed 's/\.service$//' | tr '\n' ' ')
+# Se listan solo las unidades de ARRANQUE PERMANENTE, y se decide por el CONTENIDO (declaran
+# WantedBy=, o sea las habilita el boot), no por el nombre. Una unidad oneshot que dispara un timer
+# -como la purga de retencion- no se reinicia: "systemctl restart recetario-purga" la EJECUTARIA, y
+# esta linea esta pensada para copiarse y pegarse. Filtrar por nombre habria incluido la purga el dia
+# que se agrego, sin que nada lo avisara.
+SERVICIOS=$(cd "$RAIZ/deploy/systemd" 2>/dev/null && grep -l '^WantedBy=' recetario-*.service 2>/dev/null | sed 's/\.service$//' | tr '\n' ' ')
+OMITIDAS=$(cd "$RAIZ/deploy/systemd" 2>/dev/null && grep -L '^WantedBy=' recetario-*.service 2>/dev/null | sed 's/\.service$//' | tr '\n' ' ')
 if [ -n "${SERVICIOS// /}" ]; then
   echo "Reinicia los servicios afectados ($(echo $SERVICIOS | wc -w | tr -d ' ') unidades en deploy/systemd/):"
   echo "  sudo systemctl restart $SERVICIOS"
+  if [ -n "${OMITIDAS// /}" ]; then
+    echo "  (no se reinician, las dispara un timer: $OMITIDAS)"
+  fi
 else
   # Si el directorio no esta, se dice en vez de inventar una lista: una lista incompleta es peor
   # que ninguna, porque se copia sin mirar.

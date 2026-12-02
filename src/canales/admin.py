@@ -40,6 +40,7 @@ from src.config import ajustes, estado, pausa  # noqa: E402
 from src.config import bootstrap  # noqa: F401,E402  (ajustes -> entorno; el .env gana)
 from src.config import usuarios  # noqa: E402
 from src.memoria import bd as memoria  # noqa: E402
+from src.memoria import retencion  # noqa: E402
 
 HOST = os.environ.get("ADMIN_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ADMIN_PORT", "8813"))
@@ -113,13 +114,34 @@ def _login(error: str = "", aviso: str = "") -> bytes:
             + msg + '<button type=submit>Entrar</button></form></body></html>').encode()
 
 
+# Las secciones que exigen rol admin, declaradas UNA vez. De acá salen las tres cosas que tenían que
+# coincidir y se mantenían por separado: las pestañas que se muestran, el permiso del GET y el permiso
+# del POST. El POST se gobernaba con una lista de prefijos escrita a mano —«/usuarios/», «/pausas/»,
+# «/config»— y cuando se agregó /datos quedó fuera: un usuario logueado SIN rol admin podía borrar los
+# datos de otra persona armando el pedido a mano. Ocultar la pestaña nunca fue el control; el control
+# es la ruta, y la ruta ahora deriva de esta tupla.
+SOLO_ADMIN = ("/usuarios", "/pausas", "/datos", "/config")
+
+
+def exige_admin(ruta: str) -> bool:
+    """Objetivo: si una ruta pertenece a una sección reservada al rol admin.
+    Entradas: ruta (str). Salida: bool.
+
+    Cubre la página y sus acciones: `/datos` y `/datos/borrar`, `/usuarios` y `/usuarios/rol`. Se
+    deriva de `SOLO_ADMIN`, así que una sección nueva queda protegida por existir en esa tupla y no
+    por acordarse de agregarla en dos lugares más."""
+    return any(ruta == base or ruta.startswith(base + "/") for base in SOLO_ADMIN)
+
+
 def _marco(titulo: str, usuario: str, activo: str, cuerpo: str, msg: str = "",
            admin: bool = False) -> bytes:
     """Arma la página. Las pestañas Usuarios y Claves solo se muestran a quien tiene rol admin;
     el permiso de verdad se aplica en las rutas (ocultar un enlace no es seguridad)."""
     tabs = [("/", "Panel"), ("/ingredientes", "Ingredientes"), ("/recetas", "Recetas")]
     if admin:
-        tabs += [("/usuarios", "Usuarios"), ("/pausas", "Pausas"), ("/config", "Claves")]
+        # El orden y los nombres salen de SOLO_ADMIN: una sección nueva aparece en la barra sola.
+        titulos = {"/usuarios": "Usuarios", "/pausas": "Pausas", "/datos": "Datos", "/config": "Claves"}
+        tabs += [(r, titulos.get(r, r.strip("/").capitalize())) for r in SOLO_ADMIN]
     nav = "".join(f'<a href="{h}" class="{"on" if h == activo else ""}">{t}</a>' for h, t in tabs)
     return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
             '<meta name=viewport content="width=device-width,initial-scale=1">'
@@ -265,6 +287,78 @@ def _pausas(usuario: str, csrf: str, msg: str = "") -> bytes:
               '<div style="overflow-x:auto"><table><tr><th>Agente</th><th>Estado</th><th>Acción</th></tr>'
               + filas + '</table></div></div>')
     return _marco("Pausas", usuario, "/pausas", cuerpo, msg, True)
+
+
+def _datos(usuario: str, csrf: str, msg: str = "") -> bytes:
+    """Objetivo: la página de retención y borrado (DOC-G05, decisión D4). Solo rol admin (lo aplica la
+    ruta). Salida: bytes (HTML).
+
+    La tabla de plazos se **deriva** de `retencion.PLAZOS` y `retencion.SIN_PLAZO`: no se vuelve a
+    escribir acá. Una pantalla que repite los números de la política se desincroniza de ella, y el
+    síntoma es una pantalla que afirma un plazo que el sistema no aplica."""
+    estado = retencion.purgar()   # en seco: esta página NO borra al mirarla
+
+    politica = ""
+    for tabla, (dias, _col, que) in sorted(retencion.PLAZOS.items()):
+        d = estado["por_tabla"][tabla]
+        politica += (f'<tr><td><b>{_e(tabla)}</b></td><td>{dias} días</td>'
+                     f'<td>{_e(que)}</td><td style="text-align:right">{d["filas"]}</td>'
+                     f'<td style="color:var(--mut)">{_e(d["limite"])}</td></tr>')
+    for tabla, motivo in sorted(retencion.SIN_PLAZO.items()):
+        politica += (f'<tr><td><b>{_e(tabla)}</b></td>'
+                     f'<td><span class=chip>a pedido</span></td><td colspan=3 '
+                     f'style="color:var(--mut)">{_e(motivo)}</td></tr>')
+
+    aviso = ""
+    if estado["sin_decidir"]:
+        aviso = ('<p style="color:var(--bad);margin:12px 0 0">⚠ Sin plazo decidido: '
+                 + _e(", ".join(estado["sin_decidir"]))
+                 + '. Hay que decidirlo en <code>src/memoria/retencion.py</code>.</p>')
+
+    purga = ('<form method=post action="/datos/purgar" style="margin-top:12px">'
+             f'<input type=hidden name=csrf value="{_e(csrf)}">'
+             f'<button class=del onclick="return confirm(\'Se borrarán {estado["total"]} fila(s) que '
+             'pasaron su plazo. No se puede deshacer. ¿Seguir?\')">Purgar ahora '
+             f'({estado["total"]})</button></form>') if estado["total"] else (
+        '<p style="color:var(--mut);margin:12px 0 0">No hay nada que pasó su plazo: nada que purgar.</p>')
+
+    # La lista sale de la UNIÓN de las cuentas y de quien tiene datos guardados. Con sólo las
+    # cuentas, alguien dado de baja seguiría teniendo datos y esta pantalla no los alcanzaría — y es
+    # la persona más probable que pida el borrado.
+    con_cuenta = {u["usuario"] for u in usuarios.listar()}
+    personas = ""
+    for nombre in sorted(con_cuenta | set(retencion.personas_con_datos())):
+        n = retencion.datos_de_usuario(nombre)
+        sin_cuenta = ('' if nombre in con_cuenta else
+                      ' <span class=chip style="color:var(--mut)">sin cuenta</span>')
+        detalle = " · ".join(f"{k} {v}" for k, v in sorted(n["por_tabla"].items()) if v) or "nada guardado"
+        boton = (f'<form method=post action="/datos/borrar"><input type=hidden name=csrf '
+                 f'value="{_e(csrf)}"><input type=hidden name=objetivo value="{_e(nombre)}">'
+                 f'<button class=del onclick="return confirm(\'Se borrarán {n["total"]} fila(s) de '
+                 f'&quot;{_e(nombre)}&quot;, incluida su traza de auditoría. NO se borra la cuenta. '
+                 'No se puede deshacer. ¿Seguir?\')">Borrar sus datos</button></form>'
+                 ) if n["total"] else '<span style="color:var(--mut);font-size:12px">—</span>'
+        personas += (f'<tr><td><b>{_e(nombre)}</b>{sin_cuenta}</td>'
+                     f'<td style="color:var(--mut);font-size:12px">{_e(detalle)}</td>'
+                     f'<td style="min-width:200px">{boton}</td></tr>')
+
+    cuerpo = ('<div class=card><h2 style="margin-top:0">Retención de datos</h2>'
+              '<p style="color:var(--mut);margin:0 0 12px;line-height:1.6">Cada tabla tiene un '
+              '<b>plazo declarado</b>, y lo que lo pasa se borra. La purga corre <b>sola, una vez al '
+              'día</b> (<code>recetario-purga.timer</code>); el botón de acá es para adelantarla. '
+              'Abrir esta página <b>no borra nada</b>: lo que ves es un conteo.</p>'
+              '<div style="overflow-x:auto"><table><tr><th>Tabla</th><th>Plazo</th><th>Qué guarda</th>'
+              '<th style="text-align:right">Por purgar</th><th>Corte</th></tr>'
+              + politica + '</table></div>' + aviso + purga + '</div>'
+              '<div class=card><h2 style="margin-top:0">Borrado a pedido</h2>'
+              '<p style="color:var(--mut);margin:0 0 12px;line-height:1.6">Borra <b>todo</b> lo '
+              'guardado de una persona: sus conversaciones, su perfil y <b>su traza de auditoría</b>. '
+              '<b>No</b> borra su cuenta —dar de baja a alguien es otro pedido, y se hace en la pestaña '
+              'Usuarios—. Quién borró a quién queda registrado en los eventos, así que el hecho del '
+              'borrado sobrevive aunque su contenido no.</p>'
+              '<div style="overflow-x:auto"><table><tr><th>Usuario</th><th>Qué hay guardado</th>'
+              '<th>Acción</th></tr>' + personas + '</table></div></div>')
+    return _marco("Datos", usuario, "/datos", cuerpo, msg, True)
 
 
 def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
@@ -587,11 +681,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, _recetas(u, csrf, msg, admin))
         if ruta == "/receta":
             return self._html(200, _receta(u, csrf, (q.get("nombre") or [""])[0], msg, admin))
-        if ruta in ("/usuarios", "/config", "/pausas"):
+        if ruta in SOLO_ADMIN:
             if not admin:  # el permiso se aplica en la ruta, no solo ocultando la pestaña
                 self._evento(u, f"admin: intento de entrar a {ruta} sin rol admin")
                 return self._html(403, _marco("Sin permiso", u, "/", _SIN_PERMISO, "", admin))
-            pagina = {"/usuarios": _usuarios, "/config": _config, "/pausas": _pausas}[ruta]
+            pagina = {"/usuarios": _usuarios, "/config": _config, "/pausas": _pausas,
+                      "/datos": _datos}[ruta]
             return self._html(200, pagina(u, csrf, msg))
         return self._html(200, _panel(u, msg, admin))
 
@@ -622,8 +717,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/?error=" + quote("Formulario vencido. Recarga la página."))
 
         destino, res = "/", {"ok": False, "error": "Acción desconocida."}
-        if ((ruta.startswith("/usuarios/") or ruta.startswith("/pausas/") or ruta == "/config")
-                and not ses.get("admin", False)):
+        if exige_admin(ruta) and not ses.get("admin", False):
             self._evento(u, f"admin: intento de {ruta} sin rol admin")
             return self._html(403, _marco("Sin permiso", u, "/", _SIN_PERMISO, "", False))
         if ruta == "/config":
@@ -684,6 +778,24 @@ class Handler(BaseHTTPRequestHandler):
                 if res["ok"]:
                     self._evento(u, f"kill switch: «{agente}» REACTIVADO · acta: {f.get('acta', '').strip()[:80]}"
                                     f" · motivo: {f.get('motivo', '').strip()[:200]}")
+        elif ruta in ("/datos/purgar", "/datos/borrar"):
+            # DOC-G05 · las dos acciones de la política. Las dos dejan evento: el borrado a pedido
+            # elimina la traza de la persona, así que el registro de QUIEN lo pidió es lo único que
+            # queda, y tiene que quedar.
+            destino = "/datos"
+            if ruta == "/datos/purgar":
+                r = retencion.purgar(aplicar=True)
+                res = {"ok": True}
+                self._evento(u, f"retención: purga manual · {r['total']} fila(s) · "
+                                + ", ".join(f"{t}:{d['filas']}" for t, d in sorted(r["por_tabla"].items())))
+            else:
+                objetivo = (f.get("objetivo") or "").strip()
+                r = retencion.borrar_datos_de_usuario(objetivo, aplicar=True)
+                res = r if not r["ok"] else {"ok": True}
+                if r["ok"]:
+                    self._evento(u, f"retención: borrado a pedido de «{objetivo}» · {r['total']} "
+                                    f"fila(s) · " + ", ".join(f"{t}:{n}" for t, n in sorted(r["por_tabla"].items())))
+
         elif ruta == "/ingredientes/guardar":
             destino = "/ingredientes"
             res = bd_recetas.guardar_ingrediente(

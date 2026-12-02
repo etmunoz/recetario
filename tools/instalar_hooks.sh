@@ -42,6 +42,18 @@ else
     echo "      'ingenieria@etmunoz' o declaralo: git config ingenieria.revisor <ruta>"
 fi
 
+# Verificador de cifras del manual central (ruta de ESTA maquina). Lo usa el post-commit y la
+# comprobacion "cifras de la documentacion" del pre-push, via tools/verificar_cifras_vivas.sh.
+# Sin esto, las dos dicen NO SE: encontro el README afirmando 23 archivos de prueba cuando habia 26.
+CIFRAS=$(ls -d "$HOME"/.claude/plugins/cache/etmunoz/ingenieria/*/herramientas/documentacion/verificar_cifras.py 2>/dev/null | sort -V | tail -1 || true)
+if [ -n "$CIFRAS" ]; then
+    git config ingenieria.verificar-cifras "$CIFRAS"
+    echo "  ok  ingenieria.verificar-cifras = ${CIFRAS##*/ingenieria/}"
+else
+    echo "  !!  no encontre verificar_cifras.py del manual central. Instala el plugin"
+    echo "      'ingenieria@etmunoz' o declaralo: git config ingenieria.verificar-cifras <ruta>"
+fi
+
 # Rutas que este proyecto nunca versiona (el hook lo recuerda en cada commit si falta).
 # Este es el valor que el proyecto declaro, no uno generico: credenciales/ tiene las
 # claves, logs/ y data/ son salidas y datos locales. Si cambia, cambia ACA -- este script

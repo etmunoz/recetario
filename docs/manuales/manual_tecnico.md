@@ -5,7 +5,7 @@
 > **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
+**Última revisión:** 2026-12-02 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -199,6 +199,10 @@ cocina, y se corrigen desde el administrador. Con merma 0 el costo es el de siem
 `costear_receta` lo dice (`nota_merma`). *Hasta el 2026-12-01 esta página afirmaba que partían en
 0 para todos: era verdad cuando se escribió y dejó de serlo en el PR siguiente, que cargó la
 semilla y no volvió a esta línea.*
+
+**Retención de datos (DOC-G05).** `src/memoria/retencion.py` declara un **plazo por tabla** —el único lugar donde viven esos números— y expone `purgar()` y `borrar_datos_de_usuario()`, las dos **en seco por omisión**. `tablas_sin_decidir()` deriva del DDL las tablas sin plazo asignado, y una prueba falla hasta que alguien lo decida: así una tabla nueva no queda fuera de la política en silencio. La purga **automática** la dispara `recetario-purga.timer` (diaria, `Persistent=true`); su unidad **no declara `WantedBy=`** a propósito, y el script de despliegue lista para reiniciar sólo las que lo declaran —decidiéndolo por el contenido de cada unidad, no por el nombre—, porque un `systemctl restart recetario-purga` **ejecutaría la purga**. Detalle en [`manual_datos_personales.md`](manual_datos_personales.md).
+
+**El permiso de las secciones admin se deriva de una tupla.** `SOLO_ADMIN` en `src/canales/admin.py` es la única declaración: de ahí salen las pestañas que se muestran, el gate del `GET` y el del `POST`. *Hasta el 2026-12-02 el `POST` tenía su propia lista de prefijos escrita a mano, y al agregar `/datos` quedó fuera: un usuario logueado sin rol admin podía borrar los datos de otra persona armando el pedido a mano. Ocultar la pestaña nunca fue el control.*
 
 **Una columna nueva no llega vacía.** `_actualizar_esquema()` agrega las columnas con
 `ADD COLUMN IF NOT EXISTS … NOT NULL DEFAULT`, que deja las filas existentes en el valor por defecto,

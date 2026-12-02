@@ -54,6 +54,22 @@ _ALM = Almacen("memoria", _ddl)
 _conn = _ALM.conn
 
 
+def tablas() -> list[str]:
+    """Objetivo: los nombres de las tablas de la memoria.
+    Entradas: ninguna. Salida: lista ordenada de nombres.
+
+    **Se leen del propio DDL**, no de una lista escrita al lado. Lo usa la política de retención
+    (`src/memoria/retencion.py`) para detectar una tabla a la que nadie le asignó un plazo: con una
+    lista a mano, una tabla nueva quedaría fuera de la política en silencio — que es exactamente cómo
+    se pierde una política."""
+    nombres = []
+    for sentencia in _ddl("x"):
+        marca = "CREATE TABLE IF NOT EXISTS "
+        if marca in sentencia:
+            nombres.append(sentencia.split(marca, 1)[1].split("(", 1)[0].strip())
+    return sorted(set(nombres))
+
+
 def _ahora() -> str:
     return datetime.now(_TZ).isoformat(timespec="seconds")
 

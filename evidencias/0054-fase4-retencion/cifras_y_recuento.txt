@@ -1,0 +1,4 @@
+
+6 cifras en 28 documentos: 6 verificadas, 0 discrepan, 0 mal formadas, 0 no verificables.
+Todas las cifras declaradas coinciden con su comando.
+El recuento coincide con los 18 riesgos declarados Abiertos: 5 · Aceptados: 2 · Mitigados: 11.

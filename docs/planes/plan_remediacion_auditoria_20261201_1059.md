@@ -161,9 +161,14 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 4 · Gobierno *(cierra 1 ticket alto y 1 medio)*
 
-- [ ] **DOC-G05** (`TK-0FA9000E`) · por **D4**: política de retención con plazo declarado, purga
+- [x] **DOC-G05** (`TK-0FA9000E`) · por **D4**: política de retención con plazo declarado, purga
       automática y borrado a pedido. **Modifica R-13**, que aceptaba no hacer nada con los datos
       personales: el registro de riesgos se actualiza en esta misma fase.
+      *Cerrado el 2026-12-02. Plazos y responsable del borrado decididos por el PM ese día: 90 días
+      las conversaciones, 180 los logs técnicos, 365 la traza de auditoría; borrado sólo desde el
+      administrador. **R-13 movido a mitigado.** Al implementarlo apareció un agujero de
+      autorización propio —el gate del POST no cubría `/datos/*`— arreglado derivando los dos
+      permisos de `SOLO_ADMIN`, con la primera prueba por HTTP del administrador.*
 - [ ] **DOC-G08** · traza por decisión: modelo, versión del agente, herramientas llamadas, costo y
       latencia, con PII enmascarada. Cierra **N1** y **N5**.
 - [ ] **DOC-G11** · límite propio de pasos y de tokens por consulta.

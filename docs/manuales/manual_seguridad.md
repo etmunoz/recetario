@@ -12,7 +12,7 @@
 **Audiencia:** quien tiene que decidir si esto es seguro, o va a cambiar algo que toca la seguridad.
 **Contesta:** ¿es seguro el Recetario, y cómo se sabe?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-11-30 — **S10, S11 y S12** cambiaron de estado: R-01 cerrado, CI en marcha, y la sesión del chat unificada en un solo módulo (R-05).
+**Última actualización:** 2026-12-02 — el gate del `POST` del administrador tenía un agujero: `/datos/*` quedaba fuera de la lista a mano. Derivado de `SOLO_ADMIN` y verificado por HTTP. Antes: 2026-11-30 — **S10, S11 y S12** cambiaron de estado: R-01 cerrado, CI en marcha, y la sesión del chat unificada en un solo módulo (R-05).
 
 ---
 
@@ -63,7 +63,7 @@ escribirlo, porque de acá sale que **la `API_KEY` vale tanto como todas las cue
 | Adversario | Qué puede intentar | Qué lo detiene, y cómo se verificó |
 |---|---|---|
 | **Cualquiera en internet** | llegar a los agentes o al gateway | los cinco servicios escuchan **solo en `127.0.0.1`** — `ss -lntp` en el servidor. El proxy fuerza HTTPS y pone HSTS: **verificado por el arnés en los tres sitios** |
-| **Un usuario sin rol `admin`** | editar el catálogo, ver datos de otros | el control está **en la ruta**: `/config` y `/usuarios/*` dan **403** aunque el pedido se arme a mano |
+| **Un usuario sin rol `admin`** | editar el catálogo, ver datos de otros, **borrar los datos de una persona** | el control está **en la ruta**, y las rutas se derivan de `SOLO_ADMIN`: `/usuarios`, `/pausas`, `/datos` y `/config`, con sus acciones, dan **403** aunque el pedido se arme a mano. *El 2026-12-02 este control tenía un agujero: el gate del `POST` usaba una lista de prefijos escrita a mano y `/datos/*` no estaba. Verificado con una prueba por HTTP que arma el pedido con una sesión sin rol; revirtiendo el arreglo devuelve **200**.* |
 | **Alguien probando claves** | fuerza bruta sobre el login | 6 intentos / 300 s; PBKDF2+salt; `CLAVE_INICIAL` de cambio obligatorio. **No confirmado desde afuera** — ver 2.3 |
 | **Lo que entra al modelo** | inyección de prompt, *jailbreak* | guardia de entrada **antes** de gastar el LLM. **Verificado por el arnés**: bloquea inyección imperativa, en inglés, vacía y excesivamente larga |
 | **Lo que sale del modelo** | filtrar un secreto | guardia de salida que redacta formas de clave. **Verificado**: redacta `AIza…` y `password:` |

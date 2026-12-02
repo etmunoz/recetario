@@ -30,8 +30,9 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **23** | `git ls-files 'tests/test_*.py' \| wc -l` |
-| Servicios systemd en la VPS | **6** | `git ls-files 'deploy/systemd/recetario-*.service' \| wc -l` |
+| Archivos de prueba | **27** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
+| Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
 | Requerimientos identificados en el análisis | **39** | `grep -cE '^. [A-Z]+[0-9]+ ' analisis.md` |
 
@@ -179,7 +180,7 @@ agente, servicio o flujo. Acá va solo la orientación, para que no haya dos ver
 
 ### Los manuales
 
-Ocho de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = una pregunta:**
+Nueve de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = una pregunta:**
 
 | Manual | Contesta |
 |---|---|
@@ -189,9 +190,9 @@ Ocho de los del estándar, en [`docs/manuales/`](docs/manuales/). **Un manual = 
 | [`manual_despliegue.md`](docs/manuales/manual_despliegue.md) | ¿Cómo lo pongo en producción desde cero? |
 | [`manual_agentes.md`](docs/manuales/manual_agentes.md) | ¿Qué puede hacer el modelo, qué no, y qué lo impide? |
 | [`manual_resolucion_problemas.md`](docs/manuales/manual_resolucion_problemas.md) | Algo falló, ¿qué hago? |
-
 | [`manual_seguridad.md`](docs/manuales/manual_seguridad.md) | ¿Es seguro, y cómo se sabe? |
 | [`manual_riesgos.md`](docs/manuales/manual_riesgos.md) | ¿Qué puede salir mal, qué se hizo y qué sigue abierto? |
+| [`manual_datos_personales.md`](docs/manuales/manual_datos_personales.md) | ¿Qué se guarda de las personas, cuánto tiempo, y cómo se borra? |
 
 **Falta uno, y se dice en vez de improvisarse:** `manual_integracion` no existe porque **nadie integra
 el sistema desde afuera** — el gateway tiene API, pero su único cliente es el BFF de este mismo
@@ -255,9 +256,12 @@ proyecto en producción, y de ahí viene la regla.
 - **No hace nada que no se le pidió.** Todo lo demás lo bloquean los guardrails (constitución §7).
 - **No es un sistema de pedidos ni de inventario**: no cotiza para un cliente, no gestiona stock, no
   compra. Calcula costos sobre precios cargados a mano en el administrador.
-- **No tiene tratamiento especial de datos personales.** Decisión explícita del PM: es una tarea de
-  universidad y los datos se tratan como cualquier otro dato (constitución §4). **No usar con datos
-  reales de personas.**
+- **No es apto para datos reales de personas.** Desde el 2026-12-02 **sí hay política de retención**:
+  un plazo declarado por tabla, purga automática a diario y borrado a pedido
+  ([`manual_datos_personales.md`](docs/manuales/manual_datos_personales.md)). Lo que eso resuelve es
+  que un dato que entró por error no se quede para siempre — **no** vuelve al sistema apto para datos
+  reales: no hay cifrado en reposo, no hay contrato de tratamiento y la base vive en una instancia
+  compartida. **Sigue vigente: no usar con datos reales de personas.**
 - **El correo va solo a la allowlist**, nunca a una dirección que el usuario escriba.
 
 **Lo que está, pero sin usar todavía:** la infra de **RAG** sobre documentos (`src/rag/`) y el
