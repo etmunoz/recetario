@@ -26,6 +26,23 @@ de otra fuente —de la pauta anterior, por ejemplo— va entre comillas normale
 cambia una frase citada, la prueba cae. Es lo que impide que esta pauta vuelva a envejecer en
 silencio.
 
+### Escribir esta pauta encontró un hueco en la ficha
+
+Al buscar la cita de cada control apareció que **`G07` no tenía ninguna**: la ficha ya no decía que
+el asistente es una IA y no una persona. Lo había dicho la **v0.1.2** y se perdió al reescribirla
+contra el template del profesor.
+
+Y el sistema **sí lo hace** —el saludo del chat lo dice, y hay una prueba que lo exige—: era el
+defecto **inverso** al que encontró el conjunto de consultas de referencia. Allá el documento
+declaraba un control que el sistema no ejecutaba; acá el sistema ejecutaba uno que el documento había
+dejado de declarar. *Un auditor que lee el documento sólo puede ver el segundo.*
+
+La ficha v0.2.1 lo declara otra vez, y acá queda como cita verificable.
+
+> `G07` salió **Controlado** igual en la corrida anterior, con la ficha que no lo decía. Eso no es
+> tranquilizador: significa que el auditor lo dio por bueno con evidencia indirecta, y la próxima vez
+> podría no hacerlo.
+
 ### Tres afirmaciones de la v3 que hoy serían falsas
 
 Se dejan escritas porque explican por qué una pauta vieja es peor que ninguna: **da señales en la
@@ -99,7 +116,7 @@ conviene mirar primero si es una lectura distinta del auditor y no un cambio del
 | **G04** Aprobación humana para acciones irreversibles | Controlado | «sólo hacia direcciones de una lista blanca. No existe auto-envío» |
 | **G05** Tratamiento de datos personales | Controlado | §5 · enmascarado antes de guardar, plazos de retención y borrado a pedido |
 | **G06** Defensas contra prompt injection | Controlado | «Rechaza pedidos vacíos y patrones de inyección de instrucciones» |
-| **G07** Transparencia ante el usuario | Controlado | §5 · el saludo declara que es un sistema automatizado y sus límites |
+| **G07** Transparencia ante el usuario | Controlado | «un sistema con inteligencia artificial, no una persona» |
 | **G08** Trazas auditables con PII enmascarada | Controlado | «Se registra una traza con el modelo, la versión, la latencia y los tokens» |
 | **G09** Kill switch y protocolo | Controlado | «Si el agente elegido está pausado **no se le invoca**» |
 | **G10** Evaluación antes y durante producción | **Controlado** ← *la única que debería moverse* | «corrido contra el modelo real el 2026-12-02, 12 de 12» |
