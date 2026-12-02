@@ -176,6 +176,13 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       **explícitamente fuera** de esa aceptación: aceptarla habría cancelado en silencio este
       trabajo. En la auditoría del 2026-12-02 `CAT-M3` quedó en **Cumple** y `CAT-MB3` en «sin
       control», las dos tras declarar el límite en la ficha.*
+      *El **2026-12-02 se dimensionó como fase propia**:
+      [`plan_pasos_de_preparacion_20261202_2115.md`](plan_pasos_de_preparacion_20261202_2115.md).
+      Esa propuesta dice lo que acá no cabía: que `CAT-M3` **ya está en Cumple**, así que todo este
+      trabajo mueve una sola regla de severidad **Muy baja**; que un paso es donde alguien escribiría
+      una promesa de seguridad que el sistema no verifica; y que los procedimientos **no escalan** con
+      los comensales aunque las cantidades sí. Trae además una alternativa de costo cero —aceptar
+      `CAT-MB3` como **R-21**, igual que sus tres hermanas de R-20— que cerraría el plan en 23 de 23.*
 - [x] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días. **No bloquea**:
       un precio viejo encarece una propuesta, no enferma a nadie.
 
