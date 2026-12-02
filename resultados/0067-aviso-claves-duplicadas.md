@@ -65,3 +65,28 @@ herramientas siguieron adelante con razón. *Una prueba que no reproduce la cond
 - **No se tocó el `.env`.** Sigue con `A2A_BASE` y `A2A_GRAFOS_LOCALES` duplicadas, que son inocuas
   para este control. Ahora el operador las ve cada vez que corre algo destructivo, que era el punto.
 - **No se agregó a `ver_estado_catalogo.py` ni a `correr_golden_set.py`**: no borran.
+
+## Ronda 2 de la revisión · el aviso dejaba de informar con el uso
+
+> **Observación del PM:** «dale, ajústalo» — sobre que el aviso iba a repetirse para siempre por una
+> duplicada legítima.
+
+Al arreglar el `.env` quedó una duplicada que **no se va a ir**: `A2A_BASE` está dos veces a
+propósito, con valores distintos, porque el bloque «sólo local» pisa el puerto del servidor. Es un
+override, no una repetición. (La otra, `A2A_GRAFOS_LOCALES`, tenía el **mismo valor** en las dos
+líneas, así que era repetición pura y se quitó.)
+
+Con el formato de la ronda 1, eso significaba que **el bloque completo iba a salir en cada corrida
+destructiva, para siempre**, diciendo algo que no cambia y que no decide nada.
+
+> *Un aviso que siempre aparece por un motivo legítimo enseña a ignorar el aviso* — y el que importa,
+> el de la clave que decide dónde se borra, viaja por el mismo canal. Es la misma forma de «una lista
+> mitad ruido enseña a ignorarla».
+
+**Ahora:** sin peligrosas, **una línea** que nombra las claves. Con alguna peligrosa, el bloque
+detallado sólo para ésas, y las inocuas en una línea de cierre — **abreviadas, no escondidas**.
+
+Comprobado por mutación: quitando el camino corto caen **dos** pruebas, incluida la que cuenta las
+líneas de la salida.
+
+**478 pruebas en verde** (eran 476).
