@@ -64,3 +64,11 @@ entrega/
 # Agente Auditor (casos, pautas, informes del auditor, planes de remediacion) y va a GitHub. NO va
 # a la VPS: esta en EXCLUIR de deploy/deploy_local_a_vps.sh. Antes se ignoraba porque podia traer
 # material de terceros sin revisar; lo que se suba aca se revisa antes de commitearlo.
+
+# Archivos de bloqueo de Office (Word, PowerPoint, Excel): existen SÓLO mientras el documento está
+# abierto y los borra la propia aplicación al cerrarlo. Sin anclar a propósito: aparecen junto a
+# cualquier .docx/.pptx/.xlsx, y acá excluir de más es la dirección segura.
+# Motivo concreto (2026-12-02): al guardar la presentación del auditor en work/ apareció
+# `~$Presentacion_Directorio_g1_prueba06.pptx`, de 165 bytes, listo para entrar al commit. No entró
+# porque la aplicación lo borró a tiempo — o sea, no entró por SUERTE.
+~$*
