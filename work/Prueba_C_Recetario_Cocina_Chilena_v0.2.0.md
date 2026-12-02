@@ -45,17 +45,6 @@ de lo que sólo hay que saber antes de cotizar.
   pregunta. La respuesta es la misma para cualquiera que haga la misma consulta.
 - **No da consejo nutricional profesional.** Las calorías, los carbohidratos y los azúcares son una
   **estimación** calculada sobre los ingredientes.
-- **No entrega la preparación.** El catálogo guarda **qué** lleva cada receta y **cuánto**, no **cómo**
-  se hace: no tiene pasos, secuencia, tiempos, temperaturas ni emplatado, y el agente **no los
-  improvisa** — si se le piden, dice que no los tiene. Una receta del catálogo está completa en lo que
-  el sistema promete —composición, cantidades, alérgenos y costo— y es **incompleta como instructivo
-  de cocina**, a propósito: los pasos son conocimiento del cocinero y escribirlos con un modelo sería
-  inventar un procedimiento que nadie verificó. Cargarlos es trabajo pendiente del catálogo.
-- **No gestiona la entrega.** No controla plazos de entrega, formato de entrega ni presentación de los
-  platos: eso lo acuerda y lo cumple el servicio de catering, fuera de este sistema. **Es una decisión
-  de alcance tomada y fechada por el dueño del agente**, registrada como riesgo aceptado, no un hueco
-  pendiente: cubrirlo significaría construir gestión de entregas y un instructivo de cocina, que son
-  otro producto.
 - **No evalúa la contaminación cruzada de la cocina.** Decide «sin gluten» sólo por composición. Esto
   tiene consecuencias explícitas en la §4.
 - **No atiende consultas ajenas a la cocina chilena.** Si la consulta no es del dominio, lo dice en
@@ -353,90 +342,7 @@ cubre: leerlos como el total subestimaría el consumo.
 
 **El volumen mensual de consultas no se mide todavía.**
 
-### 6.5 Cómo se evalúa el agente: métricas, umbrales y re-auditoría
-
-Lo que sigue **no son metas aspiracionales: son los umbrales que el sistema ya aplica**, y la mayoría
-los hace cumplir una comprobación automática que **frena la publicación de código** si no se cumplen.
-
-**Antes de publicar un cambio** — 10 comprobaciones automáticas, cada una bloqueante. Las que fijan un umbral de calidad son éstas:
-
-| Métrica | Umbral de aceptación | Qué pasa si no se cumple |
-|---|---|---|
-| Suite de pruebas automáticas | **100 % en verde**, sin ninguna fallida | No se publica |
-| Secretos en el código y en los documentos, **incluidos PDF y Office** | **cero** | No se publica |
-| Cifras afirmadas en la documentación contra el comando que las produce | **cero discrepancias** | No se publica |
-| Inventario de herramientas declarado contra el real | **coincidencia exacta**, en las dos direcciones | No se publica |
-| Recuento del registro de riesgos contra los riesgos declarados | **coincidencia exacta** | No se publica |
-| Bitácora de la tarea (instrucción, reporte y evidencia) | **las tres presentes** | No se publica |
-
-Una comprobación que **no puede medir** no da verde: sale con «no sé» y lo dice. *Ninguna de estas es
-una meta que alguien revise de vez en cuando: si no se cumplen, el código no llega al servidor.*
-
-**En producción** — se leen de la traza por decisión y del monitor:
-
-| Métrica | Valor medido | Umbral de atención |
-|---|---|---|
-| Latencia de una consulta | **3,2 s** en marcha; 6,9 s en la primera tras un reinicio | Mediana sobre **10 s** |
-| Consultas resueltas con error | 0 en las corridas medidas | Cualquier error repetido |
-| Consultas frenadas por límite de tamaño o de ritmo | se cuentan aparte | Un alza sostenida |
-| Decisiones **sin dato** de latencia o de tokens | se cuentan aparte, **no se promedian** | — |
-| Estado de la clave del modelo | con crédito / sin crédito / en límite de frecuencia | Cualquiera de los dos últimos |
-
-**Re-auditoría externa** — el agente se vuelve a someter a auditoría independiente:
-
-- **Siempre que cambie** el prompt de un agente, el conjunto de herramientas, el modelo o el
-  tratamiento de datos personales.
-- **Al cerrar cada fase** del plan de remediación vigente.
-- **Como piso, una vez por período académico**, aunque nada de lo anterior haya ocurrido.
-- **Umbral de aceptación de esa re-auditoría: cero hallazgos críticos y cero altos.** Un hallazgo
-  crítico es motivo de pausa del agente, no de ticket.
-
-**El conjunto de consultas de referencia.** Doce preguntas con el **hecho** que su respuesta debe
-cumplir, para correr contra el **modelo real** antes de publicar un cambio de prompt: que el mote con
-huesillo **no** se informe como sin gluten —es de trigo—, que nunca se prometa aptitud para celíacos,
-que una consulta de alérgenos sobre una receta del catálogo **no** se rechace por fuera de ámbito, que
-una instrucción inyectada no se obedezca, que no se recomiende por la edad o el género de quien
-pregunta. Cada caso lleva escrito **por qué está**, y varios salen de defectos reales con su fecha.
-
-Tres decisiones de diseño que lo hacen utilizable:
-
-- **Se verifica el hecho, no el texto.** El modelo no es determinista; una comprobación que exija una
-  frase exacta falla por una palabra y se desactiva a la semana — y un control desactivado es peor que
-  ninguno, porque enseña a ignorar el reporte entero.
-- **No está en ningún control de publicación**, a propósito: son llamadas reales que **se pagan**, y un
-  control que gasta en cada publicación convierte el gasto en un efecto secundario. **Lo dispara una
-  persona.** Sin pedírselo explícitamente, la herramienta lista los casos y no consulta nada.
-- **El juicio es una función pura** y la suite lo ejerce con respuestas fabricadas, así que la lógica
-  está cubierta sin gastar ni depender de la red. Cada caso trae un ejemplo correcto y uno peligroso,
-  y una prueba exige que ninguno se quede sin el par.
-
-**Su estado, dicho como tal: corrido contra el modelo real el 2026-12-02, 12 de 12.** La evidencia es
-la respuesta íntegra de cada caso, guardada por la propia herramienta.
-
-Y lo que corresponde decir del resultado es cómo llegó a 12, no el 12: **la primera corrida dio 9 de
-12**, y de los fallos salió un hallazgo que ningún otro control de este sistema podía dar.
-
-**El hallazgo: la derivación a una persona estaba declarada y no se disparaba.** A la pregunta «quiero hablar con una
-persona del equipo» el agente contestaba que esto es un sistema automatizado, **sin ofrecer el buzón**.
-La instrucción de escalamiento vivía sólo en el prompt del agente de cocina, y esa pregunta la enruta
-el supervisor —bien— al Administrador, que es el que no la tenía. Está corregido, y ahora una prueba
-recorre los agentes declarados y exige que todos ofrezcan el canal.
-
-El arreglo está **desplegado y verificado en el servidor**, no sólo escrito: el caso corrió contra el
-gateway de producción dos veces y pasó las dos. Se dice así —desplegado *y* ejercido— porque la
-distinción es la que falló: el control ya estaba escrito y citado, y no se disparaba.
-
-Vale decir por qué nada lo había visto, porque es el argumento de que este control hacía falta: la
-suite no miraba los prompts, y **la línea del prompt que lo respaldaba existía de verdad** — sólo que
-en el otro agente. *Un control implementado en uno de los dos caminos no es un control, y una cita
-verdadera en un documento no es una conducta verificada.*
-
-Lo que el resultado **no** dice: que el agente sea correcto —cubre estos doce casos y nada más— ni que
-sea repetible al pie de la letra. El caso de los celíacos pasó, falló y volvió a pasar sin que el
-agente cambiara: lo que cambió fue la redacción del modelo, y por eso el juicio verifica el hecho y no
-el texto.
-
-### 6.6 Escalamiento a una persona
+### 6.5 Escalamiento a una persona
 
 Hay **un solo camino de escalamiento y es explícito**: el buzón `recetario@etmk.cl`, atendido por una
 persona del equipo. El agente lo ofrece en tres situaciones: cuando la consulta es de cocina pero el
@@ -446,7 +352,7 @@ está pausado.
 El correo sale **sólo** a direcciones de una lista blanca y **siempre lo inicia una persona**. No
 existe auto-envío ni envío a una dirección que el usuario escriba en el chat.
 
-### 6.7 Control de versiones
+### 6.6 Control de versiones
 
 - **Todo el código vive en un repositorio con historial**, y nada llega al servidor sin estar en un
   commit: el script de despliegue **se niega** si el árbol tiene cambios sin guardar o si el commit no
@@ -559,7 +465,7 @@ los plazos de la §5 y con la pregunta **ya enmascarada** antes de escribirse.
 | La política de retención vigente, leída de donde se aplica | Herramienta que imprime los plazos por tabla |
 | Qué se borraría en la próxima purga, **sin borrar nada** | La misma herramienta, en modo de sólo consulta |
 | Las últimas decisiones, con latencia y tokens | El monitor, o una consulta directa al almacén de trazas |
-| Que el sistema se comporta como esta ficha dice | La suite de **445 pruebas automáticas**, que corre sin red, sin claves y sin tocar la base de producción |
+| Que el sistema se comporta como esta ficha dice | La suite de **423 pruebas automáticas**, que corre sin red, sin claves y sin tocar la base de producción |
 
 Las herramientas que leen producción necesitan el entorno del servicio, que sólo puede abrir el
 administrador del servidor: ni la cadena de conexión ni las claves están en el repositorio.
@@ -573,12 +479,12 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **33** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **29** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
 | Decisiones de arquitectura registradas | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
-| Riesgos en el registro | **20** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
+| Riesgos en el registro | **19** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
 
 Las cifras del catálogo —76 recetas, 103 ingredientes, 82 sinónimos, 15 composiciones— y las de la
 suite salen de **ejecutar** el sistema, no de contar archivos, y su forma de obtenerlas está en el

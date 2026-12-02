@@ -3,7 +3,7 @@
 # Objetivo: Correr el verificador de cifras del manual central sobre los documentos VIVOS del repo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1400
-# Última modificación: 20261202 1400
+# Última modificación: 20261202 2310
 # --8<-- fin-encabezado-grupo
 
 """Envoltorio del verificador de cifras del manual central, acotado a los documentos **vivos**.
@@ -35,6 +35,7 @@ herramienta o no se pudo listar el repositorio.
 from __future__ import annotations
 
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -52,11 +53,23 @@ EXCLUIDOS = {
 
 # La excepción a `work/`: la ficha del agente **afirma el presente** y se le entrega a un auditor.
 # El resto de esa carpeta son informes congelados y pautas recibidas, que registran un momento. Sin
-# esta lista, las cifras del único documento que alguien va a auditar serían las únicas del proyecto
-# sin mecanismo que las sostenga.
-SIEMPRE_VIVOS = {
-    "work/Prueba_C_Recetario_Cocina_Chilena_v0.2.0.md",
-}
+# esta excepción, las cifras del único documento que alguien va a auditar serían las únicas del
+# proyecto sin mecanismo que las sostenga.
+#
+# **Cuál ficha es la vigente se DERIVA: la de versión más alta.** Antes era una ruta escrita a mano,
+# y el 2026-12-02 quedó apuntando al documento equivocado en el peor momento posible: al recuperar la
+# `v0.2.0` —que es la que leyó el auditor y **no se edita más**— y abrir la `v0.2.1`, la lista seguía
+# nombrando a la vieja. O sea verificaba las cifras del documento congelado, donde discrepar es lo
+# correcto, y dejaba sin verificar el que de verdad se entrega. *Una lista mantenida a mano al lado
+# de lo que enumera*, otra vez.
+FICHA_DEL_AGENTE = re.compile(r"^work/Prueba_C_Recetario_Cocina_Chilena_v[0-9.]+\.md$")
+
+
+def _version(ruta: str) -> tuple[int, ...]:
+    """La versión de una ficha como tupla de enteros, para ordenar bien.
+    `v0.10.0` es MAYOR que `v0.9.0`, y comparando como texto saldría al revés."""
+    crudo = ruta.rsplit("_v", 1)[-1].removesuffix(".md")
+    return tuple(int(x) for x in crudo.split(".") if x.isdigit())
 
 
 def _config(clave: str) -> str:
@@ -84,16 +97,20 @@ def _documentos_vivos() -> list[str] | None:
                                 capture_output=True, timeout=60, check=True).stdout
     except Exception:  # noqa: BLE001
         return None
-    vivos = []
+    vivos, fichas = [], []
     for ruta in salida.decode("utf-8").split("\0"):
         if not ruta:
             continue
-        if ruta in SIEMPRE_VIVOS:
-            vivos.append(ruta)
+        if FICHA_DEL_AGENTE.match(ruta):
+            fichas.append(ruta)
             continue
         if any(parte in EXCLUIDOS for parte in pathlib.PurePosixPath(ruta).parts[:-1]):
             continue
         vivos.append(ruta)
+    # Sólo la ficha VIGENTE —la de versión más alta—. Las anteriores son el documento al que
+    # corresponde un resultado de auditoría: sus cifras describen el día en que se subieron.
+    if fichas:
+        vivos.append(max(fichas, key=_version))
     return vivos
 
 
