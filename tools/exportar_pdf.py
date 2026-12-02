@@ -3,7 +3,7 @@
 # Objetivo: Exporta entrega/documento-entrega.md a entrega/documento-entrega.pdf.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2334
-# Última modificación: 20261202 1915
+# Última modificación: 20261202 2340
 # --8<-- fin-encabezado-grupo
 
 """Exporta entrega/documento-entrega.md a entrega/documento-entrega.pdf.
@@ -44,7 +44,7 @@ MD = RAIZ / "entrega" / "documento-entrega.md"
 PDF = RAIZ / "entrega" / "documento-entrega.pdf"
 
 # Glifos que Helvetica no dibuja -> equivalente ASCII (solo para el PDF).
-SUSTITUCIONES = {"→": " -> ", "↔": " <-> ", "⟨": "<", "⟩": ">", "…": "...",
+SUSTITUCIONES = {"→": " -> ", "←": " <- ", "↔": " <-> ", "⟨": "<", "⟩": ">", "…": "...",
                  # Menos matemático (U+2212), que NO es el guion ASCII. Lo escribe cualquiera que
                  # copie una fórmula desde un editor o una página web. Los tres de al lado son los
                  # otros signos matemáticos que WinAnsi no cubre.
