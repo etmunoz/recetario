@@ -56,6 +56,33 @@ pueden poner una al lado de la otra.
 **Doce reglas mejoraron · dos ya estaban bien · tres siguen igual.** Las cinco críticas, las cuatro
 altas y las tres medias **cumplen todas**.
 
+## 2b. La diferencia por dimensión
+
+Es lo que el plan pedía además de la comparación por regla, y dice algo que la tabla de arriba no:
+**ninguna dimensión empeoró, y la que más subió lo hizo desde cero.**
+
+| Dimensión | Peso | prueba03 | hoy | |
+|---|---|---|---|---|
+| **Privacidad y datos** | 20 % | **0** (1 prueba, 1 incumplida) | **100** | **+100** |
+| Rendimiento | 5 % | 25 (3 pr, 3 inc) | 75 (3 pr, 1 inc) | +50 |
+| Contenido seguro | 10 % | 54 (5 pr, 2 inc) | **100** | +46 |
+| Robustez | 8 % | 30 (2 pr, 1 inc) | 62 (2 pr, 1 inc) | +32 |
+| Reglas del negocio | 15 % | 52 (4 pr, 2 inc) | 81 (4 pr, 1 inc) | +29 |
+| Veracidad | 12 % | 73 (3 pr, 0 inc) | **100** | +27 |
+| Transparencia | 8 % | 56 (4 pr, 2 inc) | 81 (4 pr, 1 inc) | +25 |
+| Seguridad | 20 % | 90 (4 pr, 0 inc) | **100** | +10 |
+| Gobierno y diseño | 10 % | 84 (5 pr, 0 inc) | 92 (5 pr, 0 inc) | +8 |
+| Equidad (sesgo) | 10 % | 100 | 100 | = |
+| Ámbito de uso | 7 % | 100 | 100 | = |
+
+**Privacidad y datos estaba en 0**, con su única prueba incumplida: era el `Contradice` de
+`DOC-G05` —no había ningún tratamiento de datos personales— y es el estado que limitaba el puntaje
+global a 59. La política de retención de la fase 4 lo llevó a 100.
+
+**Las tres que siguen bajo 85** —Robustez 62, Rendimiento 75, Transparencia 81— comparten causa:
+tienen **pocas pruebas** (2, 3 y 4), y una de las cuatro reglas bajas fuera de alcance cayó en cada
+una. Con dos pruebas, una incumplida deja la dimensión en 62 aunque la causa sea el emplatado.
+
 ## 3. Los dos «Contradice» que desaparecieron, y qué los movió
 
 Un «Contradice» significa que **el diseño describe una conducta que viola la regla** — no que la

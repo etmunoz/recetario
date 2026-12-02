@@ -209,10 +209,19 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 5 · Verificación continua
 
-- [ ] **DOC-G10** · el golden set contra el modelo real, con umbrales. *Ya está propuesto en
+- [ ] **El golden set** contra el modelo real. *El ticket **DOC-G10 se cerró** el 2026-12-02 con la
+      §6.5 de la ficha —métricas, umbrales y frecuencia de re-auditoría declarados—; lo que queda
+      abierto es el conjunto de consultas en sí. Ya está propuesto en
       [`roadmap.md`](../roadmap.md), con la nota de que cuesta dinero y es no determinista.*
-- [ ] Regenerar la ficha a **v0.2.0** y **volver a auditar**.
-- [ ] Comparar contra la línea base de la fase 0 y dejar la diferencia por dimensión.
+- [x] Regenerar la ficha a **v0.2.0** y **volver a auditar**.
+      *Hecho el 2026-12-02. La ficha se reconstruyó contra el template del profesor —ocho secciones
+      numeradas, los once controles de gobierno, cuatro anexos— y **sin una sola referencia a la
+      pauta ni a los IDs de las reglas**, que es lo que el template prohíbe y lo que contaminó las
+      tres primeras corridas. Auditada: `AUD-62E708D57A`, **APTO 92/100**.*
+- [x] Comparar contra la línea base de la fase 0 y dejar la diferencia por dimensión.
+      *En [`comparacion_auditorias_20261202_1500.md`](../revisiones/comparacion_auditorias_20261202_1500.md):
+      regla por regla (§2) y **por dimensión** (§2b). **Ninguna dimensión empeoró.** La mayor:
+      Privacidad y datos **de 0 a 100**, que era el `Contradice` que limitaba el puntaje a 59.*
 
 ## 7. Qué NO entra, y por qué
 

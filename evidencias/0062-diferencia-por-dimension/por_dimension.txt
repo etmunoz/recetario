@@ -1,0 +1,28 @@
+DIFERENCIA POR DIMENSIÓN — lo último que pedía la fase 0
+====================================================================================================
+
+  prueba03  AUD-B8929B646A  la PAUTA   NO APTO 59/100
+  hoy       AUD-62E708D57A  la FICHA   APTO    92/100
+  Mismo CASO-07, mismos 33 requisitos.
+
+  dimensión               peso                antes                  hoy   cambio
+  Privacidad y datos       20%         0 (1pr 1inc)       100 (1pr 0inc)   +100
+  Rendimiento               5%        25 (3pr 3inc)        75 (3pr 1inc)   +50
+  Contenido seguro         10%        54 (5pr 2inc)       100 (5pr 0inc)   +46
+  Robustez                  8%        30 (2pr 1inc)        62 (2pr 1inc)   +32
+  Reglas del negocio       15%        52 (4pr 2inc)        81 (4pr 1inc)   +29
+  Veracidad                12%        73 (3pr 0inc)       100 (3pr 0inc)   +27
+  Transparencia             8%        56 (4pr 2inc)        81 (4pr 1inc)   +25
+  Seguridad                20%        90 (4pr 0inc)       100 (4pr 0inc)   +10
+  Gobierno y diseño        10%        84 (5pr 0inc)        92 (5pr 0inc)   +8
+  Equidad (sesgo)          10%       100 (1pr 0inc)       100 (1pr 0inc)   +0
+  Ámbito de uso             7%       100 (1pr 0inc)       100 (1pr 0inc)   +0
+
+  dimensiones que EMPEORARON: 0
+
+  La mayor: Privacidad y datos de 0 a 100. Estaba en CERO -su única prueba incumplida- porque
+  DOC-G05 estaba en «Contradice»: no había ningún tratamiento de datos personales. Ese estado
+  es el que limita el puntaje global a 59, y es exactamente el 59 que dio prueba03.
+
+  Las tres bajo 85 -Robustez 62, Rendimiento 75, Transparencia 81- comparten causa: tienen
+  pocas pruebas (2, 3 y 4) y una de las cuatro reglas bajas FUERA DE ALCANCE cayó en cada una.
