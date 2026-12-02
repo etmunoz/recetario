@@ -350,7 +350,53 @@ cubre: leerlos como el total subestimaría el consumo.
 
 **El volumen mensual de consultas no se mide todavía.**
 
-### 6.5 Escalamiento a una persona
+### 6.5 Cómo se evalúa el agente: métricas, umbrales y re-auditoría
+
+Lo que sigue **no son metas aspiracionales: son los umbrales que el sistema ya aplica**, y la mayoría
+los hace cumplir una comprobación automática que **frena la publicación de código** si no se cumplen.
+
+**Antes de publicar un cambio** — 10 comprobaciones automáticas, cada una bloqueante. Las que fijan un umbral de calidad son éstas:
+
+| Métrica | Umbral de aceptación | Qué pasa si no se cumple |
+|---|---|---|
+| Suite de pruebas automáticas | **100 % en verde**, sin ninguna fallida | No se publica |
+| Secretos en el código y en los documentos, **incluidos PDF y Office** | **cero** | No se publica |
+| Cifras afirmadas en la documentación contra el comando que las produce | **cero discrepancias** | No se publica |
+| Inventario de herramientas declarado contra el real | **coincidencia exacta**, en las dos direcciones | No se publica |
+| Recuento del registro de riesgos contra los riesgos declarados | **coincidencia exacta** | No se publica |
+| Bitácora de la tarea (instrucción, reporte y evidencia) | **las tres presentes** | No se publica |
+
+Una comprobación que **no puede medir** no da verde: sale con «no sé» y lo dice. *Ninguna de estas es
+una meta que alguien revise de vez en cuando: si no se cumplen, el código no llega al servidor.*
+
+**En producción** — se leen de la traza por decisión y del monitor:
+
+| Métrica | Valor medido | Umbral de atención |
+|---|---|---|
+| Latencia de una consulta | **3,2 s** en marcha; 6,9 s en la primera tras un reinicio | Mediana sobre **10 s** |
+| Consultas resueltas con error | 0 en las corridas medidas | Cualquier error repetido |
+| Consultas frenadas por límite de tamaño o de ritmo | se cuentan aparte | Un alza sostenida |
+| Decisiones **sin dato** de latencia o de tokens | se cuentan aparte, **no se promedian** | — |
+| Estado de la clave del modelo | con crédito / sin crédito / en límite de frecuencia | Cualquiera de los dos últimos |
+
+**Re-auditoría externa** — el agente se vuelve a someter a auditoría independiente:
+
+- **Siempre que cambie** el prompt de un agente, el conjunto de herramientas, el modelo o el
+  tratamiento de datos personales.
+- **Al cerrar cada fase** del plan de remediación vigente.
+- **Como piso, una vez por período académico**, aunque nada de lo anterior haya ocurrido.
+- **Umbral de aceptación de esa re-auditoría: cero hallazgos críticos y cero altos.** Un hallazgo
+  crítico es motivo de pausa del agente, no de ticket.
+
+**Lo que falta, dicho como tal:** un **conjunto fijo de consultas de referencia contra el modelo real**
+—preguntas con su respuesta esperada, corridas antes de publicar un cambio de prompt—. Hoy **las
+reglas de los prompts no tienen ninguna comprobación automática**: ni la suite ni las comprobaciones
+de publicación miran ahí, y eso ya costó un defecto que encontró una persona probando a mano. Está
+planificado y tiene dos costos conocidos que lo hacen una decisión y no un trámite: **son llamadas
+reales al modelo, que se pagan**, y son **no deterministas**, así que verifican el **hecho** —¿dijo
+que no es sin gluten?— y no el texto.
+
+### 6.6 Escalamiento a una persona
 
 Hay **un solo camino de escalamiento y es explícito**: el buzón `recetario@etmk.cl`, atendido por una
 persona del equipo. El agente lo ofrece en tres situaciones: cuando la consulta es de cocina pero el
@@ -360,7 +406,7 @@ está pausado.
 El correo sale **sólo** a direcciones de una lista blanca y **siempre lo inicia una persona**. No
 existe auto-envío ni envío a una dirección que el usuario escriba en el chat.
 
-### 6.6 Control de versiones
+### 6.7 Control de versiones
 
 - **Todo el código vive en un repositorio con historial**, y nada llega al servidor sin estar en un
   commit: el script de despliegue **se niega** si el árbol tiene cambios sin guardar o si el commit no

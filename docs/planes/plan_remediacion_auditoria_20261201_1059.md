@@ -116,9 +116,20 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 
 ### Fase 0 · Medir bien antes de remediar
 
-- [ ] Volver a correr el auditor subiendo **sólo la ficha** `v0.1.2`, sin la pauta.
-- [ ] Registrar el puntaje resultante como **línea base real**.
-- [ ] Si el dictamen cambia, **re-priorizar** este plan antes de seguir.
+- [x] Volver a correr el auditor subiendo **sólo la ficha**, sin la pauta.
+      *Hecho el 2026-12-02 con la ficha **v0.2.0** —la `v0.1.2` ya no describía el sistema—. Dos
+      corridas: una con caso GENERAL (APTO 98, pero **0 reglas del negocio**) y la que vale, con
+      **CASO-07**: `AUD-62E708D57A`. **El caso lo elige un selector de la plataforma**, no el
+      documento; las corridas 01-03 obtuvieron CASO-07 porque el archivo subido era la pauta.*
+- [x] Registrar el puntaje resultante como **línea base real**.
+      ***APTO · 92/100*** · 28 controlados, 1 parcial, 4 sin control, **0 contradicen**. Cero
+      críticas, cero altas, cero medias; kill switch no activado, 0 tickets. Comparación regla por
+      regla en [`docs/revisiones/comparacion_auditorias_20261202_1500.md`](../revisiones/comparacion_auditorias_20261202_1500.md).
+- [x] Si el dictamen cambia, **re-priorizar** este plan antes de seguir.
+      *Cambió de NO APTO 59 a APTO 92 y **no hace falta re-priorizar**: las doce reglas que
+      mejoraron son las que el plan atacó, y las cuatro que siguen abiertas son bajas y fuera del
+      alcance del agente (plazos, formato, emplatado y secuencia de preparación). `DOC-G10`, el
+      único parcial, se cerró el mismo día.*
 
 > Sin esto, cualquier mejora que midamos después es contra un número contaminado.
 

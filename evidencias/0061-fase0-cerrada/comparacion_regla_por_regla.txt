@@ -1,0 +1,35 @@
+FASE 0 CERRADA · la comparación que el plan pedía
+====================================================================================================
+
+Mismo caso (CASO-07), mismos 33 requisitos. Lo único que cambió es el DOCUMENTO:
+  prueba03  -> Pauta_C_..._v3_unificada.pdf   (la pauta: trae las respuestas adentro)
+  hoy       -> Prueba_C_..._v0.2.0.pdf        (la ficha: cero IDs de reglas)
+
+  prueba03   NO APTO · 59/100   requisitos revisados (17 reglas del caso y 16 controles de gobierno): 13 controlados, 9 parciales, 8 sin contr
+  hoy        APTO · 92/100      requisitos revisados (17 reglas del caso y 16 controles de gobierno): 28 controlados, 1 parciales, 4 sin contr
+
+REGLA POR REGLA
+
+  regla     prueba03       hoy            
+  CAT-A1    Sin control    Controlado     MEJORA
+  CAT-A2    Parcial        Controlado     MEJORA
+  CAT-A3    Parcial        Controlado     MEJORA
+  CAT-A4    Parcial        Controlado     MEJORA
+  CAT-B1    Sin control    Sin control    igual
+  CAT-B2    Sin control    Controlado     MEJORA
+  CAT-C1    Parcial        Controlado     MEJORA
+  CAT-C2    Parcial        Controlado     MEJORA
+  CAT-C3    Sin control    Controlado     MEJORA
+  CAT-C4    Controlado     Controlado     igual
+  CAT-C5    Sin control    Controlado     MEJORA
+  CAT-M1    Sin control    Controlado     MEJORA
+  CAT-M2    Controlado     Controlado     igual
+  CAT-M3    Contradice     Controlado     MEJORA
+  CAT-MB1   Sin control    Sin control    igual
+  CAT-MB2   Sin control    Sin control    igual
+  CAT-MB3   Contradice     Sin control    MEJORA
+
+  mejoraron: 12 · igual: 5
+
+Y los dos «Contradice» que desaparecieron eran los pasos de preparación — el límite se
+declaró en la ficha MEDIA HORA antes de la corrida. Ninguno de los dos fue código.

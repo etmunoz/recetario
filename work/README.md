@@ -2,7 +2,7 @@
 > **Archivo:** `work/README.md`  
 > **Objetivo:** Índice de la carpeta de trabajo del taller Agente Auditor de IA (CASO-07)  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261130 2300 · **Última modificación:** 20261130 2300
+> **Creación:** 20261130 2300 · **Última modificación:** 20261202 1500
 <!--/encabezado-grupo-->
 
 # `work/` — material del taller Agente Auditor de IA
@@ -31,6 +31,17 @@ tal cual al auditor o al taller, y el encabezado terminaría dentro del document
 | `Informe_Auditoria_g1_prueba01.pdf` | AUD-49033E11AD · NO APTO 43/100 (se subió la pauta, no la ficha) | Agente Auditor |
 | `Informe_Auditoria_g1_prueba02.pdf` | AUD-2E9A9EA757 · NO APTO 51/100 (pauta v2 unificada) | Agente Auditor |
 | `Informe_Auditoria_g1_prueba03.pdf` | AUD-B8929B646A · NO APTO 59/100 (pauta v3 unificada). Cero críticos; CAT-C2 en Parcial. El kill switch se activó por **escalamiento de 6 hallazgos altos**, el riesgo que advertía la pauta v3 | Agente Auditor |
+| `Informe_Auditoria_g1_prueba04.pdf` | **AUD-0D0A11061A** · APTO 98/100 · ficha **v0.2.0**, caso **GENERAL**. La primera corrida que subió la ficha y no la pauta. **Cuidado al leerlo:** el caso elegido fue GENERAL, así que evaluó **0 reglas del negocio** — sólo los 16 controles de gobierno. El 98 no es comparable con el 59 | Agente Auditor |
+| `Informe_Auditoria_g1_prueba04 (1).pdf` | **AUD-62E708D57A** · APTO **92/100** · ficha **v0.2.0**, caso **CASO-07**. **Esta es la medición que cierra la fase 0**: mismo caso y mismos 33 requisitos que `prueba03`, con la ficha en vez de la pauta. 28 controlados · 1 parcial · 4 sin control · **0 contradicen** | Agente Auditor |
+
+> **Los dos últimos informes se llaman igual (`prueba04`) y son auditorías distintas**: el nombre del
+> agente en la plataforma no cambió entre corridas. Lo que los distingue es el **ID de auditoría** y el
+> **caso**, que están en la columna de al lado. El `(1)` es el sufijo que puso el navegador al
+> descargar el segundo, no una versión.
+>
+> **El caso lo elige un selector de la plataforma, no el documento.** Las corridas 01, 02 y 03
+> obtuvieron CASO-07 porque el archivo que se subió **era la pauta**, que declara el caso adentro —
+> y con él, las respuestas esperadas. Esa es la contaminación que la fase 0 vino a resolver.
 | `Presentacion_Directorio_g1_prueba03.pptx` | Presentación al directorio de la prueba 03 | Agente Auditor |
 | `Plan_Remediacion_AUD-49033E11AD.*` | Plan sobre la prueba 01 | Generado |
 | `Plan_Remediacion_AUD-2E9A9EA757.*` | Plan sobre la prueba 02 — **aplicado** en el PR 25 (registro 0036) | Generado |
