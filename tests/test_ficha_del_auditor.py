@@ -3,7 +3,7 @@
 # Objetivo: Que la ficha que se le entrega al auditor cumpla el template del profesor.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 2240
-# Última modificación: 20261202 2240
+# Última modificación: 20261202 2310
 # --8<-- fin-encabezado-grupo
 
 """Que la ficha que se sube al auditor cumpla el template del profesor.
@@ -87,3 +87,48 @@ def test_la_ficha_y_su_PDF_no_se_separan():
     assert pdf.stat().st_mtime >= md.stat().st_mtime, (
         f"{pdf.name} es más viejo que {md.name}: regenéralo con\n"
         f"  uv run tools/exportar_pdf.py {md.as_posix()}")
+
+
+# ── la ficha vigente se deriva, no se nombra ────────────────────────────────────────────────────
+
+def _verificador():
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location(
+        "verificar_cifras_vivas", RAIZ / "tools" / "verificar_cifras_vivas.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_el_verificador_de_cifras_mira_la_ficha_VIGENTE_y_solo_esa():
+    """EL DEFECTO, del 2026-12-02, y apareció en el peor momento posible.
+
+    `work/` está excluido del verificador de cifras porque son documentos que registran un momento.
+    La ficha es la excepción —afirma el presente y se le entrega a un auditor— y esa excepción era
+    **una ruta escrita a mano**: `work/Prueba_C_..._v0.2.0.md`.
+
+    Ese día se recuperó la `v0.2.0` tal como la leyó el auditor —que **no se edita más**— y se abrió
+    la `v0.2.1`. La lista siguió nombrando a la vieja: pasó a verificar las cifras del documento
+    congelado, donde discrepar es lo **correcto**, y dejó sin verificar el que de verdad se entrega.
+    O sea el mecanismo quedó apuntando exactamente al revés, y en silencio.
+
+    *Una lista mantenida a mano al lado de lo que enumera.* Ahora se deriva: la vigente es la de
+    versión más alta, y una `v0.3.0` queda cubierta el día que se crea."""
+    vivos = _verificador()._documentos_vivos()
+    assert vivos is not None, "no se pudo listar el repositorio"
+    fichas = [r for r in vivos if "Prueba_C_Recetario_Cocina_Chilena_v" in r]
+    esperada = _ficha().relative_to(RAIZ).as_posix()
+    assert fichas == [esperada], (
+        f"el verificador mira {fichas} y la ficha vigente es {esperada}. "
+        "Las anteriores son el documento al que corresponde un resultado de auditoría: "
+        "sus cifras describen el día en que se subieron, y discrepar ahí es lo correcto.")
+
+
+def test_las_versiones_de_la_ficha_se_ordenan_por_numero_y_no_por_texto():
+    """`v0.10.0` es mayor que `v0.9.0`, y comparando como texto saldría al revés. Hoy no hay dos
+    dígitos en ningún tramo, así que esto no falla por accidente: falla el día que los haya, que es
+    cuando el orden por texto elegiría la ficha equivocada para entregar."""
+    v = _verificador()._version
+    assert v("work/x_v0.10.0.md") > v("work/x_v0.9.0.md")
+    assert v("work/x_v0.2.1.md") > v("work/x_v0.2.0.md")
