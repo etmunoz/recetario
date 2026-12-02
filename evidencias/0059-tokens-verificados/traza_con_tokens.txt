@@ -1,0 +1,34 @@
+Verificación en producción, 2026-12-02, tras reiniciar con e529e48 desplegado.
+
+Consulta usada: «el mote con huesillo es sin gluten?» — elegida a propósito: el mote chileno es de
+TRIGO, así que la respuesta correcta es que NO es sin gluten. Es una de las consultas del golden set
+propuesto para DOC-G10.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+{'modelo': 'gemini-3.5-flash-lite', 'version': 'e529e48',
+ 'elegido': 'Agente de Cocina Chilena', 'latencia_ms': 4388,
+ 'tokens_entrada': 648, 'tokens_salida': 56, 'uso_cubre': 'ruteo', 'resultado': 'ok'}
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+LO QUE ESTO ESTABLECE
+
+1. El proveedor SÍ manda `usage_metadata`. Lo que escribí el 2026-12-02 por la mañana -«el proveedor
+   no los informa por este camino»- ERA FALSO: los descartaba nuestro código, porque
+   `with_structured_output(Decision)` devuelve el objeto parseado y tira el mensaje que los lleva.
+   El síntoma de un dato descartado es idéntico al de un dato que no existe.
+
+2. `include_raw=True` NO rompió el ruteo, que era el riesgo real del cambio: `elegido` trae agente.
+
+3. `uso_cubre: ruteo` dice qué parte del gasto cubre la cifra. 648 + 56 tokens son los de DECIDIR a
+   qué agente va la consulta. Los del agente -que genera la respuesta, y son la mayor parte- no
+   vuelven por A2A. Una cifra parcial presentada como total subestimaría el gasto.
+
+4. `version: e529e48` es el commit desplegado, leído de `.desplegado`: la traza atribuye la decisión
+   a lo que de verdad estaba corriendo.
+
+5. latencia 4.388 ms, dentro de lo medido el mismo día (3,2 s en marcha, 6,9 s tras un reinicio).
+
+LO QUE SIGUE SIN SABERSE
+   El costo. Requiere declarar PRECIO_POR_MTOKEN_CLP, y ese precio es un dato externo que nadie en el
+   proyecto tiene todavía. Mientras falte, el campo queda en NULL — que significa «no se sabe».
+   Y seguiría siendo PARCIAL incluso con el precio puesto.

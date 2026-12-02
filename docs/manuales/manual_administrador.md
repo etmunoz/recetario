@@ -12,7 +12,7 @@
 **Audiencia:** quien **opera** el sistema ya instalado — actualizar el código, reiniciar servicios, dar de alta usuarios, cambiar claves, cargar el catálogo y mirar que todo esté sano.
 **Contesta:** ¿cómo configuro, opero y rescato el Recetario día a día?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-12-02 — pestaña **Datos**: retención, purga y borrado a pedido (DOC-G05). Antes: 2026-12-01 — columnas **Vida útil**, **Conserv.**, **Precio rev.**, **Carb. g** y **Azúc. g** en Ingredientes; corrige lo que decía de las mermas. Antes: 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
+**Última actualización:** 2026-12-02 — los tokens de la traza llegan y son del **ruteo**, no del total; se corrige lo que decía de que el proveedor no los informaba. Antes: pestaña **Datos**: retención, purga y borrado a pedido (DOC-G05). Antes: 2026-12-01 — columnas **Vida útil**, **Conserv.**, **Precio rev.**, **Carb. g** y **Azúc. g** en Ingredientes; corrige lo que decía de las mermas. Antes: 2026-11-30 — pestaña **Pausas** (kill switch), columna **Merma %** y la regla de no prometer aptitud para celíacos. Antes: 2026-11-29, nace al partir el manual de despliegue.
 
 ---
 
@@ -234,12 +234,22 @@ ingrediente con la lista vacía, que significa «no tiene alérgenos».
 El monitor (`:8812`) muestra **Decisiones (traza)**: las últimas consultas con el modelo, la versión
 que las resolvió, el agente elegido, la latencia y los tokens, más los **límites vigentes**.
 
-Dos cosas que hay que saber leer ahí, porque dicen algo distinto de lo que parece:
+Tres cosas que hay que saber leer ahí, porque dicen algo distinto de lo que parece:
 
-- **«sin dato» no es cero.** Si los tokens o el costo salen en blanco es porque el proveedor no los
-  informó, o porque no hay precio declarado (`PRECIO_POR_MTOKEN_CLP`). El panel cuenta aparte cuántas
-  filas no lo tienen, en vez de promediar sobre las que sí: un promedio sobre la mitad de las filas,
-  presentado como el promedio, es una cifra falsa.
+- **Los tokens son del RUTEO, no de la consulta.** Miden la llamada con la que el supervisor decide a
+  qué agente mandarla. La respuesta la genera el agente dentro de `langgraph`, invocado por A2A, y
+  **sus tokens no vuelven** — que es la mayor parte del gasto. Por eso el panel dice «Tokens del
+  ruteo» y «Costo CLP (parcial)»: **leer esa cifra como el gasto de la consulta la subestima.**
+  *Verificado en producción el 2026-12-02: 648 tokens de entrada y 56 de salida para decidir un
+  ruteo.*
+- **«sin dato» no es cero.** El costo sale en blanco si no hay precio declarado
+  (`PRECIO_POR_MTOKEN_CLP`); los tokens, en las filas donde no se llamó al modelo —una consulta
+  frenada por tamaño o por ritmo—. El panel cuenta aparte cuántas filas no lo tienen, en vez de
+  promediar sobre las que sí: un promedio sobre la mitad de las filas, presentado como el promedio,
+  es una cifra falsa.
+  *El 2026-12-02 estos campos salían siempre en blanco y quedó escrito que «el proveedor no los
+  informa». **Era falso**: los descartaba nuestro propio código al pedirle al modelo una respuesta
+  estructurada. El síntoma de un dato descartado es idéntico al de un dato que no existe.*
 - **«Herramientas que llamó el agente: `no_se`»** es la verdad, no un error. El coordinador habla con
   los agentes por A2A y recibe el texto final; lo que el agente hizo adentro no viaja en esa
   respuesta. Instrumentarlo es trabajo aparte y está en el roadmap.
