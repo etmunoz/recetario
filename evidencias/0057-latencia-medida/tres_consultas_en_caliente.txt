@@ -1,0 +1,32 @@
+Medición en producción, 2026-12-02, tras reiniciar los seis servicios con f2ca51e desplegado.
+
+Comando (como root, porque el PG_DSN y la API_KEY de /etc/recetario.env solo los puede leer root):
+
+  sudo env PYTHONDONTWRITEBYTECODE=1 bash -c 'cd .../recetario \
+    && set -a && . /etc/recetario.env && set +a \
+    && for i in 1 2 3; do /usr/bin/time -f "  consulta $i: %e s" curl -s -o /dev/null \
+         -X POST http://127.0.0.1:8810/consulta -H "X-API-Key: $API_KEY" \
+         -H "X-Usuario: evaluador" -H "Content-Type: application/json" \
+         -d "{\"pregunta\":\"cuanto cuesta un pastel de choclo para 12 personas\"}"; done'
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  consulta 1: 6.90 s
+  consulta 2: 3.52 s
+  consulta 3: 3.15 s
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+LO QUE ESTO ESTABLECE
+  En marcha normal:            ~3,2 s
+  La primera tras un reinicio:  6,9 s  (el grafo se construye en la primera consulta)
+
+LO QUE ESTO DESMIENTE
+  La hipótesis que yo había propuesto para los 82 s medidos horas antes era «arranque en frío», y
+  con ella propuse precalentar el grafo al arrancar. ES FALSA: el arranque en frío cuesta 7 segundos,
+  no 82. Precalentar habría ganado 3,7 s y habría quedado escrito en un manual como el arreglo de un
+  problema que no era ese.
+
+LO QUE QUEDA SIN EXPLICAR
+  Los 82 s se midieron UNA vez, y era la primera consulta del despliegue d23b99c -el que creó la
+  tabla «trazas» y corrió los ALTER del esquema- contra un PostgreSQL COMPARTIDO con otros proyectos.
+  Esa es la única diferencia observable con la corrida de hoy (f2ca51e: dos archivos, sin cambio de
+  esquema). Es una hipótesis, no un dato: una sola medición no es una medición.

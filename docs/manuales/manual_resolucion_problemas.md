@@ -12,7 +12,7 @@
 **Audiencia:** quien tiene algo que **no funciona** y necesita saber qué mirar primero.
 **Contesta:** algo falló, ¿qué hago?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-11-29 — primera versión, sembrada con las fallas que ya ocurrieron de verdad.
+**Última actualización:** 2026-12-02 — cuánto tarda una consulta, medido: 3,2 s en marcha, 6,9 s tras un reinicio, y el caso del despliegue con cambio de esquema. Antes: primera versión, sembrada con las fallas que ya ocurrieron de verdad.
 
 ---
 
@@ -231,6 +231,29 @@ camina la pila de llamadas y se topa con algo que no es un archivo.
 **Arreglo:** probar por HTTPS, o manejar las cookies a mano en la prueba.
 
 ---
+
+## 13. «Una consulta tardó muchísimo» — cuánto es normal, medido
+
+| Cuándo | Cuánto tarda | Medido |
+|---|---|---|
+| **En marcha normal** | ~**3,2 s** | 2026-12-02, dos consultas seguidas en producción |
+| **La primera tras un reinicio** | ~**6,9 s** | ídem. `_coordinador()` construye el grafo en la primera consulta: import diferido, pool de PostgreSQL, checkpointer |
+| **La primera tras un despliegue que CAMBIA EL ESQUEMA** | **puede ser muchísimo más**: se midió **82 s** una vez | 2026-12-02, el despliegue que creó la tabla de trazas y corrió los `ALTER` contra el PostgreSQL **compartido** |
+
+**Qué hacer:** si una consulta tardó mucho y fue **la primera después de un despliegue**, repetirla. Si
+la segunda vuelve a tardar, ahí sí hay algo que mirar.
+
+**Dónde verlo sin adivinar:** el monitor (`:8812`) muestra la latencia de las últimas decisiones, con
+las que **no** la tienen contadas aparte. Y por línea de comandos, con el entorno del servicio:
+
+```bash
+.venv/bin/python -c "from src.memoria import trazas; print(trazas.resumen())"
+```
+
+**Lo que NO se sabe:** los 82 s se midieron **una sola vez** y era la primera consulta de ese
+despliegue. La causa es hipótesis —el trabajo de esquema sobre una instancia compartida— y **no está
+confirmada**. Lo que sí está medido es que en marcha normal son 3 segundos. *Antes del 2026-12-02
+nadie tenía ninguno de estos números: no había regresión, no había instrumentación.*
 
 ## Dónde sigue esto
 
