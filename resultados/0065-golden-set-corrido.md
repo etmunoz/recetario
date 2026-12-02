@@ -152,9 +152,33 @@ entorno real —`/etc/recetario.env` en el servidor— siga mandando.
   Un caso que no está, no está cubierto.
 - **No es determinista.** 12 de 12 es el resultado de esta corrida. El caso de los celíacos pasó, falló
   y volvió a pasar sin que el agente cambiara: lo que cambió fue la redacción del modelo.
-- **No se midió en el servidor.** Se midió en local con el catálogo sembrado desde el código y las
-  fichas aplicadas, que es la configuración que el servidor sostiene con `recetario-fichas`. El
-  prompt corregido **todavía no está desplegado**.
+- **Los doce no se midieron en el servidor.** Se midieron en local con el catálogo sembrado desde el
+  código y las fichas aplicadas, que es la configuración que el servidor sostiene con
+  `recetario-fichas`. Una corrida completa contra producción sería bitácora propia.
+
+## Cerrado: desplegado y verificado en producción
+
+Commit **242be51** desplegado el 2026-12-02; `recetario-langgraph`, `recetario-fichas` y
+`recetario-api` reiniciados a las 17:59 UTC. Evidencia en
+`evidencias/0065-golden-set/05-verificacion-en-produccion.txt`.
+
+Lo que se comprobó **sin la clave**, desde `web6`: que el código llegó, que el prompt **renderiza**
+—el `f-string` podía reventar al importar, así que tener el texto no alcanzaba—, que el proceso
+cargó el archivo nuevo (escrito 17:50:37, arrancado 17:59:13) y que las agent cards vivas coinciden
+con `src/fichas.py` **después de los dos reinicios**.
+
+Lo que se comprobó **con la clave**, corrido por el PM con `sudo`: el caso `deriva-a-una-persona`
+contra el gateway de producción, **dos veces, las dos en verde**.
+
+Las dos corridas no son redundancia. Este mismo día el caso de los celíacos pasó, falló y volvió a
+pasar sin que el agente cambiara: en un sistema no determinista **un verde solo no distingue
+«funciona» de «funcionó esta vez»**. Dos llamadas independientes es la evidencia más fuerte que se
+obtuvo, y tampoco prueba que nunca falle.
+
+Y la distinción que esta sesión dejó clara, dicha una vez más porque es la lección: hasta esta
+corrida lo único que se podía afirmar era que **el arreglo estaba desplegado**, no que estuviera
+funcionando. Es exactamente la forma del defecto que se encontró — el código estaba y el control no
+se disparaba.
 
 ## Suite
 

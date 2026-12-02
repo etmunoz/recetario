@@ -422,6 +422,10 @@ La instrucción de escalamiento vivía sólo en el prompt del agente de cocina, 
 el supervisor —bien— al Administrador, que es el que no la tenía. Está corregido, y ahora una prueba
 recorre los agentes declarados y exige que todos ofrezcan el canal.
 
+El arreglo está **desplegado y verificado en el servidor**, no sólo escrito: el caso corrió contra el
+gateway de producción dos veces y pasó las dos. Se dice así —desplegado *y* ejercido— porque la
+distinción es la que falló: el control ya estaba escrito y citado, y no se disparaba.
+
 Vale decir por qué nada lo había visto, porque es el argumento de que este control hacía falta: la
 suite no miraba los prompts, y **la línea del prompt que lo respaldaba existía de verdad** — sólo que
 en el otro agente. *Un control implementado en uno de los dos caminos no es un control, y una cita
