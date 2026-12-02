@@ -3,7 +3,7 @@
 # Objetivo: Aplicar la política de retención: purgar lo que pasó su plazo, o sólo mostrar qué se iría.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 0945
-# Última modificación: 20261202 0945
+# Última modificación: 20261202 1950
 # --8<-- fin-encabezado-grupo
 
 """Purga de retención · **DOC-G05** (`TK-0FA9000E`), decisión **D4** del PM.
@@ -40,14 +40,9 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 
-def _cargar_env() -> None:
-    env = RAIZ / ".env"
-    if not env.exists():
-        return
-    for linea in env.read_text(encoding="utf-8").splitlines():
-        if "=" in linea and not linea.strip().startswith("#"):
-            clave, valor = linea.split("=", 1)
-            os.environ.setdefault(clave.strip(), valor.strip())
+# El cargador del .env es UNO solo (src/config/entorno.py). Hubo cuatro copias y dos
+# resolvían distinto dentro del mismo archivo — ver el motivo completo allá.
+from src.config.entorno import cargar_env
 
 
 def _mostrar_plazos(retencion) -> None:  # noqa: ANN001
@@ -69,7 +64,7 @@ def main() -> int:
     ap.add_argument("--usuario", help="Borrado A PEDIDO: todo lo de esta persona, no por antigüedad.")
     args = ap.parse_args()
 
-    _cargar_env()
+    cargar_env()
     from src.memoria import retencion  # noqa: PLC0415
 
     if args.plazos:

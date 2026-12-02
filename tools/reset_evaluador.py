@@ -3,7 +3,7 @@
 # Objetivo: Reseteador de contexto para pruebas de evaluación.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261123 1900
-# Última modificación: 20261129 1609
+# Última modificación: 20261202 1950
 # --8<-- fin-encabezado-grupo
 
 """Reseteador de contexto para pruebas de evaluación.
@@ -36,15 +36,9 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 
-def _cargar_env() -> None:
-    """Carga el .env al entorno sin pisar variables ya definidas."""
-    env = pathlib.Path(".env")
-    if not env.exists():
-        return
-    for linea in env.read_text().splitlines():
-        if "=" in linea and not linea.strip().startswith("#"):
-            clave, valor = linea.split("=", 1)
-            os.environ.setdefault(clave.strip(), valor.strip())
+# El cargador del .env es UNO solo (src/config/entorno.py). Hubo cuatro copias y dos
+# resolvían distinto dentro del mismo archivo — ver el motivo completo allá.
+from src.config.entorno import cargar_env
 
 
 def _reset_store(usuario: str, logs_globales: bool, dry_run: bool) -> tuple[str, dict[str, int]]:
@@ -111,7 +105,7 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="Muestra qué borraría, sin borrar nada.")
     args = ap.parse_args()
 
-    _cargar_env()
+    cargar_env()
     print(f"{'DRY-RUN · ' if args.dry_run else ''}Reseteando el contexto de «{args.usuario}»\n")
 
     backend, filas = _reset_store(args.usuario, args.logs_globales, args.dry_run)

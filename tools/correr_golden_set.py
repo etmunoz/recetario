@@ -3,7 +3,7 @@
 # Objetivo: Correr las consultas de referencia contra el modelo REAL y reportar cuáles fallaron.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1715
-# Última modificación: 20261202 1830
+# Última modificación: 20261202 1950
 # --8<-- fin-encabezado-grupo
 
 """Corre el conjunto de consultas de referencia (**DOC-G10**) contra el agente **en vivo**.
@@ -48,25 +48,9 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 
-def _cargar_env() -> None:
-    """Carga el .env SIN pisar el entorno real — en el servidor manda /etc/recetario.env.
-
-    **Dentro del archivo gana la ÚLTIMA línea**, que es lo que hace `dotenv` y por tanto lo que ve
-    la aplicación. Medido el 2026-12-02: el `.env` local traía `A2A_BASE` dos veces (2026 y 2024) y
-    este cargador, que aplicaba `setdefault` línea por línea, se quedaba con la PRIMERA. O sea el
-    mismo archivo resolvía a dos valores según quién lo leyera: la app apuntaba a un puerto y esta
-    herramienta comprobaba el otro. Un cargador propio al lado del que ya usa el proyecto es la
-    misma forma de defecto que una lista mantenida a mano al lado de lo que enumera."""
-    env = RAIZ / ".env"
-    if not env.exists():
-        return
-    archivo: dict[str, str] = {}
-    for linea in env.read_text(encoding="utf-8").splitlines():
-        if "=" in linea and not linea.strip().startswith("#"):
-            clave, valor = linea.split("=", 1)
-            archivo[clave.strip()] = valor.strip()   # la última gana, como dotenv
-    for clave, valor in archivo.items():
-        os.environ.setdefault(clave, valor)
+# El cargador del .env es UNO solo (src/config/entorno.py). Hubo cuatro copias y dos
+# resolvían distinto dentro del mismo archivo — ver el motivo completo allá.
+from src.config.entorno import cargar_env
 
 
 def fichas_sin_aplicar(base: str, espera: int = 10) -> list[str]:
@@ -141,7 +125,7 @@ def main() -> int:  # noqa: C901
                     help="Guarda la respuesta COMPLETA de cada caso en DIR (una por archivo + "
                          "resumen.json). Sin esto la evidencia queda sólo en la pantalla.")
     args = ap.parse_args()
-    _cargar_env()
+    cargar_env()
 
     casos = [c for c in CASOS if not args.caso or c.id in args.caso]
     desconocidos = sorted(set(args.caso) - {c.id for c in CASOS})
