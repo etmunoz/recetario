@@ -1,0 +1,16 @@
+El defecto, reproducido sobre el .env local · 2026-12-02
+
+Claves que el archivo define MÁS DE UNA VEZ:
+  A2A_BASE: 2 veces
+  A2A_GRAFOS_LOCALES: 2 veces
+
+Cómo resolvía cada cargador la misma clave A2A_BASE:
+
+  bucle con setdefault línea por línea (gana la PRIMERA): http://127.0.0.1:2026
+  dotenv, o sea lo que ve la aplicación (gana la ÚLTIMA): http://127.0.0.1:2024
+
+Las dos herramientas que BORRAN y tenían ese bucle:
+  tools/reset_evaluador.py      borra conversaciones, perfiles, eventos y checkpoints
+  tools/purgar_datos_antiguos.py  purga por política de retención (DOC-G05)
+
+Con un PG_DSN duplicado en el archivo, borrarían en la base que no era.

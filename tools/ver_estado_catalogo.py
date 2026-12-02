@@ -3,7 +3,7 @@
 # Objetivo: Mirar, sin escribir nada, en qué estado está el catálogo del backend activo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261201 1820
-# Última modificación: 20261201 1820
+# Última modificación: 20261202 1950
 # --8<-- fin-encabezado-grupo
 
 """Informa el estado del catálogo **leyendo la base**.
@@ -51,17 +51,9 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 
-def _cargar_env() -> None:
-    """Carga el .env del proyecto sin pisar lo que ya esté en el entorno (el servicio manda)."""
-    env = RAIZ / ".env"
-    if not env.exists():
-        return
-    import os  # noqa: PLC0415
-
-    for linea in env.read_text(encoding="utf-8").splitlines():
-        if "=" in linea and not linea.strip().startswith("#"):
-            clave, valor = linea.split("=", 1)
-            os.environ.setdefault(clave.strip(), valor.strip())
+# El cargador del .env es UNO solo (src/config/entorno.py). Hubo cuatro copias y dos
+# resolvían distinto dentro del mismo archivo — ver el motivo completo allá.
+from src.config.entorno import cargar_env
 
 
 def _comparar_con_la_semilla(bd, ingredientes: list[dict], ausentes: list[str]) -> list[str]:  # noqa: ANN001
@@ -110,7 +102,7 @@ def main() -> int:
                     help="Compara lo que hay en la base contra lo que dice la semilla del código.")
     args = ap.parse_args()
 
-    _cargar_env()
+    cargar_env()
     from src.agente_cocinachilena import bd_recetas as bd  # noqa: PLC0415
 
     with bd._conn() as db:  # noqa: SLF001 - la tool lee el almacén del proyecto a propósito
