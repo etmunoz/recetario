@@ -50,6 +50,15 @@ EXCLUIDOS = {
 }
 
 
+# La excepción a `work/`: la ficha del agente **afirma el presente** y se le entrega a un auditor.
+# El resto de esa carpeta son informes congelados y pautas recibidas, que registran un momento. Sin
+# esta lista, las cifras del único documento que alguien va a auditar serían las únicas del proyecto
+# sin mecanismo que las sostenga.
+SIEMPRE_VIVOS = {
+    "work/Prueba_C_Recetario_Cocina_Chilena_v0.2.0.md",
+}
+
+
 def _config(clave: str) -> str:
     try:
         return subprocess.run(["git", "config", clave], capture_output=True, text=True,
@@ -78,6 +87,9 @@ def _documentos_vivos() -> list[str] | None:
     vivos = []
     for ruta in salida.decode("utf-8").split("\0"):
         if not ruta:
+            continue
+        if ruta in SIEMPRE_VIVOS:
+            vivos.append(ruta)
             continue
         if any(parte in EXCLUIDOS for parte in pathlib.PurePosixPath(ruta).parts[:-1]):
             continue

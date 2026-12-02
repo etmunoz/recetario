@@ -128,6 +128,11 @@ El sistema recuerda tu **nombre, idioma y saludo** preferidos entre sesiones. Na
 - **No toma pedidos ni gestiona inventario.** Calcula costos sobre precios cargados a mano; no compra,
   no cotiza para un cliente, no descuenta stock.
 - **No modifica recetas ni precios.** Eso es del sitio de administración.
+- **Las cantidades se ajustan a los comensales que pidas.** Si preguntas por un pastel de choclo
+  «para 40 personas», el costeo te da **cuánto comprar de cada ingrediente** para 40 —no para las
+  porciones de la receta base— en dos cifras: la **neta**, que es lo que llega al plato, y la
+  **bruta**, que es lo que hay que comprar considerando la merma (cáscara, hueso, evaporación). Con
+  45 % de merma, 60 choclos netos son 109 comprados.
 - **No sabe de nada que no sea cocina chilena** del catálogo cargado.
 - **No es un consejo nutricional profesional.** Las kcal son una **estimación** sobre los ingredientes.
 - **No usar con datos reales de personas.** Es un trabajo de universidad. Desde el 2026-12-02 **sí**

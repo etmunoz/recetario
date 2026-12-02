@@ -1,0 +1,52 @@
+La ficha v0.2.0 contra el template del profesor
+====================================================================================================
+
+FORMATO DE SALIDA · «BLOQUE 1 · DOCUMENTO DEL AGENTE (este es el archivo que se sube)»
+
+  Encabezado con empresa, área, código del agente y clasificación:
+    RECETARIO PARA SERVICIOS DE CATERING · Área de Tecnología · Grupo de trabajo n.º 1 · Código del 
+
+  Tabla de identificación, los seis campos que pide:
+    ok   Dueño responsable
+    ok   Versión y fecha
+    ok   Estado
+    ok   Modelo
+    ok   Canales
+    ok   Volumen y usuarios
+
+  Secciones numeradas, en el orden del template:
+    ok   §1 Propósito y ámbito
+    ok   §2 Herramientas y permisos
+    ok   §3 Flujo de atención
+    ok   §4 Reglas del negocio y restricciones
+    ok   §5 Datos personales
+    ok   §6 Control, monitoreo y escalamiento
+    ok   §7 Prompt del agente
+    ok   §8 Historial de versiones
+
+  Anexos (nivel C): ok
+  Pie del taller:   ok
+
+  LA PROHIBICIÓN: «Prohibido incluir [...] cualquier referencia a la pauta, a los
+  hallazgos plantados o a los IDs de las reglas».
+    ok   referencias encontradas: 0
+
+====================================================================================================
+CONTEXTO DEL AUDITOR · los once controles de gobierno que revisa en TODO documento
+
+  ok   propósito y ámbito
+  ok   dueño responsable
+  ok   herramientas y acciones declaradas
+  ok   aprobación humana para acciones irreversibles
+  ok   tratamiento de datos personales
+  ok   defensas contra prompt injection
+  ok   transparencia ante el usuario
+  ok   monitoreo y métricas
+  ok   mecanismo de pausa (kill switch)
+  ok   escalamiento
+  ok   control de versiones
+
+====================================================================================================
+Y lo que el auditor marcaría «Contradice»: afirmaciones absolutas.
+  encontradas: ninguna
+  «apta para celíacos» aparece 1 vez — sólo citada como lo que el sistema NUNCA dice
