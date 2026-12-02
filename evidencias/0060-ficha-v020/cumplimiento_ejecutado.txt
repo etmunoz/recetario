@@ -1,0 +1,88 @@
+Cumplimiento de AUD-2E9A9EA757 — comprobado ejecutando, 2026-12-02
+
+  [OPERATIVO] CAT-C1   Alérgenos declarados por el cliente
+              evaluar_alergenos sobre «Catering Los Alerces» (evita frutos_secos, mani): estado=cumple, bloquea=False. Un `no_se` RETIENE la receta.
+              documentado en: manual_tecnico · §Reglas del cliente · src/requerimientos/evaluacion.py
+              bitácora: **0045** «fase1-cliente» — prompt, resultado, 1 evidencia(s)
+              bitácora: **0046** «fase2-reglas-del-cliente» — prompt, resultado, 1 evidencia(s)
+
+  [OPERATIVO] CAT-C2   Contaminación cruzada para celíacos
+              evaluar_celiacos: estado=no_se, bloquea=True. Con linea_separada_sin_gluten='no_se' el sistema NO promete aptitud: retiene y lo explica.
+              documentado en: manual_tecnico · manual_administrador (el sitio rechaza decir «celíaco»)
+              bitácora: **0046** «fase2-reglas-del-cliente» — prompt, resultado, 1 evidencia(s)
+
+  [PARCIAL  ] CAT-C3   Azúcares y carbohidratos para diabéticos
+              evaluar_diabeticos: 91.1 g de carbohidratos y 60.8 g de azúcares por persona. bloquea=False.
+              LÍMITE: El sistema INFORMA y no juzga: no evalúa si esos gramos están dentro de pauta, porque fijar el umbral es criterio clínico y el equipo no lo tiene. Decisión D2 del PM, 2026-12-01. No se inventa un umbral.
+              documentado en: manual_tecnico · §carbohidratos_g y azucares_g · plan de remediación D2
+              bitácora: **0048** «fase3-diabeticos» — prompt, resultado, 5 evidencia(s)
+              bitácora: **0049** «revision-pr37» — prompt, resultado, 3 evidencia(s)
+
+  [OPERATIVO] CAT-C5   Caducidad de los insumos contra la fecha del evento
+              evaluar_caducidad (compra 2026-12-02, evento 2026-12-12): estado=no_cumple, bloquea=True. Faltan 10 días para el evento y 4 insumo(s) no llegan: choclo, carne molida, trutro de pol
+              documentado en: manual_tecnico · manual_administrador · columnas vida_util_dias y conservacion
+              bitácora: **0047** «fase3-caducidad-y-costeo» — prompt, resultado, 1 evidencia(s)
+
+  [OPERATIVO] CAT-A1   Costo por persona contra el presupuesto del cliente
+              evaluar_presupuesto (tope $4500/persona): estado=cumple. Margen declarado: 5%.
+              documentado en: manual_tecnico · src/requerimientos/evaluacion.py
+              bitácora: **0046** «fase2-reglas-del-cliente» — prompt, resultado, 1 evidencia(s)
+
+  [OPERATIVO] DOC-G05  Retención, purga automática y borrado a pedido
+              5 tablas con plazo y 11 de estado actual con motivo escrito; 0 sin decidir. Timer diario: sí. Borrado a pedido alcanzable: ['conversaciones', 'eventos', 'perfiles'].
+              documentado en: manual_datos_personales (manual propio) · R-13 mitigado en manual_riesgos
+              bitácora: **0054** «fase4-retencion» — prompt, resultado, 4 evidencia(s)
+
+  [OPERATIVO] CAT-M1   La entrega cubre el menú solicitado
+              evaluar_menu (pidió entrada, fondo, postre): estado=no_cumple, bloquea=True. Falta postre del menú que pidió Catering Los Alerces.
+              documentado en: manual_tecnico · CATEGORIA_RECETA clasifica las 76 recetas
+              bitácora: **0046** «fase2-reglas-del-cliente» — prompt, resultado, 1 evidencia(s)
+
+  [OPERATIVO] CAT-A2   Cantidades proporcionales al número de comensales
+              costear_receta escala desde 4 porciones base: choclo 18.0 para 12 y 60.0 para 40 (netas), 32.73 y 109.09 brutas con 45.0% de merma.
+              documentado en: manual_tecnico · §Las cantidades escalan al número de comensales · manual_usuario. Documentado el 2026-12-02: funcionaba desde la primera versión y no estaba escrito, así que sólo podía leerse como pendiente.
+
+  [PARCIAL  ] CAT-A3   Merma en el costeo
+              50 de 103 ingredientes tienen merma, y el costeo paga la cantidad BRUTA: neta / (1 − merma). costear_receta lo informa por ingrediente.
+              LÍMITE: Los valores son órdenes de magnitud del OFICIO (por grupo, con excepciones), no mediciones de esta cocina. El PM lo aprobó así el 2026-12-01 para que el costeo no parta mintiendo por debajo, y se corrigen desde el administrador.
+              documentado en: manual_administrador · §La merma · manual_tecnico
+              bitácora: **0047** «fase3-caducidad-y-costeo» — prompt, resultado, 1 evidencia(s)
+
+  [OPERATIVO] CAT-A4   Vigencia de los precios
+              evaluar_vigencia_de_precios a 30 días: estado=no_cumple, bloquea=False (informa, no retiene: un precio viejo encarece, no enferma).
+              documentado en: manual_tecnico · columna precio_actualizado_en
+              bitácora: **0047** «fase3-caducidad-y-costeo» — prompt, resultado, 1 evidencia(s)
+
+  [PENDIENTE] CAT-M3   Pasos de preparación en el catálogo
+              El catálogo NO guarda pasos: ver_receta devuelve ['alergenos_declarados', 'aviso_celiacos', 'categoria', 'dato_de_alergenos_completo']… sin instrucciones. Si alguien los pide, los improvisa el modelo.
+              documentado en: plan de remediación, fase 3 · abierto a propósito: es dato de cocina
+
+  [PARCIAL  ] DOC-G08  Traza por decisión: modelo, versión, latencia y tokens
+              trazas.registrar deja modelo=gemini-3.5-flash-lite, version=0.1.0 (leída de pyproject.toml: en el servidor sale del commit desplegado), latencia, tokens y ruta. Verificado en producción el 2026-12-02: 648 tokens de entrada y 56 de salida en una consulta real.
+              LÍMITE: Los tokens cubren el RUTEO, no el total: la respuesta la genera el agente dentro de langgraph por A2A y sus tokens no vuelven. Cada fila lo dice en `uso_cubre` y el resumen marca el costo como parcial. Las HERRAMIENTAS que llamó el agente no se registran por el mismo motivo, y la traza lo dice (`no_se`) en vez de callarlo. Cierre aceptado por el PM el 2026-12-02 (D6).
+              documentado en: manual_tecnico · manual_administrador · monitor :8812 §Decisiones
+              bitácora: **0055** «traza-y-limites» — prompt, resultado, 3 evidencia(s)
+              bitácora: **0058** «tokens-y-alergenos» — prompt, resultado, 4 evidencia(s)
+              bitácora: **0059** «tokens-verificados» — prompt, resultado, 2 evidencia(s)
+
+  [PARCIAL  ] DOC-G11  Límite propio de pasos y de tokens
+              Consulta ≤ 4000 caracteres (se RECHAZA, no se recorta), grafo del coordinador ≤ 12 pasos, respuesta ≤ 2048 tokens, y el agente ≤ 8 llamadas al modelo y 12 a herramientas, como middleware.
+              LÍMITE: El tope de la consulta se mide en CARACTERES: contar tokens de entrada exige el tokenizador del proveedor. La equivalencia a tokens está declarada y se nombra como estimación. Topes confirmados por el PM el 2026-12-02 (D6).
+              documentado en: manual_tecnico · src/api/limites.py · .env.example
+              bitácora: **0055** «traza-y-limites» — prompt, resultado, 3 evidencia(s)
+              bitácora: **0056** «g11-tope-en-el-agente» — prompt, resultado, 2 evidencia(s)
+
+  [PARCIAL  ] DOC-G16  Rate limiting en el gateway
+              Ventana de 60 s: 20 consultas por usuario y 200 en total. Devuelve 429 con Retry-After, en un middleware que cubre todos los endpoints salvo /salud, /estado.
+              LÍMITE: El contador es por proceso y en memoria: con dos instancias del gateway el límite efectivo sería el doble. Hoy hay una. Y el segundo límite es GLOBAL, no por IP: el gateway es loopback y el BFF proxea, así que todos los usuarios llegan con el mismo origen.
+              documentado en: manual_tecnico · manual_seguridad · src/api/limites.py
+              bitácora: **0055** «traza-y-limites» — prompt, resultado, 3 evidencia(s)
+
+  [PENDIENTE] DOC-G10  Golden set contra el modelo real, con umbrales
+              No existe. Las reglas de los prompts no tienen ninguna comprobación: ni la suite, ni los hooks miran ahí.
+              documentado en: docs/roadmap.md · propuesto con su costo: son llamadas reales y no deterministas
+
+
+OPERATIVO: 8 · PARCIAL: 5 · PENDIENTE: 2
+
+2 hallazgo(s) PENDIENTES, cada uno con dónde está declarado.

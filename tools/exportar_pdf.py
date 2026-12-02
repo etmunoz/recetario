@@ -45,21 +45,45 @@ blockquote { color: #555; border-left: 3px solid #ccc; padding-left: 8px; }
 """
 
 
-def exportar() -> pathlib.Path:
-    """Objetivo: convertir el documento de entrega .md a .pdf.
-    Entradas: ninguna (lee entrega/documento-entrega.md). Salida: Path del PDF creado."""
-    texto = MD.read_text(encoding="utf-8")
+def exportar(md: pathlib.Path | None = None, pdf: pathlib.Path | None = None) -> pathlib.Path:
+    """Objetivo: convertir un documento .md a .pdf.
+    Entradas: md y pdf (Path, opcionales). Por omisión, el documento de entrega.
+    Salida: Path del PDF creado.
+
+    Se parametrizó el 2026-12-02 para exportar también la ficha del agente que se le entrega al
+    auditor. Antes las rutas estaban fijas; copiar el script para cambiar dos líneas habría dejado
+    dos conversores que se desincronizan —y el que menos se usa es el que se rompe sin avisar."""
+    md = md or MD
+    pdf = pdf or PDF
+    if not md.exists():
+        # La ruta por omisión viene del proyecto de origen y aquí no existe. Decirlo es mejor que una
+        # traza de `read_text`: el mensaje nombra el archivo y recuerda que se puede pasar otro.
+        raise SystemExit(f"NO SÉ qué exportar: no existe {md}.\n"
+                         f"  Pasá el documento como argumento: "
+                         f"uv run tools/exportar_pdf.py <archivo.md> [salida.pdf]")
+    texto = md.read_text(encoding="utf-8")
     for a, b in SUSTITUCIONES.items():
         texto = texto.replace(a, b)
     cuerpo = markdown.markdown(texto, extensions=["tables", "fenced_code"])
     html = f'<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>{cuerpo}</body></html>'
-    with open(PDF, "wb") as f:
+    with open(pdf, "wb") as f:
         estado = pisa.CreatePDF(html, dest=f)
     if estado.err:
         raise SystemExit(f"✗ xhtml2pdf devolvió {estado.err} errores")
-    print(f"✓ PDF creado: {PDF.relative_to(RAIZ)}  ({PDF.stat().st_size} bytes)")
-    return PDF
+    # Se muestra relativa si está dentro del repo y absoluta si no: `relative_to` revienta con una
+    # ruta de afuera, y el conversor tiene que poder escribir donde se le pida.
+    donde = pdf.relative_to(RAIZ) if pdf.is_relative_to(RAIZ) else pdf
+    print(f"✓ PDF creado: {donde}  ({pdf.stat().st_size} bytes)")
+    return pdf
 
 
 if __name__ == "__main__":
-    exportar()
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("entrada", nargs="?", help="documento .md (por omisión, el de entrega)")
+    ap.add_argument("salida", nargs="?", help="PDF de salida (por omisión, junto al .md)")
+    a = ap.parse_args()
+    _md = pathlib.Path(a.entrada) if a.entrada else None
+    _pdf = pathlib.Path(a.salida) if a.salida else (_md.with_suffix(".pdf") if _md else None)
+    exportar(_md, _pdf)

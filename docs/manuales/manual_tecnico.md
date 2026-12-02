@@ -192,6 +192,19 @@ hecho para que no se puedan confundir tres preguntas distintas:
 un componente en `sin_dato` queda él mismo en `sin_dato`. Lo contrario habría vuelto a convertir el
 desconocimiento en seguridad, un nivel más abajo y más difícil de ver. Es a prueba de ciclos.
 
+**Las cantidades escalan al número de comensales (CAT-A2).** `costear_receta(nombre, personas)`
+multiplica cada cantidad por `personas / porciones_base` y devuelve, por ingrediente, la **neta** (lo
+que llega al plato), la **bruta** (lo que hay que comprar, con merma), el porcentaje de merma y el
+costo. Un pastel de choclo de 4 porciones base lleva 6 unidades de choclo; para 12 devuelve 18 netas y
+32,73 brutas con 45 % de merma, y para 40, 60 netas y 109,09 brutas. `ver_receta` **no** escala: da la
+receta base, que es el dato de catálogo.
+
+> *Esto funcionó desde la primera versión y no estaba escrito en ninguna parte.* La auditoría lo
+> levantó como **CAT-A2** —«no se expone como proporción»— y era un hueco de **documentación**, no de
+> código: un control operativo que nadie podía verificar porque nadie lo había descrito. Es la razón
+> por la que existe `tools/verificar_cumplimiento_auditoria.py`, que comprueba cada hallazgo
+> ejecutándolo en vez de leerlo.
+
 **`merma` (CAT-A3)** — la cantidad de `receta_items` es **neta**; el costeo paga la **bruta**,
 `neta / (1 − merma)`. La semilla **trae un valor por grupo** —50 de 103 ingredientes tienen merma
 hoy— con excepciones por ingrediente: son órdenes de magnitud del oficio, no mediciones de esta
