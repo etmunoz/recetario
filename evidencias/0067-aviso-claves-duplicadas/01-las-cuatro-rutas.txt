@@ -1,0 +1,60 @@
+El aviso de claves duplicadas, ejercido de punta a punta · 2026-12-02
+
+Preparación: se agregan DOS líneas PG_DSN al .env local (con contraseñas de juguete),
+se corren las cuatro rutas y se restaura el archivo verificando el sha256.
+
+$ python tools/reset_evaluador.py
+  salida: 2   esperado: se niega: borra de verdad
+  ¿filtró la contraseña del DSN?: no
+  | AVISO: el .env define 3 clave(s) más de una vez. Manda la ÚLTIMA.
+  |   · A2A_BASE: líneas 11, 53 — manda la 53
+  |   · A2A_GRAFOS_LOCALES: líneas 12, 54 — manda la 54
+  |   · PG_DSN: líneas 56, 57 — manda la 57  ← DECIDE DÓNDE SE BORRA
+  | 
+  |   Este reset depende de esas claves, y están definidas dos veces. Cuál manda es determinista,
+  |   pero no es evidente al leer el archivo, y esto borra.
+  | 
+
+$ python tools/purgar_datos_antiguos.py --aplicar
+  salida: 2   esperado: se niega: borra de verdad
+  ¿filtró la contraseña del DSN?: no
+  | AVISO: el .env define 3 clave(s) más de una vez. Manda la ÚLTIMA.
+  |   · A2A_BASE: líneas 11, 53 — manda la 53
+  |   · A2A_GRAFOS_LOCALES: líneas 12, 54 — manda la 54
+  |   · PG_DSN: líneas 56, 57 — manda la 57  ← DECIDE DÓNDE SE BORRA
+  | 
+  |   Esta purga depende de esas claves, y están definidas dos veces. Cuál manda es determinista,
+  |   pero no es evidente al leer el archivo, y esto borra.
+  | 
+
+$ python tools/reset_evaluador.py --dry-run
+  salida: 0   esperado: avisa y sigue: no borra nada
+  ¿filtró la contraseña del DSN?: no
+  | AVISO: el .env define 3 clave(s) más de una vez. Manda la ÚLTIMA.
+  |   · A2A_BASE: líneas 11, 53 — manda la 53
+  |   · A2A_GRAFOS_LOCALES: líneas 12, 54 — manda la 54
+  |   · PG_DSN: líneas 56, 57 — manda la 57  ← DECIDE DÓNDE SE BORRA
+  | 
+  |   Este reset depende de esas claves, y están definidas dos veces. Cuál manda es determinista,
+  |   pero no es evidente al leer el archivo, y esto borra.
+  | DRY-RUN · Reseteando el contexto de «evaluador»
+
+$ python tools/purgar_datos_antiguos.py --aplicar --con-claves-duplicadas
+  salida: 2   esperado: avisa y sigue: forzado a sabiendas
+  ¿filtró la contraseña del DSN?: no
+  | AVISO: el .env define 3 clave(s) más de una vez. Manda la ÚLTIMA.
+  |   · A2A_BASE: líneas 11, 53 — manda la 53
+  |   · A2A_GRAFOS_LOCALES: líneas 12, 54 — manda la 54
+  |   · PG_DSN: líneas 56, 57 — manda la 57  ← DECIDE DÓNDE SE BORRA
+  | 
+  |   Esta purga depende de esas claves, y están definidas dos veces. Cuál manda es determinista,
+  |   pero no es evidente al leer el archivo, y esto borra.
+  | Catálogo de memoria en «mem» — InMem VOLÁTIL: **esto NO es producción** y no hay nada durable que purgar.
+
+Archivo restaurado idéntico (sha256): True
+
+NOTA sobre los dos códigos 2 distintos, que conviene no confundir:
+  · el de la negativa — «No se borró nada», antes de tocar la base;
+  · el propio de la purga — «NO SÉ: el backend no es durable», después de correr
+    contra el almacén volátil. El cuarto caso devuelve ESE, no el de la negativa:
+    el forzado funcionó.

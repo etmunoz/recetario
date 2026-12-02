@@ -3,7 +3,7 @@
 # Objetivo: Reseteador de contexto para pruebas de evaluación.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261123 1900
-# Última modificación: 20261202 1950
+# Última modificación: 20261202 2020
 # --8<-- fin-encabezado-grupo
 
 """Reseteador de contexto para pruebas de evaluación.
@@ -38,7 +38,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 # El cargador del .env es UNO solo (src/config/entorno.py). Hubo cuatro copias y dos
 # resolvían distinto dentro del mismo archivo — ver el motivo completo allá.
-from src.config.entorno import cargar_env
+from src.config.entorno import avisar_de_duplicadas, cargar_env
 
 
 def _reset_store(usuario: str, logs_globales: bool, dry_run: bool) -> tuple[str, dict[str, int]]:
@@ -103,9 +103,17 @@ def main() -> None:
     ap.add_argument("--logs-globales", action="store_true",
                     help="Además borra accesos, despachos y TODA la allowlist (deja todo pristino).")
     ap.add_argument("--dry-run", action="store_true", help="Muestra qué borraría, sin borrar nada.")
+    ap.add_argument("--con-claves-duplicadas", action="store_true",
+                    help="Corre aunque el .env defina dos veces una clave que decide DÓNDE se borra.")
     args = ap.parse_args()
 
     cargar_env()
+    # Antes de tocar nada: si el .env define dos veces una clave que decide dónde se borra, esto
+    # podría estar borrando en otra base que la que su operador cree. Cuál gana es determinista
+    # —la última, como dotenv— pero no es evidente leyendo el archivo. Ver src/config/entorno.py.
+    if avisar_de_duplicadas("Este reset") and not (args.dry_run or args.con_claves_duplicadas):
+        print("\n  No se borró nada. Revisá el .env, o pasá --con-claves-duplicadas a sabiendas.")
+        raise SystemExit(2)
     print(f"{'DRY-RUN · ' if args.dry_run else ''}Reseteando el contexto de «{args.usuario}»\n")
 
     backend, filas = _reset_store(args.usuario, args.logs_globales, args.dry_run)

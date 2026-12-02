@@ -3,7 +3,7 @@
 # Objetivo: El ÚNICO cargador del .env para las herramientas de tools/.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1950
-# Última modificación: 20261202 1950
+# Última modificación: 20261202 2020
 # --8<-- fin-encabezado-grupo
 
 """El **único** cargador del `.env` para las herramientas de `tools/`.
@@ -91,9 +91,20 @@ def cargar_env(ruta: pathlib.Path | None = None) -> dict[str, str]:
     return leer_env(env)
 
 
-def claves_duplicadas(ruta: pathlib.Path | None = None) -> dict[str, int]:
-    """Objetivo: las claves que el `.env` define más de una vez, con cuántas veces.
-    Entradas: ruta (Path, opcional). Salida: dict {clave: veces}, vacío si no hay ninguna.
+# Las claves que deciden **dónde** se borra. No es una lista de «claves importantes»: es la lista de
+# las que, duplicadas, hacen que una herramienta destructiva pueda actuar sobre otra base o sobre
+# otro esquema del que su operador cree. `tests/test_entorno_de_herramientas.py` comprueba que sean
+# las que la capa de persistencia lee de verdad, para que un renombre no las deje colgando.
+CLAVES_QUE_DECIDEN_DONDE_SE_BORRA = ("PG_DSN", "PG_SCHEMA")
+
+
+def claves_duplicadas(ruta: pathlib.Path | None = None) -> dict[str, list[int]]:
+    """Objetivo: las claves que el `.env` define más de una vez, con las líneas donde se definen.
+    Entradas: ruta (Path, opcional). Salida: dict {clave: [líneas]}, vacío si no hay ninguna.
+
+    **Devuelve líneas y no valores a propósito:** `PG_DSN` lleva la contraseña de la base, y esto lo
+    consumen herramientas que imprimen avisos en pantalla. Un número de línea ubica el problema sin
+    filtrar nada (regla 3 de `AGENTS.md`).
 
     No se corrige sola —el `.env` es de cada máquina y puede tener un duplicado a propósito, para
     alternar un valor comentando líneas—, pero una herramienta que vaya a **borrar** puede avisar
@@ -102,9 +113,30 @@ def claves_duplicadas(ruta: pathlib.Path | None = None) -> dict[str, int]:
     env = ruta or (RAIZ / ".env")
     if not env.exists():
         return {}
-    veces: dict[str, int] = {}
-    for linea in env.read_text(encoding="utf-8").splitlines():
+    lineas: dict[str, list[int]] = {}
+    for n, linea in enumerate(env.read_text(encoding="utf-8").splitlines(), 1):
         if "=" in linea and not linea.strip().startswith("#"):
-            clave = linea.split("=", 1)[0].strip()
-            veces[clave] = veces.get(clave, 0) + 1
-    return {k: n for k, n in veces.items() if n > 1}
+            lineas.setdefault(linea.split("=", 1)[0].strip(), []).append(n)
+    return {k: v for k, v in lineas.items() if len(v) > 1}
+
+
+def avisar_de_duplicadas(que_hace: str, ruta: pathlib.Path | None = None) -> bool:
+    """Objetivo: avisar por pantalla de las claves duplicadas antes de una operación destructiva.
+    Entradas: que_hace (str) — qué va a hacer la herramienta, para el mensaje; ruta (Path, opcional).
+    Salida: **True si alguna duplicada decide dónde se borra** (o sea, hay que detenerse).
+
+    No decide por la herramienta: informa y devuelve el hecho. Quién se detiene y con qué bandera se
+    fuerza es decisión de cada una, porque no todas corren con alguien mirando."""
+    duplicadas = claves_duplicadas(ruta)
+    if not duplicadas:
+        return False
+    peligrosas = {k: v for k, v in duplicadas.items() if k in CLAVES_QUE_DECIDEN_DONDE_SE_BORRA}
+    print(f"AVISO: el .env define {len(duplicadas)} clave(s) más de una vez. Manda la ÚLTIMA.")
+    for clave, lineas in sorted(duplicadas.items()):
+        marca = "  ← DECIDE DÓNDE SE BORRA" if clave in peligrosas else ""
+        # Líneas, nunca valores: PG_DSN lleva la contraseña de la base.
+        print(f"  · {clave}: líneas {', '.join(map(str, lineas))} — manda la {lineas[-1]}{marca}")
+    if peligrosas:
+        print(f"\n  {que_hace} depende de esas claves, y están definidas dos veces. "
+              "Cuál manda es determinista,\n  pero no es evidente al leer el archivo, y esto borra.")
+    return bool(peligrosas)

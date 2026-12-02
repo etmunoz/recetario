@@ -3,7 +3,7 @@
 # Objetivo: Que el .env lo lea UN solo cargador, y que resuelva igual que la aplicación.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1950
-# Última modificación: 20261202 1950
+# Última modificación: 20261202 2020
 # --8<-- fin-encabezado-grupo
 
 """Que el `.env` lo lea **un solo** cargador, y que resuelva igual que la aplicación.
@@ -29,7 +29,8 @@ import re
 
 import pytest
 
-from src.config.entorno import cargar_env, claves_duplicadas, leer_env
+from src.config.entorno import (CLAVES_QUE_DECIDEN_DONDE_SE_BORRA, avisar_de_duplicadas,
+                                cargar_env, claves_duplicadas, leer_env)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 HERRAMIENTAS = sorted(RAIZ.glob("tools/*.py"))
@@ -116,9 +117,75 @@ def test_el_cargador_unico_no_parsea_el_env_el_mismo():
 
 def test_claves_duplicadas_las_encuentra_para_poder_avisar(tmp_path):
     """Un duplicado invisible fue la mitad del defecto; la otra mitad fue resolverlo distinto. Esto
-    permite que una herramienta que vaya a borrar avise antes."""
+    permite que una herramienta que vaya a borrar avise antes. Devuelve las LÍNEAS, que es lo que
+    ubica el problema; la cuenta es `len()`."""
     env = tmp_path / ".env"
     env.write_text("A=1\nB=2\nA=3\nA=4\n# A=9\n", encoding="utf-8")
-    assert claves_duplicadas(env) == {"A": 3}
+    assert claves_duplicadas(env) == {"A": [1, 3, 4]}
     env.write_text("A=1\nB=2\n", encoding="utf-8")
     assert claves_duplicadas(env) == {}
+
+
+def test_el_aviso_NO_imprime_valores_porque_PG_DSN_lleva_la_clave(tmp_path, capsys):
+    """Regla 3 de AGENTS.md: los secretos no pasan por el chat ni por la pantalla. `PG_DSN` lleva la
+    contraseña de la base, y esto lo consume una herramienta que imprime avisos. Un número de línea
+    ubica el problema sin filtrar nada."""
+    env = tmp_path / ".env"
+    # permitido-secreto: son SEÑUELOS inventados, escritos a un .env de tmp_path que se borra con el
+    # test. Existen para comprobar que el aviso NO los imprime; sin un valor con forma de credencial
+    # la prueba no mediría nada. El hook de secretos los frenó —bien— y por eso se declara acá.
+    env.write_text(
+        "PG_DSN=postgres://u:SUPERSECRETO@h/db\nX=1\n"      # permitido-secreto: señuelo inventado
+        "PG_DSN=postgres://u:OTROSECRETO@h/db2\n",           # permitido-secreto: señuelo inventado
+        encoding="utf-8")
+    avisar_de_duplicadas("Esta prueba", env)
+    salida = capsys.readouterr().out
+    assert "SUPERSECRETO" not in salida and "OTROSECRETO" not in salida, salida
+    assert "líneas 1, 3" in salida, salida
+
+
+def test_avisar_distingue_una_duplicada_PELIGROSA_de_una_inocua(tmp_path, capsys):
+    """La diferencia que decide si una herramienta destructiva se detiene. `MODELO` duplicada es un
+    detalle; `PG_DSN` duplicada significa que podría estar borrando en otra base."""
+    env = tmp_path / ".env"
+    env.write_text("MODELO=a\nMODELO=b\n", encoding="utf-8")
+    assert avisar_de_duplicadas("X", env) is False
+    assert "define 1 clave(s)" in capsys.readouterr().out
+
+    env.write_text("PG_SCHEMA=uno\nPG_SCHEMA=otro\n", encoding="utf-8")
+    assert avisar_de_duplicadas("X", env) is True
+    assert "DECIDE DÓNDE SE BORRA" in capsys.readouterr().out
+
+
+def test_sin_env_no_hay_aviso_y_por_eso_el_servidor_nunca_se_frena(tmp_path, capsys):
+    """La purga de las 04:30 corre por timer, **sin nadie mirando**. Que se negara ahí cambiaría un
+    problema por otro: un control de retención (DOC-G05) que deja de correr en silencio.
+
+    No puede pasar, y el motivo es estructural, no una excepción escrita: **el despliegue excluye el
+    `.env`**, así que en el servidor no hay archivo que pueda tener duplicados. Esta prueba fija ese
+    supuesto: si algún día se desplegara un `.env`, acá habría que volver a pensar."""
+    assert avisar_de_duplicadas("X", tmp_path / "no-existe.env") is False
+    assert capsys.readouterr().out == ""
+    excluidos = (RAIZ / "deploy" / "deploy_local_a_vps.sh").read_text(encoding="utf-8")
+    assert '".env"' in excluidos, "el despliegue ya no excluye el .env: revisá el aviso de duplicadas"
+
+
+def test_las_claves_peligrosas_son_las_que_la_persistencia_USA():
+    """`CLAVES_QUE_DECIDEN_DONDE_SE_BORRA` es una lista escrita a mano, y este repositorio ya pagó
+    varias veces por listas así. Esto la ata a la capa que de verdad decide dónde se escribe: si
+    alguien renombra la variable de entorno, la lista deja de proteger y **nada lo avisaría**."""
+    almacen = (RAIZ / "src" / "memoria" / "almacen.py").read_text(encoding="utf-8")
+    for clave in CLAVES_QUE_DECIDEN_DONDE_SE_BORRA:
+        assert clave in almacen, (
+            f"«{clave}» ya no aparece en src/memoria/almacen.py: o se renombró, o la lista sobra")
+
+
+@pytest.mark.parametrize("herramienta", ["reset_evaluador.py", "purgar_datos_antiguos.py"])
+def test_las_herramientas_que_BORRAN_consultan_el_aviso(herramienta):
+    """Derivado: las dos que borran tienen que llamar al aviso Y poder detenerse. Comprobar sólo que
+    importan la función dejaría pasar una que la llama y sigue igual."""
+    t = (RAIZ / "tools" / herramienta).read_text(encoding="utf-8")
+    assert "avisar_de_duplicadas(" in t, f"{herramienta} no consulta las claves duplicadas"
+    assert "--con-claves-duplicadas" in t, f"{herramienta} no ofrece forma de forzarlo a sabiendas"
+    assert "2" in t.split("avisar_de_duplicadas(")[1][:400], (
+        f"{herramienta} avisa pero no se detiene: el aviso sin freno es decoración")
