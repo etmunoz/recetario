@@ -101,6 +101,33 @@ La necesidad de declarar esa exclusión subió como **propuesta al manual centra
 `docs/revisiones/propuestas_al_manual_20261202_1300.md`; el envoltorio **no** sube, porque nombra las
 carpetas de este proyecto.
 
+## 5b · Y el control nuevo empezó gritando
+
+Declarar el verificador dejó el **`post-commit` en rojo en todos los commits**: corre la herramienta
+**sin argumentos**, así que revisaba también la bitácora —46 «mal formadas»— con **cero discrepancias
+reales**. Acababa de introducir yo exactamente lo que el manual advierte: *un control que avisa de más
+es el que se aprende a ignorar.*
+
+El arreglo son **dos claves de config**, y la distinción es lo que lo resuelve:
+
+| Clave | Qué apunta |
+|---|---|
+| `ingenieria.verificar-cifras-central` | la herramienta del manual |
+| `ingenieria.verificar-cifras` | `tools/verificar_cifras_vivas.py`, que es lo que el `post-commit` ejecuta |
+
+Tres trampas que hubo que resolver, y las tres se vieron sólo al ejercer el hook de verdad:
+
+1. **Recursión.** El envoltorio leía `ingenieria.verificar-cifras` para encontrar la herramienta, y
+   esa clave ahora apunta a él. Lee la otra, y **se niega** si apunta a sí mismo.
+2. **El hook lo invoca con el intérprete de Python.** La primera versión era un `.sh`: Python se la
+   comió y devolvió un `SyntaxError` que el hook reportó como *«el commit no coincide con lo que
+   afirma»*. Un envoltorio tiene que cumplir **el contrato de quien lo invoca**, no el que uno supone.
+3. **Corre en un `git worktree` temporal del commit y sin argumentos.** No puede depender de rutas
+   absolutas ni de estar en el repo principal.
+
+Y la verificación no fue leer el hook: fue **correrlo**. Resultado:
+`[post-commit] El commit coincide con lo que afirma. 6 cifras, 6 verificadas, 0 mal formadas.`
+
 ## 6 · R-13
 
 Pasa de **aceptado** a **mitigado**, con la evidencia y con lo que **no** cambia escrito al lado: una

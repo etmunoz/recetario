@@ -71,4 +71,4 @@ recuento de riesgos|uv run --no-sync python tools/verificar_recuento_de_riesgos.
 #   git config ingenieria.verificar-cifras <paquete>/herramientas/documentacion/verificar_cifras.py
 # Sin eso sale 2 (NO SE) y el hook no frena. Encontro el README afirmando 23 archivos de prueba
 # cuando habia 26. La bitacora queda fuera a proposito: registra un momento, no el presente.
-cifras de la documentacion|sh tools/verificar_cifras_vivas.sh
+cifras de la documentacion|uv run --no-sync python tools/verificar_cifras_vivas.py

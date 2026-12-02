@@ -280,6 +280,14 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   comillas en zsh las mandó como un solo argumento y la herramienta leyó 1 documento en vez de 28 —
   dijo NO SÉ en vez de dar verde, que es lo único que salvó la medición.
 
+- **Un envoltorio tiene que cumplir el contrato de quien lo invoca, no el que uno supone.** El
+  `post-commit` ejecuta el verificador de cifras **con el intérprete de Python y sin argumentos**,
+  sobre un `git worktree` temporal del commit. El envoltorio se escribió en `sh`: Python se lo comió y
+  devolvió un `SyntaxError` que el hook reportó como *«el commit no coincide con lo que afirma»* — un
+  mensaje que apunta al contenido cuando el problema era el lenguaje. **Se vio corriendo el hook, no
+  leyéndolo.** Y la trampa gemela: apuntar la clave de config al envoltorio y que el envoltorio lea
+  esa misma clave es recursión; el envoltorio se niega explícitamente si la clave apunta a sí mismo.
+
 - **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.

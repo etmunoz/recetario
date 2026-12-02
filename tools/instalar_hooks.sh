@@ -47,8 +47,15 @@ fi
 # Sin esto, las dos dicen NO SE: encontro el README afirmando 23 archivos de prueba cuando habia 26.
 CIFRAS=$(ls -d "$HOME"/.claude/plugins/cache/etmunoz/ingenieria/*/herramientas/documentacion/verificar_cifras.py 2>/dev/null | sort -V | tail -1 || true)
 if [ -n "$CIFRAS" ]; then
-    git config ingenieria.verificar-cifras "$CIFRAS"
-    echo "  ok  ingenieria.verificar-cifras = ${CIFRAS##*/ingenieria/}"
+    # Dos claves, y la distincion importa: `...-central` es la herramienta del manual, y
+    # `...-cifras` es lo que el post-commit ejecuta -nuestro envoltorio, que la corre sobre los
+    # documentos VIVOS-. Apuntar el post-commit a la herramienta cruda lo ponia en rojo en cada
+    # commit por el ruido de la bitacora, con CERO discrepancias reales: un control que grita
+    # siempre es uno que se aprende a ignorar.
+    git config ingenieria.verificar-cifras-central "$CIFRAS"
+    git config ingenieria.verificar-cifras "$(pwd)/tools/verificar_cifras_vivas.py"
+    echo "  ok  ingenieria.verificar-cifras-central = ${CIFRAS##*/ingenieria/}"
+    echo "  ok  ingenieria.verificar-cifras = tools/verificar_cifras_vivas.py (solo documentos vivos)"
 else
     echo "  !!  no encontre verificar_cifras.py del manual central. Instala el plugin"
     echo "      'ingenieria@etmunoz' o declaralo: git config ingenieria.verificar-cifras <ruta>"
