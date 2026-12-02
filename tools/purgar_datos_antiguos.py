@@ -3,7 +3,7 @@
 # Objetivo: Aplicar la política de retención: purgar lo que pasó su plazo, o sólo mostrar qué se iría.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 0945
-# Última modificación: 20261202 1950
+# Última modificación: 20261202 2020
 # --8<-- fin-encabezado-grupo
 
 """Purga de retención · **DOC-G05** (`TK-0FA9000E`), decisión **D4** del PM.
@@ -42,7 +42,7 @@ sys.path.insert(0, str(RAIZ))
 
 # El cargador del .env es UNO solo (src/config/entorno.py). Hubo cuatro copias y dos
 # resolvían distinto dentro del mismo archivo — ver el motivo completo allá.
-from src.config.entorno import cargar_env
+from src.config.entorno import avisar_de_duplicadas, cargar_env
 
 
 def _mostrar_plazos(retencion) -> None:  # noqa: ANN001
@@ -62,9 +62,19 @@ def main() -> int:
     ap.add_argument("--aplicar", action="store_true",
                     help="Borra de verdad. Sin esto, sólo cuenta qué se iría.")
     ap.add_argument("--usuario", help="Borrado A PEDIDO: todo lo de esta persona, no por antigüedad.")
+    ap.add_argument("--con-claves-duplicadas", action="store_true",
+                    help="Corre aunque el .env defina dos veces una clave que decide DÓNDE se borra.")
     args = ap.parse_args()
 
     cargar_env()
+    # Sólo cuando va a BORRAR: `--plazos` no toca la base y el conteo sin `--aplicar` tampoco, así
+    # que no tiene sentido frenarlos. En el servidor esto nunca se dispara —el despliegue excluye el
+    # `.env`, así que no hay archivo que pueda tener duplicados— y por eso negarse no puede dejar sin
+    # correr la purga de las 04:30, que no tiene a nadie mirando.
+    if (args.aplicar or args.usuario) and avisar_de_duplicadas("Esta purga") \
+            and not args.con_claves_duplicadas:
+        print("\n  No se borró nada. Revisá el .env, o pasá --con-claves-duplicadas a sabiendas.")
+        return 2
     from src.memoria import retencion  # noqa: PLC0415
 
     if args.plazos:
