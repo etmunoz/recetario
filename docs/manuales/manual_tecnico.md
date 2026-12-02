@@ -200,6 +200,27 @@ cocina, y se corrigen desde el administrador. Con merma 0 el costo es el de siem
 0 para todos: era verdad cuando se escribió y dejó de serlo en el PR siguiente, que cargó la
 semilla y no volvió a esta línea.*
 
+**Traza por decisión (DOC-G08).** `src/memoria/trazas.py` guarda una fila por consulta resuelta:
+modelo, **versión** —el commit desplegado, leído de `.desplegado`, que es lo que de verdad está
+corriendo—, agente elegido, ruta, latencia, tokens y resultado. **No guarda el texto** de la pregunta
+ni de la respuesta: eso ya vive en `conversaciones` con su plazo y su enmascarado, y duplicarlo sería
+un segundo lugar donde un dato personal se queda. De la pregunta guarda su largo y una **huella con
+sal por instalación** (`TRAZA_SAL`); sin sal devuelve `sin_sal` en vez de un hash que un diccionario
+rompe. Tokens y costo quedan en **NULL cuando no se saben** —el proveedor no siempre manda
+`usage_metadata`, y el costo sólo se calcula si hay un precio declarado—, y `resumen()` informa
+`sin_tokens` y `sin_latencia` aparte en vez de promediar sobre la mitad de las filas. **Lo que esta
+traza NO puede decir** es qué herramientas llamó el agente: el coordinador habla por A2A y recibe el
+texto final. Está en [`docs/roadmap.md`](../roadmap.md).
+
+**Límites propios (DOC-G11 y DOC-G16).** `src/api/limites.py` declara los topes y el gateway los
+aplica: tamaño de la consulta **antes** de tocar la memoria y el modelo (se **rechaza**, no se
+recorta: recortar cambiaría la pregunta), `recursion_limit` en el grafo, `max_output_tokens` en el
+modelo, y **ritmo** por usuario y por origen en un **middleware** —no en `/consulta`— para que cubra
+también `/enviar` y `/registrar-correo`. El 429 lleva `Retry-After`, y el middleware de registro
+**envuelve** al de ritmo para que los frenados se vean en el monitor (hay una prueba del orden: una
+inversión lo rompe en silencio). El contador es **por proceso y en memoria**: con dos instancias del
+gateway el límite efectivo sería el doble. Hoy hay una.
+
 **Retención de datos (DOC-G05).** `src/memoria/retencion.py` declara un **plazo por tabla** —el único lugar donde viven esos números— y expone `purgar()` y `borrar_datos_de_usuario()`, las dos **en seco por omisión**. `tablas_sin_decidir()` deriva del DDL las tablas sin plazo asignado, y una prueba falla hasta que alguien lo decida: así una tabla nueva no queda fuera de la política en silencio. La purga **automática** la dispara `recetario-purga.timer` (diaria, `Persistent=true`); su unidad **no declara `WantedBy=`** a propósito, y el script de despliegue lista para reiniciar sólo las que lo declaran —decidiéndolo por el contenido de cada unidad, no por el nombre—, porque un `systemctl restart recetario-purga` **ejecutaría la purga**. Detalle en [`manual_datos_personales.md`](manual_datos_personales.md).
 
 **El permiso de las secciones admin se deriva de una tupla.** `SOLO_ADMIN` en `src/canales/admin.py` es la única declaración: de ahí salen las pestañas que se muestran, el gate del `GET` y el del `POST`. *Hasta el 2026-12-02 el `POST` tenía su propia lista de prefijos escrita a mano, y al agregar `/datos` quedó fuera: un usuario logueado sin rol admin podía borrar los datos de otra persona armando el pedido a mano. Ocultar la pestaña nunca fue el control.*

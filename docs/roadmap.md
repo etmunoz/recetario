@@ -269,3 +269,20 @@ función, que es el único lugar que ninguna de las dos pruebas mira.
 
 **Y lo que falta medir con el mismo criterio:** los formularios de recetas, cantidades y usuarios. No
 hay motivo para sospechar de ellos, pero tampoco se midieron — son dos afirmaciones distintas.
+
+## Qué herramientas llamó el agente, propagado por A2A
+
+**Qué:** que la traza por decisión (`src/memoria/trazas.py`, DOC-G08) pueda decir **qué `@tool` llamó
+el agente y cuántas veces**, no sólo a qué agente se derivó.
+
+**Por qué no está:** el coordinador invoca a los agentes por **A2A** y recibe el texto final. Lo que
+el agente hizo adentro —qué herramienta, cuántas iteraciones— no viaja en esa respuesta. Registrarlo
+exige instrumentar cada agente y agregar ese dato al protocolo, y eso toca los dos paquetes de agentes
+y el transporte. Es un trabajo propio, no un campo que falte.
+
+**Lo que hay mientras tanto:** la traza **dice que no lo sabe** (`herramientas_llamadas: no_se`) en el
+resumen y en el monitor, en vez de callarlo. Una traza que calla lo que no sabe se lee como si lo
+supiera.
+
+**Quién lo pidió:** el hallazgo **DOC-G08** de la auditoría AUD-2E9A9EA757 lo pide explícitamente. Se
+cerró el ticket con la excepción declarada y escrita en el plan, no en silencio.

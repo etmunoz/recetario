@@ -218,6 +218,21 @@ La **fecha de revisión del precio** entra sólo como `AAAA-MM-DD`. No es una fo
 la que el sistema cuenta para avisar que una cotización está vieja, y texto libre ahí la vuelve
 ilegible — el sistema lo degrada correctamente a «no sé», pero el dato queda inservible.
 
+### Las decisiones del sistema, en el monitor
+
+El monitor (`:8812`) muestra **Decisiones (traza)**: las últimas consultas con el modelo, la versión
+que las resolvió, el agente elegido, la latencia y los tokens, más los **límites vigentes**.
+
+Dos cosas que hay que saber leer ahí, porque dicen algo distinto de lo que parece:
+
+- **«sin dato» no es cero.** Si los tokens o el costo salen en blanco es porque el proveedor no los
+  informó, o porque no hay precio declarado (`PRECIO_POR_MTOKEN_CLP`). El panel cuenta aparte cuántas
+  filas no lo tienen, en vez de promediar sobre las que sí: un promedio sobre la mitad de las filas,
+  presentado como el promedio, es una cifra falsa.
+- **«Herramientas que llamó el agente: `no_se`»** es la verdad, no un error. El coordinador habla con
+  los agentes por A2A y recibe el texto final; lo que el agente hizo adentro no viaja en esa
+  respuesta. Instrumentarlo es trabajo aparte y está en el roadmap.
+
 ### Datos de las personas: retención y borrado
 
 La pestaña **Datos** muestra, por cada tabla, su **plazo declarado** y cuántas filas lo pasaron. **Abrir la página no borra nada**: lo que ves es un conteo.
