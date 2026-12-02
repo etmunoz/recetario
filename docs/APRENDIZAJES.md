@@ -318,10 +318,18 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   dentro. Verificado con un modelo que nunca para: sin tope revienta tras 15 vueltas, con tope corta
   exacto y termina solo.
 
-- **Lo primero que midió la traza fue un problema que nadie sabía que existía.** La primera consulta
-  real en producción tardó **82 segundos**. No había regresión: **nunca se había medido**. Un sistema
-  sin instrumentación no es un sistema rápido, es uno del que no se sabe nada — y el número apareció
-  solo, el día que hubo dónde anotarlo.
+- **Lo primero que midió la traza fue un número que nadie tenía, y la segunda medición lo acotó.** La
+  primera consulta real en producción marcó **82 segundos**. No había regresión: **nunca se había
+  medido**. Un sistema sin instrumentación no es un sistema rápido, es uno del que no se sabe nada.
+  **Y la conclusión apurada estaba mal.** Dije «arranque en frío» y propuse precalentar el grafo. La
+  medición siguiente —tres consultas seguidas— dio **6,9 s en frío y 3,2 s en caliente**: el frío
+  cuesta 7 segundos, no 82. Lo único que distinguía la corrida de los 82 s es que era la primera tras
+  un despliegue **que cambiaba el esquema** (creaba la tabla de trazas y corría los `ALTER`), contra un
+  PostgreSQL compartido con otros proyectos.
+  **Dos lecciones, y la segunda es la que cuesta:** una sola medición no es una medición —era además
+  la primera consulta, el peor caso posible—, y **un arreglo propuesto sobre una causa no medida es
+  trabajo que se iba a tirar**. Si hubiera precalentado el grafo, habría ganado 3,7 segundos y
+  escrito en un manual que eso resolvía los 82.
 
  Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
