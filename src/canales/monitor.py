@@ -24,6 +24,7 @@ _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.absp
 
 from src.canales import sesion
 from src.config import estado, usuarios
+from src.api import limites as _limites
 from src.memoria import bd as memoria
 
 HOST = os.environ.get("MONITOR_HOST", "127.0.0.1")
@@ -78,6 +79,47 @@ def _tabla(cols, filas, claves) -> str:
     return f"<table><tr>{th}</tr>{trs}</table>"
 
 
+def _bloque_trazas() -> str:
+    """DOC-G08 · las últimas decisiones y lo que se puede afirmar sobre ellas.
+
+    El resumen informa **`sin dato` aparte** en vez de promediar sobre las filas que sí lo tienen: un
+    promedio calculado sobre la mitad, presentado como el promedio, es una cifra falsa. Y nombra lo
+    que esta traza **no** puede saber —qué herramientas llamó el agente—, porque una traza que calla
+    lo que no sabe se lee como si lo supiera."""
+    try:
+        from src.memoria import trazas  # noqa: PLC0415
+
+        r = trazas.resumen()
+        filas = trazas.ultimas(30)
+    except Exception as error:  # noqa: BLE001
+        return (f"<h2>Decisiones (traza)</h2><p class=no>No pude leer las trazas "
+                f"({type(error).__name__}). <b>NO SE</b> cuantas hubo.</p>")
+    lim = _limites.declarados()
+    def _o(valor, sufijo=""):
+        return f"{valor}{sufijo}" if valor is not None else "<span class=no>sin dato</span>"
+    return f"""<h2>Decisiones (traza &middot; DOC-G08)</h2>
+<div class=cards>
+  <div class=card>Decisiones<b>{r['decisiones']}</b></div>
+  <div class=card>Latencia media<b>{_o(r['latencia_ms_media'], ' ms')}</b><span class=no style="font-size:11px">{f" ({r['sin_latencia']} sin dato)" if r['sin_latencia'] else ""}</span></div>
+  <div class=card>Tokens (total)<b>{_o(r['tokens_total'])}</b></div>
+  <div class=card>Costo CLP<b>{_o(r['costo_clp_total'])}</b></div>
+  <div class=card>Sin tokens<b class=no>{r['sin_tokens']}</b></div>
+</div>
+<p>Por resultado: {", ".join(f"<b>{k}</b> {v}" for k, v in sorted(r['por_resultado'].items())) or "&mdash;"}.
+<br>Herramientas que llamo el agente: <b>{r['herramientas_llamadas']}</b> &mdash; el coordinador habla
+por A2A y recibe el texto final; lo que el agente hizo adentro no viaja en esa respuesta.
+<br>Costo en blanco = no hay precio declarado (<code>PRECIO_POR_MTOKEN_CLP</code>). Tokens en blanco =
+el proveedor no los informo. <b>En blanco significa &laquo;no se sabe&raquo;, no cero.</b></p>
+<p>Limites vigentes (DOC-G11/G16): consulta &le; <b>{lim['max_caracteres_consulta']}</b> caracteres
+(~{lim['max_tokens_consulta_estimado']} tokens estimados) &middot; pasos &le; <b>{lim['max_pasos_grafo']}</b>
+&middot; respuesta &le; <b>{lim['max_tokens_respuesta']}</b> tokens &middot; ritmo
+<b>{lim['ritmo_max_usuario']}</b>/usuario y <b>{lim['ritmo_max_global']}</b> en total cada
+{lim['ritmo_ventana_s']} s. Contador de ritmo: {lim['contador_de_ritmo']}.
+<br>{lim['limite_por_ip']}.</p>
+{_tabla(['Fecha','Hilo','Modelo','Version','Elegido','Ruta','ms','Tok.in','Tok.out','Resultado'], filas,
+        ['ts','hilo','modelo','version','elegido','ruta','latencia_ms','tokens_entrada','tokens_salida','resultado'])}"""
+
+
 def _pagina_panel() -> bytes:
     r = memoria.resumen_accesos()
     dest = memoria.listar_destinatarios(solo_activos=False)
@@ -89,9 +131,12 @@ def _pagina_panel() -> bytes:
 <div class=cards>
   <div class=card>Accesos<b>{r['total']}</b></div>
   <div class=card>Permitidos<b class=ok>{r['permitido']}</b></div>
-  <div class=card>Rechazados (401)<b class=no>{r['rechazado']}</b></div>
+  <div class=card>Sin clave (401)<b class=no>{r['sin_clave']}</b></div>
+  <div class=card>Frenados por ritmo (429)<b class=no>{r['por_ritmo']}</b></div>
+  <div class=card>Otros rechazos<b class=no>{r['rechazado'] - r['sin_clave'] - r['por_ritmo']}</b></div>
   <div class=card>Destinatarios<b>{len(dest)}</b></div>
 </div>
+{_bloque_trazas()}
 <h2>Accesos al gateway (recientes)</h2>
 {_tabla(['Fecha','Metodo','Ruta','Status','API_KEY'], memoria.accesos(40), ['ts','metodo','ruta','status','con_api_key'])}
 <h2>Despachos de correo</h2>

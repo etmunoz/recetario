@@ -117,6 +117,17 @@ class _Db:
         return self.conn.execute(sql.replace("%s", "?"), params)
 
 
+def tablas_de_ddl(ddl: list[str]) -> list[str]:
+    """Objetivo: los nombres de tabla que crea un DDL.
+    Entradas: ddl (list[str]) — las sentencias de un almacén. Salida: lista ordenada de nombres.
+
+    Vive acá y no en cada módulo porque lo usan tres: `bd`, `trazas` y la política de retención. Tres
+    copias del mismo parser se desincronizan, y el sintoma seria que una tabla existe para uno y no
+    para otro — justo lo que la politica no puede permitirse."""
+    marca = "CREATE TABLE IF NOT EXISTS "
+    return sorted({s.split(marca, 1)[1].split("(", 1)[0].strip() for s in ddl if marca in s})
+
+
 class Almacen:
     """Un almacén con PostgreSQL primario y fallback volátil InMem.
 

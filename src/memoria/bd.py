@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from src.memoria.almacen import Almacen
+from src.memoria.almacen import Almacen, tablas_de_ddl
 
 load_dotenv()
 
@@ -62,12 +62,7 @@ def tablas() -> list[str]:
     (`src/memoria/retencion.py`) para detectar una tabla a la que nadie le asignó un plazo: con una
     lista a mano, una tabla nueva quedaría fuera de la política en silencio — que es exactamente cómo
     se pierde una política."""
-    nombres = []
-    for sentencia in _ddl("x"):
-        marca = "CREATE TABLE IF NOT EXISTS "
-        if marca in sentencia:
-            nombres.append(sentencia.split(marca, 1)[1].split("(", 1)[0].strip())
-    return sorted(set(nombres))
+    return tablas_de_ddl(_ddl("x"))
 
 
 def _ahora() -> str:
@@ -244,7 +239,13 @@ def resumen_accesos() -> dict:
         total = db.execute("SELECT COUNT(*) AS n FROM accesos").fetchone()["n"]
         permit = db.execute("SELECT COUNT(*) AS n FROM accesos WHERE status < 400").fetchone()["n"]
         rechaz = db.execute("SELECT COUNT(*) AS n FROM accesos WHERE status >= 400").fetchone()["n"]
-    return {"total": total, "permitido": permit, "rechazado": rechaz}
+        # Se desglosan los dos que significan cosas distintas: 401 es «sin clave» y 429 es «frenado
+        # por ritmo». El panel decía «Rechazados (401)» contando TODO lo >= 400, así que al empezar a
+        # haber 429 la etiqueta pasó a mentir sobre lo que sumaba.
+        sin_clave = db.execute("SELECT COUNT(*) AS n FROM accesos WHERE status = 401").fetchone()["n"]
+        por_ritmo = db.execute("SELECT COUNT(*) AS n FROM accesos WHERE status = 429").fetchone()["n"]
+    return {"total": total, "permitido": permit, "rechazado": rechaz,
+            "sin_clave": sin_clave, "por_ritmo": por_ritmo}
 
 
 def registrar_evento(usuario: str, evento: str) -> None:

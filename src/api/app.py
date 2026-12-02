@@ -27,10 +27,39 @@ from pydantic import BaseModel, StringConstraints
 
 from src.api.seguridad import verificar_api_key
 from src.config import estado
+from fastapi.responses import JSONResponse  # noqa: E402
+
+from src.api import limites  # noqa: E402
 from src.coordinador import guardrails
 from src.fichas import FICHAS
 
 app = FastAPI(title="Gateway · Recetario para Servicios de Catering", version="0.2.0")
+
+
+@app.middleware("http")
+async def _limitar_ritmo(request, call_next):
+    """DOC-G16 · frena por ritmo ANTES de ejecutar nada: ventana deslizante por usuario y por origen.
+
+    Va en el middleware y no en `/consulta` para que cubra **todos** los endpoints: `/enviar` despacha
+    correo y `/registrar-correo` escribe, así que limitar sólo el que llama al modelo habría dejado
+    los otros sin tope. `/salud` y `/estado` quedan exentos —son los que mira el monitor— y la lista
+    vive en `limites.RUTAS_SIN_RITMO`, no acá.
+
+    El rechazo se devuelve con **429 y `Retry-After`**, que es lo que un cliente sabe interpretar, y
+    queda en `accesos` por el middleware de abajo como cualquier otra respuesta."""
+    ruta = request.url.path
+    usuario = request.headers.get("X-Usuario") or "anon"
+    origen = getattr(getattr(request, "client", None), "host", "") or ""
+    veredicto = limites.revisar_ritmo(usuario, origen, ruta)
+    if not veredicto["ok"]:
+        from src.memoria import trazas  # noqa: PLC0415
+        trazas.registrar(hilo=f"{usuario}:-", usuario=usuario, pregunta="", resultado="limite_ritmo",
+                         origen=veredicto.get("sujeto", ""))
+        return JSONResponse(status_code=429, content={"error": "limite_ritmo",
+                                                      "respuesta": veredicto["error"],
+                                                      "reintentar_en_s": veredicto["reintentar_en_s"]},
+                            headers={"Retry-After": str(veredicto["reintentar_en_s"])})
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -127,15 +156,45 @@ def registrar_correo(c: RegistroCorreo, x_usuario: str | None = Header(default=N
     return {"ok": True, "correo": correo.lower()}
 
 
+def _tokens_de(res: dict) -> tuple[int | None, int | None]:
+    """Objetivo: los tokens de la respuesta del modelo, si el proveedor los informó.
+    Entradas: res (dict) — el estado final del grafo. Salida: (entrada, salida), None si no vinieron.
+
+    **Devuelve None y no 0 cuando no hay dato.** Con `with_structured_output` el metadato de uso a
+    veces no viaja, y un 0 registrado como medición convertiría «no se sabe» en «no gastó nada» —el
+    mismo error que el catálogo de alérgenos pagó con 30 ingredientes presentados como seguros."""
+    for mensaje in reversed(res.get("messages") or []):
+        uso = getattr(mensaje, "usage_metadata", None)
+        if isinstance(uso, dict) and uso:
+            return uso.get("input_tokens"), uso.get("output_tokens")
+    return None, None
+
+
 @app.post("/consulta", dependencies=[Depends(verificar_api_key)])
 def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-Usuario")) -> dict:
     from langchain_core.messages import HumanMessage  # noqa: PLC0415
 
     from src.memoria import bd as memoria  # noqa: PLC0415
 
+    import time  # noqa: PLC0415
+
+    from src.memoria import trazas  # noqa: PLC0415
+
     sesion = c.sesion or uuid.uuid4().hex
     hilo = f"{(x_usuario or 'anon')}:{sesion}"
-    cfg = {"configurable": {"thread_id": hilo}}
+    # DOC-G11 · tope de pasos. El grafo es acíclico, así que hoy no puede iterar; el límite explícito
+    # convierte un ciclo introducido por error en un error claro en vez de un gasto silencioso.
+    cfg = {"configurable": {"thread_id": hilo}, "recursion_limit": limites.MAX_PASOS}
+
+    # DOC-G11 · tope de tamaño, ANTES de tocar la memoria y el modelo. No se recorta: recortar
+    # cambiaría la pregunta, y con alérgenos de por medio «sin maní» recortado a «sin» es peor que
+    # un error.
+    tamano = limites.revisar_tamano(c.pregunta)
+    if not tamano["ok"]:
+        trazas.registrar(hilo=hilo, usuario=(x_usuario or ""), pregunta=c.pregunta,
+                         resultado="limite_tamano")
+        return {"sesion": sesion, "error": "limite_tamano", "elegido": None, "motivo": None,
+                "origen": "limite", "ruta": [], "respuesta": tamano["error"]}
     # DOC-G05/G08 · Minimización: RUT, teléfono, correo y tarjeta se enmascaran AQUÍ, antes de guardar
     # la pregunta y antes de pasarla al coordinador. Así no llegan a `conversaciones`, ni a los
     # checkpoints del hilo, ni al proveedor del modelo. Ninguna receta necesita esos datos.
@@ -156,12 +215,18 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
         agente_previo = memoria.ultimo_agente(hilo) or ""
     except Exception:  # noqa: BLE001
         agente_previo = ""
+    _t0 = time.monotonic()
     try:
         res = _coordinador().invoke(
             {"messages": [HumanMessage(content=pregunta)], "agente_previo": agente_previo,
              "usuario": (x_usuario or "")}, cfg)
     except Exception as e:  # noqa: BLE001
         _motivo = estado.motivo(str(e))
+        # DOC-G08 · el camino de error también se traza: una traza que sólo registra lo que funcionó
+        # no sirve para investigar, que es para lo que existe.
+        trazas.registrar(hilo=hilo, usuario=(x_usuario or ""), pregunta=pregunta,
+                         resultado=f"error_{_motivo or 'interno'}",
+                         latencia_ms=int((time.monotonic() - _t0) * 1000))
         if _motivo == "saldo":
             estado.set_gemini(False, "sin saldo (402): la cuenta de facturación se quedó sin créditos")
             return {"sesion": sesion, "error": "gemini_saldo", "elegido": None, "motivo": None,
@@ -178,9 +243,17 @@ def consulta(c: Consulta, x_usuario: str | None = Header(default=None, alias="X-
                                  "revisar el nivel de la cuenta o cambiar la clave en el administrador."}
         return {"sesion": sesion, "error": "interno", "elegido": None, "motivo": None, "origen": "error",
                 "ruta": [], "respuesta": "Ocurrió un error procesando la consulta. Intenta nuevamente."}
+    _latencia = int((time.monotonic() - _t0) * 1000)
     estado.set_gemini(True, "ok")
     respuesta, _pii_resp = guardrails.enmascarar_pii(res.get("respuesta") or "")
     ruta = (res.get("ruta") or [])[prev:]
+    # DOC-G08 · la traza de la decisión. Los tokens salen de `usage_metadata` si el proveedor la
+    # manda; si no, quedan en NULL y el resumen lo informa aparte. NULL es «no se sabe», no cero.
+    _tok_in, _tok_out = _tokens_de(res)
+    trazas.registrar(hilo=hilo, usuario=(x_usuario or ""), pregunta=pregunta,
+                     resultado=("bloqueado" if res.get("bloqueado") else "ok"),
+                     elegido=res.get("elegido") or "", ruta=ruta, origen=res.get("origen") or "",
+                     latencia_ms=_latencia, tokens_entrada=_tok_in, tokens_salida=_tok_out)
     try:
         memoria.guardar_mensaje(hilo, "asistente", respuesta, agente=res.get("elegido"))
     except Exception:  # noqa: BLE001

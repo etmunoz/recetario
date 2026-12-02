@@ -40,7 +40,8 @@ vigente. Es la parte de **R-13** que no se mitigó.
 
 ## Qué se guarda de las personas
 
-Seis tablas, y **no se tratan igual**, porque no guardan lo mismo:
+**Dieciséis tablas en siete almacenes**, y no se tratan igual porque no guardan lo mismo. Las que
+tienen algo de una persona son éstas:
 
 | Tabla | Qué hay ahí de una persona |
 |---|---|
@@ -50,6 +51,9 @@ Seis tablas, y **no se tratan igual**, porque no guardan lo mismo:
 | `accesos` | log técnico del gateway: ruta, método, status. No lleva contenido |
 | `despachos` | a qué dirección se despachó qué, y si salió |
 | `destinatarios` | la **allowlist** del correo: a quién puede escribirle el sistema |
+| `trazas` | la **decisión** que tomó el sistema en cada consulta suya: qué agente, cuánto tardó, cuántos tokens. **No el texto** de la pregunta: sólo su largo y una huella con sal |
+| `usuarios` | su **cuenta** del login |
+| `pausas` | quién pausó o reactivó un agente, y con qué acta |
 
 **Los plazos no se repiten acá**, a propósito: los declara `src/memoria/retencion.py` y se leen
 corriendo
@@ -69,6 +73,20 @@ plazo que el sistema no aplica. Lo que sí vale escribir es **el criterio**:
   nombre con que alguien quiere que se le hable y a quién puede escribirle el sistema. Borrarlos por
   antigüedad le quitaría a alguien su configuración por no haber entrado en tres meses, y dejaría de
   despachar correo sin que nadie lo hubiera pedido. **Se borran a pedido, no por el calendario.**
+
+> **Un punto ciego que duró un día, y vale contarlo.** Hasta el 2026-12-02 la política miraba **un
+> almacén de siete**: sólo el de la memoria conversacional. La prueba de *«toda tabla tiene plazo
+> decidido»* estaba en verde, y lo estaba de verdad — para las seis tablas que miraba. `trazas`,
+> `usuarios`, `pausas`, `config`, `estado` y las cinco del catálogo estaban fuera del alcance del
+> control. **El defecto no estaba en una tabla olvidada: estaba en el alcance de quien controlaba.**
+> Ahora las tablas se derivan de los `_ddl` de todos los almacenes declarados en `ALMACENES`, y hay
+> una prueba que **escanea `src/` buscando `Almacen(`** y falla si aparece uno que no esté declarado.
+>
+> Las once tablas que se decidieron ese día quedaron **todas** en `SIN_PLAZO`, y el patrón es el
+> mismo: **son estado actual, no histórico.** Una tabla de estado purgada por antigüedad no «libera
+> espacio»: borra la clave de Gemini, deja a alguien sin cuenta, o —la peor— hace que un agente
+> **pausado** se lea como activo. Cada una lleva su motivo escrito, y hay una prueba que falla si un
+> motivo es demasiado corto para ser uno: *«ídem: el catálogo de recetas»* no pasó.
 
 ## Cómo se borra lo viejo: solo
 

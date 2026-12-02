@@ -1,0 +1,19 @@
+DOC-G16 · el segundo límite llamado «por origen» era un techo global disfrazado
+====================================================================================================
+El gateway escucha SOLO en 127.0.0.1 y el chat entra por el BFF, que proxea con urllib:
+todos los usuarios llegan, por construccion, con el MISMO origen.
+
+Escenario: 6 usuarios × 15 consultas = 90. El límite por usuario es 20,
+así que NINGUNO se acerca a su propio tope.
+
+ANTES (el valor que yo había puesto como «por origen»):
+   segundo límite = 60 · bloqueadas: 30 de 90
+   primer 429 en la consulta 61, usuario u0, que iba por su 11ª de 15
+
+DESPUÉS (techo global, dimensionado sobre la suma de los usuarios · D6):
+   segundo límite = 200 · bloqueadas: 0 de 90
+
+====================================================================================================
+El techo global se conserva porque protege algo real -la cuota de Gemini, que es dinero-
+pero con su nombre y por encima de lo que se espera atender. Lo que ya no hace es
+sorprender a un usuario con un 429 que no provocó.

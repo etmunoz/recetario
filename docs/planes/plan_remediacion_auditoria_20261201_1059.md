@@ -60,6 +60,7 @@ de la primera.
 | **D2** ✅ | **Informar sin juzgar.** Se cargan azúcares y carbohidratos por ingrediente y se reportan por receta y por persona, **diciendo explícitamente que el sistema no evalúa si están dentro de pauta** | Decidido por el PM el 2026-12-01. *Consecuencia asumida: el auditor probablemente deje CAT-C3 en Parcial, y eso es preferible a afirmar un umbral clínico que nadie con competencia revisó* |
 | **D3** ⚙️ | **Por ingrediente en el catálogo**, cruzada contra la fecha del evento que trae el requerimiento del cliente. **No se preguntó: se sigue de D1** — si la fecha del evento vive en el YAML del cliente, la vida útil es el dato del producto que se cruza contra ella. Queda como **supuesto explícito**: si el PM prefiere declararla por lote, cambia la fase 3 y no las demás | — |
 | **D4** ✅ | **Implementar la política**: plazo de retención declarado, purga automática de conversaciones antiguas y borrado a pedido | Decidido por el PM el 2026-12-01. **Esto modifica R-13**, que aceptaba no hacer nada con los datos personales: el registro de riesgos hay que actualizarlo en la misma fase |
+| **D6** ✅ | **Los topes de los límites, y cerrar DOC-G08 con la excepción.** Consulta ≤ 4.000 caracteres · ≤ 12 pasos · ≤ 2.048 tokens de respuesta · 20 consultas por usuario y **200 en total** cada 60 s. Y **DOC-G08 se cierra** aunque no registre qué herramientas llamó el agente | Confirmado por el PM el 2026-12-02. *Los había elegido el agente y los presentó como propios: un límite que frena a un usuario es decisión de producto, igual que los plazos de retención — y esos sí se habían preguntado. La excepción de DOC-G08 queda escrita en el ticket y en el roadmap, no en silencio* |
 | **D5** ✅ | **Los 6 altos y los 7 medios.** Los bajos quedan fuera | Decidido por el PM el 2026-12-01. Los bajos exigen un **contrato con el cliente** que no existe —plazo, formato, emplatado— y simular un control es peor que declararlo ausente (§7) |
 
 ## 4. El hallazgo estructural
@@ -169,10 +170,23 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       administrador. **R-13 movido a mitigado.** Al implementarlo apareció un agujero de
       autorización propio —el gate del POST no cubría `/datos/*`— arreglado derivando los dos
       permisos de `SOLO_ADMIN`, con la primera prueba por HTTP del administrador.*
-- [ ] **DOC-G08** · traza por decisión: modelo, versión del agente, herramientas llamadas, costo y
+- [x] **DOC-G08** · traza por decisión: modelo, versión del agente, herramientas llamadas, costo y
       latencia, con PII enmascarada. Cierra **N1** y **N5**.
-- [ ] **DOC-G11** · límite propio de pasos y de tokens por consulta.
-- [ ] **DOC-G16** · rate limiting en el gateway.
+      *Cerrado el 2026-12-02 con una excepción declarada: **las herramientas llamadas NO se
+      registran**, porque el coordinador habla con los agentes por A2A y recibe el texto final — lo
+      que el agente hizo adentro no viaja en esa respuesta. Instrumentarlo exige tocar cada agente y
+      propagarlo por el protocolo, y está en el roadmap. La traza lo dice (`no_se`) en vez de
+      callarlo. Costo y tokens quedan en NULL cuando no se saben.*
+      **El PM aceptó cerrarlo así el 2026-12-02 (D6).** La instrumentación por A2A queda en el
+      roadmap como trabajo propio, no como campo pendiente de esta fase.*
+- [x] **DOC-G11** · límite propio de pasos y de tokens por consulta.
+      *El tamaño se mide en **caracteres**, con la equivalencia a tokens declarada: contar tokens de
+      verdad exige el tokenizador del proveedor. Una consulta que pasa el tope se **rechaza, no se
+      recorta**.*
+- [x] **DOC-G16** · rate limiting en el gateway.
+      *Por usuario y por origen, en un middleware para que cubra todos los endpoints. El contador es
+      por proceso y en memoria: con dos instancias el límite efectivo sería el doble, y está
+      declarado.*
 
 ### Fase 5 · Verificación continua
 

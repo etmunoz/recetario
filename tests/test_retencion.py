@@ -22,15 +22,36 @@ from src.memoria import bd, retencion
 HOY = datetime.date(2026, 12, 2)
 
 
+def _conn_de(tabla: str):
+    """La conexión del almacén DUEÑO de esa tabla.
+
+    Las ayudantes de esta prueba usaban la conexión del almacén de la memoria para todo. Funcionaba
+    mientras todos los plazos vivían ahí; con `trazas` en su propio almacén, el mismo código decía
+    «no such table». El dueño se deriva igual que en la política, no con un mapa escrito acá."""
+    import importlib  # noqa: PLC0415
+
+    ruta = retencion.todas_las_tablas().get(tabla, "src.memoria.bd")
+    return importlib.import_module(ruta)._conn()
+
+
+def _tablas_con_plazo() -> list[str]:
+    """Sólo las tablas que la política purga por antigüedad, más las de estado que las pruebas
+    comparan. Lo que no entra en ninguno de los dos no es asunto de estas pruebas."""
+    return sorted(set(retencion.PLAZOS) | set(retencion.SIN_PLAZO))
+
+
 def _vaciar():
-    with bd._conn() as db:
-        for tabla in bd.tablas():
+    for tabla in _tablas_con_plazo():
+        with _conn_de(tabla) as db:
             db.execute(f"DELETE FROM {tabla}")
 
 
 def _contar() -> dict[str, int]:
-    with bd._conn() as db:
-        return {t: db.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in bd.tablas()}
+    conteo = {}
+    for tabla in _tablas_con_plazo():
+        with _conn_de(tabla) as db:
+            conteo[tabla] = db.execute(f"SELECT COUNT(*) AS n FROM {tabla}").fetchone()["n"]
+    return conteo
 
 
 @pytest.fixture
@@ -52,6 +73,11 @@ def sembrado():
         db.execute("INSERT INTO perfiles (usuario, nombre, ts) VALUES (%s,%s,%s)", ("ana", "Ana", viejo))
         db.execute("INSERT INTO destinatarios (correo, nombre, alta_ts) VALUES (%s,%s,%s)",
                    ("a@b.cl", "ana", viejo))
+    # La traza vive en OTRO almacén: se siembra con su conexión, o la prueba de la purga no la mide.
+    with _conn_de("trazas") as db:
+        for ts in (viejo, nuevo):
+            db.execute("INSERT INTO trazas (ts, hilo, usuario, modelo, version, resultado) "
+                       "VALUES (%s,%s,%s,%s,%s,%s)", (ts, "ana:s1", "ana", "m", "v", "ok"))
     return _contar()
 
 
@@ -76,7 +102,7 @@ def test_los_plazos_son_dias_positivos_y_la_columna_de_fecha_existe():
     for tabla, (dias, col, que) in retencion.PLAZOS.items():
         assert isinstance(dias, int) and dias > 0, f"{tabla}: plazo {dias}"
         assert que.strip(), f"{tabla}: sin descripción de qué guarda"
-        with bd._conn() as db:
+        with _conn_de(tabla) as db:
             db.execute(f"SELECT {col} FROM {tabla} LIMIT 1")   # revienta si la columna no existe
 
 
@@ -113,14 +139,32 @@ def test_la_purga_borra_lo_vencido_y_deja_lo_reciente(sembrado):
         assert quedan[tabla] == cuantas, f"{tabla}: quedaron {quedan[tabla]}, se esperaban {cuantas}"
 
 
-@pytest.mark.parametrize("tabla", sorted(retencion.SIN_PLAZO))
-def test_lo_que_es_estado_actual_no_se_purga_por_antiguedad(sembrado, tabla):
-    """`perfiles` y `destinatarios` no son histórico: son el nombre con que alguien quiere que se le
-    hable y la allowlist del correo. Purgarlos por antigüedad le quitaría a alguien su configuración
-    por no haber entrado en tres meses, y dejaría de despachar sin que nadie lo pidiera."""
+def test_la_purga_no_toca_NINGUNA_tabla_de_estado():
+    """La propiedad es estructural y vale para las once, no sólo para las que una prueba alcance a
+    sembrar: **la purga sólo recorre `PLAZOS`**. Formularla sobre los datos obligaba a sembrar una
+    fila en cada tabla de estado —once esquemas distintos— y la prueba se volvía sobre el fixture en
+    vez de sobre la política."""
+    recorridas = set(retencion.purgar(desde=HOY)["por_tabla"])
+    assert recorridas == set(retencion.PLAZOS)
+    assert recorridas & set(retencion.SIN_PLAZO) == set()
+
+
+@pytest.mark.parametrize("tabla", ["perfiles", "destinatarios"])
+def test_y_con_datos_a_la_vista_tampoco(sembrado, tabla):
+    """Las dos que el fixture siembra, medidas sobre la base: `perfiles` y `destinatarios` no son
+    histórico —el nombre con que alguien quiere que se le hable, la allowlist del correo—. Purgarlos
+    por antigüedad le quitaría a alguien su configuración por no haber entrado en tres meses, y
+    dejaría de despachar sin que nadie lo pidiera."""
     assert sembrado[tabla] > 0, "la prueba no mide nada"
     retencion.purgar(desde=HOY, aplicar=True)
     assert _contar()[tabla] == sembrado[tabla]
+
+
+def test_toda_tabla_de_estado_dice_POR_QUE_no_tiene_plazo():
+    """Un `SIN_PLAZO` sin motivo es indistinguible de un olvido, y es la mitad de la política: la
+    decisión de NO purgar algo tiene que poder auditarse igual que la de purgarlo."""
+    for tabla, motivo in retencion.SIN_PLAZO.items():
+        assert len(motivo.strip()) > 30, f"{tabla}: el motivo es demasiado corto para ser uno"
 
 
 def test_el_conteo_en_seco_es_exactamente_lo_que_despues_se_borra(sembrado):
@@ -353,3 +397,50 @@ def test_por_HTTP_un_usuario_sin_rol_admin_recibe_403(sembrado, ruta):
     for tabla in ("conversaciones", "perfiles", "destinatarios", "accesos", "despachos"):
         assert despues[tabla] == antes[tabla], f"{ruta} borró de {tabla} sin rol admin"
     assert despues["eventos"] > antes["eventos"], "el intento sin permiso tiene que quedar registrado"
+
+
+# ── el ALCANCE de la política, que es donde estuvo el punto ciego ───────────────────────────────
+
+_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+
+
+def test_todo_almacen_del_proyecto_esta_declarado_en_la_politica():
+    """El punto ciego del 2026-12-02: la política derivaba sus tablas de **un** almacén de siete, y la
+    prueba de «toda tabla tiene plazo» estaba en verde — para las seis tablas que miraba. `trazas`,
+    `usuarios`, `pausas`, `config`, `estado` y el catálogo quedaban fuera del alcance del control.
+
+    **Un control derivado puede estar correctamente derivado de la fuente equivocada**, y eso se ve
+    igual que estar bien. Esta prueba controla el alcance: escanea `src/` buscando quién crea un
+    `Almacen` y falla si no está en `ALMACENES`."""
+    import re  # noqa: PLC0415
+
+    # Se busca la CONSTRUCCIÓN (`= Almacen(`), no la mención. Buscando sólo «Almacen(» el escaneo se
+    # encontraba a sí mismo: `retencion.py` nombra la cadena en el comentario que explica este
+    # control. Un detector que se dispara con su propia documentación es ruido.
+    construye = re.compile(r"=\s*Almacen\s*\(")
+    encontrados = set()
+    for archivo in _SRC.rglob("*.py"):
+        if archivo.name == "almacen.py":
+            continue   # el módulo que DEFINE Almacen, no un almacén
+        if construye.search(archivo.read_text(encoding="utf-8")):
+            rel = archivo.relative_to(_SRC.parent).with_suffix("")
+            encontrados.add(".".join(rel.parts))
+    faltan = sorted(encontrados - set(retencion.ALMACENES))
+    assert faltan == [], (
+        f"estos módulos crean un Almacen y la política no los mira: {faltan}. "
+        "Agregalos a retencion.ALMACENES y decidí el plazo de sus tablas.")
+
+
+def test_la_politica_no_declara_almacenes_que_no_existen():
+    """La dirección contraria: un `ALMACENES` con una ruta muerta daría una falsa sensación de
+    cobertura, y `todas_las_tablas()` la omitiría en silencio."""
+    assert retencion.almacenes_ilegibles() == []
+
+
+def test_la_politica_cubre_todas_las_tablas_de_todos_los_almacenes():
+    """La prueba de arriba cubre el alcance; ésta, el contenido. Las dos hacen falta: con una sola,
+    un almacén declarado pero con una tabla nueva volvería a pasar inadvertido."""
+    sin_decidir = retencion.tablas_sin_decidir()
+    assert sin_decidir == [], (
+        f"estas tablas no están ni en PLAZOS ni en SIN_PLAZO: {sin_decidir}")
+    assert len(retencion.todas_las_tablas()) >= 16, "¿se perdió un almacén del escaneo?"

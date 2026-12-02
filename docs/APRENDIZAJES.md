@@ -288,6 +288,25 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   leyéndolo.** Y la trampa gemela: apuntar la clave de config al envoltorio y que el envoltorio lea
   esa misma clave es recursión; el envoltorio se niega explícitamente si la clave apunta a sí mismo.
 
+- **El defecto no estaba en lo que el control miraba: estaba en su ALCANCE.** La política de
+  retención tenía una prueba que falla si una tabla no tiene plazo decidido, derivada del DDL. Estaba
+  en verde — y miraba **un almacén de siete**. `trazas`, `usuarios`, `pausas`, `config`, `estado` y el
+  catálogo entero estaban fuera. **Un control derivado puede estar correctamente derivado de la
+  fuente equivocada**, y eso se ve igual que estar bien. Lo que lo cierra es otro control sobre el
+  alcance: una prueba que escanea `src/` buscando `Almacen(` y falla si aparece uno no declarado.
+
+- **Una prueba que pasa con el defecto puesto no mide lo que dice medir — y eso lo muestra una
+  mutación, no una lectura.** La prueba de «un rechazo de ritmo no suma golpes» se escribió **dos
+  veces mal**: la primera miraba el `Retry-After`, que se calcula desde el golpe más viejo y no cambia
+  al agregar golpes nuevos; la segunda hacía 10 rechazos contra un límite de 20, así que ni contándolos
+  alcanzaban a frenar. Las dos pasaban con el código roto a propósito. **Romper el código y correr la
+  prueba es más barato que releerla**, y es lo único que distingue una prueba de un comentario.
+
+- **El mismo defecto que critiqué, en el campo de al lado.** El resumen de trazas informaba
+  `sin_tokens` aparte para no promediar sobre la mitad de las filas… y mostraba «latencia media 842
+  ms» sobre dos decisiones de las que sólo una tenía latencia. Escribir el principio no lo aplica:
+  hay que recorrer los campos.
+
 - **Las casillas son el estado del plan.** Dos fases se entregaron y fusionaron sin marcar una sola:
   el plan decía 3 de 23 cuando iban 11. Un plan cuyo cierre dice que está listo y cuyas casillas están
   vacías no está cerrado — se lee en las casillas.

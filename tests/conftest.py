@@ -24,3 +24,22 @@ import pytest
 def _sin_postgres(monkeypatch):
     """Neutraliza `PG_DSN` en todos los tests: almacenes y checkpointer van al fallback volátil."""
     monkeypatch.setenv("PG_DSN", "")
+
+
+@pytest.fixture(autouse=True)
+def _sin_ritmo_heredado():
+    """Vacía los contadores del límite de ritmo (DOC-G16) antes y después de cada test.
+
+    Son estado **global del módulo**, así que sin esto una prueba que agota el límite hace que la
+    siguiente reciba un 429 y falle por algo que no está probando. Pasó el 2026-12-02: las pruebas
+    nuevas del ritmo dejaron en rojo una prueba de datos personales escrita días antes, y el síntoma
+    —`assert 429 == 200`— no apuntaba a la causa.
+
+    Va en el `conftest` y no en cada archivo por el mismo motivo que `PG_DSN`: **la hermeticidad de la
+    suite es por construcción**, no por que cada prueba se acuerde.
+    """
+    from src.api import limites  # noqa: PLC0415
+
+    limites._reiniciar()  # noqa: SLF001
+    yield
+    limites._reiniciar()  # noqa: SLF001

@@ -32,6 +32,8 @@ from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
+
+from src.api import limites as _limites
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
@@ -45,7 +47,12 @@ from src.coordinador.prompts import SYSTEM_SUPERVISOR
 load_dotenv()
 
 from src.config import bootstrap  # noqa: F401,E402  (ajustes web -> entorno; .env gana)
-modelo = ChatGoogleGenerativeAI(model=os.environ.get("MODELO", "gemini-3.5-flash-lite"))
+# DOC-G11 · tope de tokens de SALIDA, declarado en src/api/limites.py junto con los demás. Sin él,
+# el único techo era el del proveedor, que protege su infraestructura y no la cuenta de este
+# proyecto. El supervisor devuelve una decisión estructurada de dos campos, asi que el tope no
+# recorta nada real: existe para que un modelo que se desboque no se pague entero.
+modelo = ChatGoogleGenerativeAI(model=os.environ.get("MODELO", "gemini-3.5-flash-lite"),
+                                max_output_tokens=_limites.MAX_TOKENS_RESPUESTA)
 
 # (thread_id, nombre_agente) → contextId fijo, para que cada remoto recuerde su hilo.
 _ctx: dict[tuple[str, str], str] = {}

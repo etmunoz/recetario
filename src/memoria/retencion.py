@@ -52,12 +52,35 @@ from src.memoria import bd
 
 _TZ = ZoneInfo("America/Santiago")
 
+# Los almacenes del proyecto, declarados. Cada uno crea su `Almacen` y expone su `_ddl`, de donde se
+# derivan sus tablas. La lista es explícita a propósito —se lee de un vistazo— y hay una prueba que
+# **escanea `src/` buscando `Almacen(` y falla si aparece uno que no está acá**: sin ese control, la
+# lista seria otra mantenida a mano al lado de lo que enumera.
+#
+# Hasta el 2026-12-02 la política miraba SOLO `src.memoria.bd`, y al agregar la tabla `trazas` -que
+# guarda usuario, hilo y la huella de la pregunta- la prueba de «toda tabla tiene plazo» siguió en
+# verde: el punto ciego no estaba en la tabla nueva, estaba en el alcance del control.
+ALMACENES = (
+    "src.memoria.bd",
+    "src.memoria.trazas",
+    "src.config.usuarios",
+    "src.config.pausa",
+    "src.config.ajustes",
+    "src.config.estado",
+    "src.agente_cocinachilena.bd_recetas",
+)
+
 # Tabla -> (días de retención, columna de fecha, qué guarda, en una línea)
 PLAZOS: dict[str, tuple[int, str, str]] = {
     "conversaciones": (90, "ts", "lo que la gente escribió y lo que el sistema respondió"),
     "accesos": (180, "ts", "log técnico de accesos al gateway (ruta, método, status)"),
     "despachos": (180, "ts", "registro de los correos despachados"),
     "eventos": (365, "ts", "traza de auditoría: logins, cambios de clave, ediciones del catálogo"),
+    # DOC-G08 · la traza por decisión. Mismo plazo que `eventos` porque cumple la misma función:
+    # responder «¿por qué el sistema decidió esto?». No guarda el texto de la pregunta ni de la
+    # respuesta —sólo su largo y una huella con sal—, así que el plazo largo no alarga la vida de
+    # ningún contenido.
+    "trazas": (365, "ts", "traza por decisión: modelo, versión, latencia, tokens y ruta elegida"),
 }
 
 # Tablas que NO se purgan por antigüedad, con el motivo. Están acá para que la decisión sea explícita
@@ -67,18 +90,76 @@ SIN_PLAZO: dict[str, str] = {
                 "hable. Se borra a pedido, no por no haber entrado en tres meses",
     "destinatarios": "estado actual: la allowlist del correo. Purgarla por antigüedad dejaría de "
                      "despachar sin que nadie lo haya pedido",
+    # Lo que sigue se decidió el 2026-12-02, al descubrir que la política miraba un solo almacén de
+    # siete. El patrón es el mismo en todas: **son estado actual, no histórico**. Una tabla de estado
+    # purgada por antigüedad no «libera espacio»: rompe el sistema de una forma que nadie pidió.
+    "usuarios": "las cuentas del login. Borrar una por antigüedad dejaría a alguien sin poder entrar "
+                "por no haber usado el sistema en un tiempo. Dar de baja es un acto explícito, en la "
+                "pestaña Usuarios",
+    "pausas": "el estado del kill switch y la última reactivación con su acta. Purgarla por "
+              "antigüedad haría que un agente PAUSADO se leyera como activo: es la tabla donde una "
+              "purga sería peor que un dato viejo",
+    "config": "los ajustes, incluidas claves cargadas por la web. Purgarla borraría la "
+              "GOOGLE_API_KEY y el sistema dejaría de responder",
+    "estado": "el estado de la cuota de Gemini: si hay saldo y si está en límite de frecuencia",
+    "ingredientes": "el catálogo. Es el producto, no un registro: un ingrediente no caduca por "
+                    "llevar meses cargado",
+    "recetas": "el catálogo de recetas y sus categorías. Una receta chilena no caduca por llevar "
+                "meses cargada, y borrarla dejaría a los `receta_items` apuntando a nada",
+    "receta_items": "las cantidades de cada receta; sin ellas la receta queda vacía",
+    "ingrediente_componentes": "de qué se compone un ingrediente, de donde hereda sus alérgenos (E3). "
+                               "Purgarlo volvería a convertir lo desconocido en silencio",
+    "ingrediente_sinonimos": "los nombres comerciales y regionales que resuelven a un ingrediente (E4)",
 }
 
 
+def todas_las_tablas() -> dict[str, str]:
+    """Objetivo: cada tabla persistente del proyecto y de qué almacén viene.
+    Entradas: ninguna. Salida: {tabla: módulo}.
+
+    Se derivan de los `_ddl` de los almacenes de `ALMACENES`, no de una lista de tablas escrita al
+    lado. Un almacén que no se pueda importar se omite y queda registrado en el resultado de
+    `purgar()` como `almacenes_ilegibles`: **omitirlo en silencio sería dar por cubierto lo que no se
+    miró**."""
+    import importlib  # noqa: PLC0415
+
+    from src.memoria.almacen import tablas_de_ddl  # noqa: PLC0415
+
+    encontradas: dict[str, str] = {}
+    for ruta in ALMACENES:
+        try:
+            modulo = importlib.import_module(ruta)
+            for tabla in tablas_de_ddl(modulo._ddl("x")):  # noqa: SLF001
+                encontradas.setdefault(tabla, ruta)
+        except Exception:  # noqa: BLE001 - se informa aparte, no se silencia
+            continue
+    return encontradas
+
+
+def almacenes_ilegibles() -> list[str]:
+    """Los almacenes declarados que no se pudieron leer. Si hay alguno, la política **no** cubre
+    todo y hay que decirlo: un `ninguna tabla sin decidir` calculado sobre la mitad de los almacenes
+    se lee idéntico a uno completo."""
+    import importlib  # noqa: PLC0415
+
+    malos = []
+    for ruta in ALMACENES:
+        try:
+            modulo = importlib.import_module(ruta)
+            modulo._ddl("x")  # noqa: SLF001
+        except Exception:  # noqa: BLE001
+            malos.append(ruta)
+    return malos
+
+
 def tablas_sin_decidir() -> list[str]:
-    """Objetivo: las tablas de la memoria que no están ni en `PLAZOS` ni en `SIN_PLAZO`.
+    """Objetivo: las tablas persistentes que no están ni en `PLAZOS` ni en `SIN_PLAZO`.
     Entradas: ninguna. Salida: lista de nombres.
 
-    Se **deriva del DDL**, no de una lista escrita al lado: una tabla nueva aparece acá sola, y hay
-    una prueba que falla hasta que alguien decida su plazo. Sin esto, agregar una tabla la dejaría
-    fuera de la política en silencio, que es exactamente cómo se pierde una política."""
+    Se **deriva de los DDL de todos los almacenes**, no de una lista escrita al lado: una tabla nueva
+    aparece acá sola, y hay una prueba que falla hasta que alguien decida su plazo."""
     declaradas = set(PLAZOS) | set(SIN_PLAZO)
-    return sorted(t for t in bd.tablas() if t not in declaradas)
+    return sorted(t for t in todas_las_tablas() if t not in declaradas)
 
 
 def _limite(dias: int, desde: datetime.date | None) -> str:
@@ -95,21 +176,32 @@ def purgar(desde: datetime.date | None = None, aplicar: bool = False) -> dict:
 
     **Por omisión NO borra.** Una herramienta que purga datos tiene que poder correrse para mirar sin
     consecuencias: `aplicar=False` es el modo en que se revisa qué se iría."""
+    import importlib  # noqa: PLC0415
+
+    # Cada tabla se purga con la conexión de SU almacén. Usar la del almacén de la memoria para todas
+    # funcionaba mientras todos los plazos vivían ahí; con `trazas` en su propio almacén habría
+    # intentado borrar de una tabla que esa conexión no ve.
+    duenos = todas_las_tablas()
     por_tabla: dict[str, dict] = {}
     total = 0
-    with bd._conn() as db:  # noqa: SLF001 - este módulo ES parte del almacén
-        for tabla, (dias, col, _que) in sorted(PLAZOS.items()):
-            limite = _limite(dias, desde)
+    backend, durable = "mem", False
+    for tabla, (dias, col, _que) in sorted(PLAZOS.items()):
+        limite = _limite(dias, desde)
+        ruta = duenos.get(tabla, "src.memoria.bd")
+        modulo = importlib.import_module(ruta)
+        with modulo._conn() as db:  # noqa: SLF001 - la política opera sobre los almacenes a propósito
             n = db.execute(f"SELECT COUNT(*) AS n FROM {tabla} WHERE {col} < %s",
                            (limite,)).fetchone()["n"]
             if aplicar and n:
                 db.execute(f"DELETE FROM {tabla} WHERE {col} < %s", (limite,))
-            por_tabla[tabla] = {"plazo_dias": dias, "limite": limite, "filas": n}
-            total += n
-        resultado = {"aplicado": bool(aplicar), "backend": db.backend, "durable": db.durable,
-                     "por_tabla": por_tabla, "total": total}
-    resultado["sin_decidir"] = tablas_sin_decidir()
-    return resultado
+            # Si ALGÚN almacén es durable, hay algo durable que purgar. Se informa el más fuerte.
+            if db.durable:
+                backend, durable = db.backend, True
+        por_tabla[tabla] = {"plazo_dias": dias, "limite": limite, "filas": n, "almacen": ruta}
+        total += n
+    return {"aplicado": bool(aplicar), "backend": backend, "durable": durable,
+            "por_tabla": por_tabla, "total": total,
+            "sin_decidir": tablas_sin_decidir(), "almacenes_ilegibles": almacenes_ilegibles()}
 
 
 def datos_de_usuario(usuario: str) -> dict:

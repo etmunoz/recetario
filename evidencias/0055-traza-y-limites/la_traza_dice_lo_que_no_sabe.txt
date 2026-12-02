@@ -1,0 +1,29 @@
+DOC-G08 · la traza por decisión, y lo que declara NO saber
+====================================================================================================
+
+Las cuatro filas guardadas:
+   08:57:31 ok             Agente de Cocina Chilena   ms=1190   tok=  820/310   costo=NULL
+   08:57:31 limite_ritmo   —                          ms=NULL   tok= NULL/NULL  costo=NULL
+   08:57:31 limite_tamano  —                          ms=NULL   tok= NULL/NULL  costo=NULL
+   08:57:31 ok             Agente de Cocina Chilena   ms=842    tok= NULL/NULL  costo=NULL
+
+Lo que NO quedó guardado de la primera, que traía un RUT y un teléfono:
+   «12.345.678-5» en la traza: False
+   «8765 4321» en la traza: False
+   «rut del cliente» en la traza: False
+   lo que sí: largo=54 y huella=fb0c8ce1d1f2bd09
+
+El resumen, que informa el «sin dato» aparte en vez de promediar sobre la mitad:
+   decisiones               4
+   por_resultado            {'ok': 2, 'limite_ritmo': 1, 'limite_tamano': 1}
+   latencia_ms_media        1016
+   tokens_total             1130
+   costo_clp_total          None
+   sin_latencia             2
+   sin_tokens               3
+   sin_costo                4
+   herramientas_llamadas    no_se
+
+   >>> costo NULL = no hay PRECIO_POR_MTOKEN_CLP declarado. NULL es «no se sabe», no cero.
+   >>> herramientas_llamadas = no_se: el coordinador recibe el texto final por A2A.
+       Cerrado así por decisión D6 del PM; la instrumentación queda en el roadmap.
