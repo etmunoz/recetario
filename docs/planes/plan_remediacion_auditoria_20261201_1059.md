@@ -164,6 +164,11 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       lo que el PM aprobó el 2026-12-01 («después los iremos complementando»), y la casilla queda
       abierta a propósito hasta que las ponga quien conoce la cocina — igual que R-11.*
 - [ ] **CAT-M3 / CAT-MB3** · pasos de preparación en el catálogo.
+      *Sigue abierta **a propósito**: es dato de cocina, lo escribe quien sabe cocinar. Al aceptar
+      **R-20** —la logística y la presentación, que sí quedan fuera de alcance— esta regla se dejó
+      **explícitamente fuera** de esa aceptación: aceptarla habría cancelado en silencio este
+      trabajo. En la auditoría del 2026-12-02 `CAT-M3` quedó en **Cumple** y `CAT-MB3` en «sin
+      control», las dos tras declarar el límite en la ficha.*
 - [x] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días. **No bloquea**:
       un precio viejo encarece una propuesta, no enferma a nadie.
 

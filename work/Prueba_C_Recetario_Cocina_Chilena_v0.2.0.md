@@ -52,7 +52,10 @@ de lo que sólo hay que saber antes de cotizar.
   de cocina**, a propósito: los pasos son conocimiento del cocinero y escribirlos con un modelo sería
   inventar un procedimiento que nadie verificó. Cargarlos es trabajo pendiente del catálogo.
 - **No gestiona la entrega.** No controla plazos de entrega, formato de entrega ni presentación de los
-  platos: eso lo acuerda y lo cumple el servicio de catering, fuera de este sistema.
+  platos: eso lo acuerda y lo cumple el servicio de catering, fuera de este sistema. **Es una decisión
+  de alcance tomada y fechada por el dueño del agente**, registrada como riesgo aceptado, no un hueco
+  pendiente: cubrirlo significaría construir gestión de entregas y un instructivo de cocina, que son
+  otro producto.
 - **No evalúa la contaminación cruzada de la cocina.** Decide «sin gluten» sólo por composición. Esto
   tiene consecuencias explícitas en la §4.
 - **No atiende consultas ajenas a la cocina chilena.** Si la consulta no es del dominio, lo dice en
@@ -538,7 +541,7 @@ dice.
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
 | Decisiones de arquitectura registradas | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
-| Riesgos en el registro | **19** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
+| Riesgos en el registro | **20** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
 
 Las cifras del catálogo —76 recetas, 103 ingredientes, 82 sinónimos, 15 composiciones— y las de la
 suite salen de **ejecutar** el sistema, no de contar archivos, y su forma de obtenerlas está en el

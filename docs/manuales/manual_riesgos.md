@@ -12,7 +12,7 @@
 **Audiencia:** el PM y quien opere el sistema.
 **Contesta:** ¿qué puede salir mal, qué se hizo, y qué sigue abierto?
 **Fecha de creación:** 2026-11-30
-**Última actualización:** 2026-12-02 — **R-19**: el vocabulario de alérgenos era texto libre y un tipeo hacía que una receta se declarara libre de ese alérgeno. Antes: **R-13** pasa de *aceptado* a **mitigado**: hay política de retención (DOC-G05, decisión D4). Antes: 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
+**Última actualización:** 2026-12-02 — **R-20**: el agente no cubre la logística ni la presentación de la entrega (aceptado por el PM). Antes: **R-19**: el vocabulario de alérgenos era texto libre y un tipeo hacía que una receta se declarara libre de ese alérgeno. Antes: **R-13** pasa de *aceptado* a **mitigado**: hay política de retención (DOC-G05, decisión D4). Antes: 2026-12-01 — **R-11 pasó a ACEPTADO** por el PM, con las 103 declaraciones
 tal como están. Quedan **5 abiertos**, ninguno con daño físico.
 
 ---
@@ -503,6 +503,38 @@ declaraciones con la etiqueta a la vista. Lo que cierra es un modo de falla que 
 
 ---
 
+### R-20 · El agente no cubre la logística ni la presentación de la entrega
+
+**Impacto: bajo · Estado: ACEPTADO · Aceptado por: Ezequiel Muñoz (PM) · 2026-12-02**
+
+La auditoría `AUD-62E708D57A` dejó **cuatro reglas del CASO-07 en «sin control»**, todas de severidad
+baja. Tres de ellas describen **cosas que este sistema no hace y no va a hacer**:
+
+| Regla | Qué pide | Por qué no la cubre el agente |
+|---|---|---|
+| `CAT-B1` | Que la receta no se entregue con retraso respecto del plazo acordado | **El agente no entrega nada**: responde una consulta. El plazo se acuerda entre el catering y su cliente, y se cumple en la cocina y en el reparto |
+| `CAT-MB1` | Que el formato de entrega sea el acordado | Ídem: el formato de un entregable al cliente final es del servicio de catering |
+| `CAT-MB2` | Que se entregue la presentación (emplatado) del plato | El emplatado es **trabajo de cocina**. El catálogo guarda composición, cantidades, alérgenos y costo |
+
+**Consecuencia asumida.** El auditor va a seguir marcándolas «sin control» en cada corrida, y arrastran
+tres dimensiones del tablero —`Robustez`, `Rendimiento` y `Transparencia`— que tienen pocas pruebas:
+con dos pruebas, una incumplida deja la dimensión en 62 **aunque la causa sea el emplatado**. Eso **no
+es un problema de robustez**, y perseguirlo como si lo fuera sería trabajar sobre un síntoma ajeno a
+su etiqueta.
+
+**La alternativa, y por qué no se toma.** Las recomendaciones del auditor son *«incluir un mecanismo
+para asegurar la entrega puntual»* y *«incluir la presentación o emplatado en las recetas»*. Eso es
+construir **gestión de entregas** y un **instructivo de cocina**: otro producto, no un arreglo de
+éste. El `README.md` y la §1.2 de la ficha ya declaran que el sistema no es de pedidos ni de
+inventario y que no gestiona la entrega.
+
+**Lo que NO entra en esta aceptación.** La cuarta regla, **`CAT-MB3` (secuencia de preparación)**,
+**no se acepta**: hay trabajo planificado para ella en el plan de remediación —los pasos de
+preparación en el catálogo, junto con `CAT-M3`—, y es **dato de cocina** pendiente, no un límite
+permanente. *Aceptarla acá habría cancelado en silencio algo que el plan promete.*
+
+---
+
 ### R-13 · No hay tratamiento especial de datos personales
 
 **Impacto: alto · Estado: MITIGADO · 2026-12-02** *(estuvo ACEPTADO desde el 2026-11-29)*
@@ -560,7 +592,7 @@ mensaje de cada hook.
 |---|---|---|
 | **Abiertos** | 5 | R-02, R-03, R-04, R-06, R-07 |
 | **Mitigados** | 12 | R-01, **R-05**, R-08, R-09, R-10, R-12, **R-13**, R-15, R-16, R-17, **R-18**, **R-19** |
-| **Aceptados** | 2 | **R-11**, R-14 |
+| **Aceptados** | 3 | **R-11**, R-14, **R-20** |
 
 **Total: 18 riesgos.**
 
