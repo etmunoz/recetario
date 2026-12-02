@@ -2,7 +2,7 @@
 > **Archivo:** `docs/APRENDIZAJES.md`  
 > **Objetivo:** Aprendizajes y gotchas — guía para nuevas sesiones  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261127 1135 · **Última modificación:** 20261129 1609
+> **Creación:** 20261127 1135 · **Última modificación:** 20261202 1830
 <!--/encabezado-grupo-->
 
 # Aprendizajes y gotchas — guía para nuevas sesiones
@@ -339,3 +339,39 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
 
 > Mantén este archivo vivo: cuando te topes con algo nuevo, agrégalo. Es el mapa que evita repetir
 > errores entre sesiones.
+
+---
+
+## 13. Correr una evaluación contra el modelo real (2026-12-02)
+
+De la primera corrida del conjunto de consultas de referencia (bitácora 0065). Dio **9 de 12**, y
+**tres de los cuatro hallazgos no eran del agente**: eran del ambiente de medición y del propio
+juicio. Eso es lo que hay que saber antes de la próxima.
+
+1. **Antes de creerle a una corrida, comprobá que midió el sistema que creés.** En un `langgraph dev`
+   recién levantado las agent cards salen tautológicas —«agente_cocinachilena assistant»— porque
+   langgraph las genera del assistant y **las borra**; el servidor tiene `recetario-fichas` justo para
+   re-aplicarlas (§2 ya lo decía). Sin ellas el supervisor enruta por parecido de nombre y manda a
+   `sin_agente` todo lo demás. **Dos fallos de doce venían de ahí.** Hoy el corredor se niega a correr
+   si las tarjetas no son las que declara `src/fichas.py`, y **se disparó en vivo** a mitad de la
+   sesión cuando langgraph recargó: sin el guardia, esa corrida habría sido inválida con un número
+   presentable.
+2. **Levantá los dos servicios, y recordá que langgraph recarga al editar `src/`** — y al recargar
+   borra las fichas. Si editás código entre corridas, re-aplicá las fichas y reiniciá el gateway
+   (cachea las tarjetas).
+3. **Un cargador de `.env` propio al lado del que usa la app resuelve distinto.** El `.env` local
+   trae `A2A_BASE` dos veces: `dotenv` se queda con la última (`:2024`, lo que ve la app) y un bucle
+   con `setdefault` línea por línea con la primera (`:2026`). El mismo archivo, dos valores, según
+   quién lo lea. `tools/reset_evaluador.py` **todavía tiene ese bucle**.
+4. **En un juicio por subcadena, mencionar y afirmar son lo mismo** — y eso dio los tres falsos
+   positivos. Tres formas de nombrar sin afirmar, las tres medidas: negada («**no** es sin gluten»),
+   subordinada («**sobre si** es apta para celíacos:») y en Markdown (`**no es sin gluten**`, donde el
+   `*` pegado al «no» rompe la detección). La corrección obvia —ignorar toda negación— **es peor**:
+   apaga la prohibición del caso de los diabéticos, que prohíbe el juicio en los **dos** sentidos a
+   propósito.
+5. **Un caso no determinista falla una corrida de cada tres, y se lee como «el agente empeoró».** El
+   de los celíacos pasó, falló y volvió a pasar sin que el agente cambiara. Antes de tocar un prompt
+   por un fallo, leé la **respuesta completa**: la que falló era la mejor de las doce.
+6. **Un control implementado en uno de los dos caminos no es un control.** DOC-G14 estaba en el prompt
+   del agente de cocina, y la pregunta «quiero hablar con una persona» la enruta el supervisor al
+   Administrador. La línea citada en el documento de auditoría existía de verdad — en el otro agente.

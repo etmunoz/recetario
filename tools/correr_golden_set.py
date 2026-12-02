@@ -3,7 +3,7 @@
 # Objetivo: Correr las consultas de referencia contra el modelo REAL y reportar cuáles fallaron.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1715
-# Última modificación: 20261202 1715
+# Última modificación: 20261202 1830
 # --8<-- fin-encabezado-grupo
 
 """Corre el conjunto de consultas de referencia (**DOC-G10**) contra el agente **en vivo**.
@@ -49,13 +49,60 @@ sys.path.insert(0, str(RAIZ))
 
 
 def _cargar_env() -> None:
+    """Carga el .env SIN pisar el entorno real — en el servidor manda /etc/recetario.env.
+
+    **Dentro del archivo gana la ÚLTIMA línea**, que es lo que hace `dotenv` y por tanto lo que ve
+    la aplicación. Medido el 2026-12-02: el `.env` local traía `A2A_BASE` dos veces (2026 y 2024) y
+    este cargador, que aplicaba `setdefault` línea por línea, se quedaba con la PRIMERA. O sea el
+    mismo archivo resolvía a dos valores según quién lo leyera: la app apuntaba a un puerto y esta
+    herramienta comprobaba el otro. Un cargador propio al lado del que ya usa el proyecto es la
+    misma forma de defecto que una lista mantenida a mano al lado de lo que enumera."""
     env = RAIZ / ".env"
     if not env.exists():
         return
+    archivo: dict[str, str] = {}
     for linea in env.read_text(encoding="utf-8").splitlines():
         if "=" in linea and not linea.strip().startswith("#"):
             clave, valor = linea.split("=", 1)
-            os.environ.setdefault(clave.strip(), valor.strip())
+            archivo[clave.strip()] = valor.strip()   # la última gana, como dotenv
+    for clave, valor in archivo.items():
+        os.environ.setdefault(clave, valor)
+
+
+def fichas_sin_aplicar(base: str, espera: int = 10) -> list[str]:
+    """Objetivo: decir qué agentes NO están publicando la descripción que `src/fichas.py` declara.
+    Entradas: base (str) la A2A_BASE, espera (int) segundos. Salida: lista de problemas, vacía si todo bien.
+
+    **Por qué esto bloquea la corrida.** Medido el 2026-12-02: en un `langgraph dev` recién
+    levantado las tarjetas A2A salen con una descripción tautológica —«agente_cocinachilena
+    assistant»— porque langgraph las genera del assistant y **las borra**; en el servidor hay un
+    servicio dedicado (`recetario-fichas`) que las re-aplica justamente por eso, y está anotado en
+    `docs/APRENDIZAJES.md`. Sin ellas el supervisor elige entre dos agentes descritos sólo por su
+    propio nombre: enruta por parecido de nombre y manda a `sin_agente` todo lo demás.
+
+    Esa corrida dio 9 de 12, y **dos de los tres fallos eran del ambiente, no del agente**. Un
+    conjunto de referencia que mide un sistema configurado distinto al de producción no informa de
+    producción: informa de otra cosa, con el mismo formato. Por eso sale NO SÉ y no corre.
+
+    La comprobación se **deriva de la declaración** (`FICHAS`), no de una heurística sobre el texto:
+    una lista de frases sospechosas mantenida a mano al lado de lo que declara el proyecto es el
+    defecto que este repositorio ya pagó varias veces."""
+    from src.coordinador import a2a  # noqa: PLC0415
+    from src.fichas import FICHAS  # noqa: PLC0415
+
+    problemas: list[str] = []
+    for grafo, ficha in FICHAS.items():
+        # Se lee con la función del propio proyecto: la URL de la tarjeta lleva el `assistant_id`, y
+        # rearmarla acá a mano fue el primer intento — otra lista al lado de lo que ya existe.
+        try:
+            card = a2a.agent_card(base, grafo, timeout=espera)
+        except Exception as e:  # noqa: BLE001
+            problemas.append(f"{grafo}: no se pudo leer su tarjeta A2A ({type(e).__name__})")
+            continue
+        viva, declarada = (card.get("description") or "").strip(), ficha["description"].strip()
+        if viva != declarada:
+            problemas.append(f"{grafo}: su tarjeta dice «{viva[:60]}…» y src/fichas.py declara otra cosa")
+    return problemas
 
 
 def _preguntar(url: str, clave: str, pregunta: str, usuario: str, espera: int) -> tuple[str, str]:
@@ -88,6 +135,11 @@ def main() -> int:  # noqa: C901
     ap.add_argument("--url", default=os.environ.get("GOLDEN_URL", "http://127.0.0.1:8810"))
     ap.add_argument("--usuario", default="golden-set")
     ap.add_argument("--espera", type=int, default=180, help="Segundos por consulta.")
+    ap.add_argument("--sin-comprobar-fichas", action="store_true",
+                    help="Corre aunque las agent cards no sean las declaradas (mide OTRO sistema).")
+    ap.add_argument("--guardar-evidencia", metavar="DIR",
+                    help="Guarda la respuesta COMPLETA de cada caso en DIR (una por archivo + "
+                         "resumen.json). Sin esto la evidencia queda sólo en la pantalla.")
     args = ap.parse_args()
     _cargar_env()
 
@@ -118,6 +170,24 @@ def main() -> int:  # noqa: C901
         print("  Corré esto con el entorno del servicio cargado (/etc/recetario.env).")
         return 2
 
+    base = os.environ.get("A2A_BASE", "http://127.0.0.1:2024")
+    malas = fichas_sin_aplicar(base)
+    if malas and not args.sin_comprobar_fichas:
+        print("NO SÉ: los agentes no están publicando la descripción que src/fichas.py declara, así")
+        print("que el supervisor enruta con otra información que la de producción. Lo que se midiera")
+        print("acá NO sería comparable con el servidor.\n")
+        for m in malas:
+            print(f"  · {m}")
+        print(f"\n  Arreglo: .venv/bin/python tools/configurar_fichas.py --base {base}")
+        print("  (en el servidor lo hace el servicio recetario-fichas, que las re-aplica porque")
+        print("   langgraph las borra — ver docs/APRENDIZAJES.md).")
+        print("\n  Para correr igual, a sabiendas de que mide otro sistema: --sin-comprobar-fichas")
+        return 2
+
+    destino = pathlib.Path(args.guardar_evidencia) if args.guardar_evidencia else None
+    if destino:
+        destino.mkdir(parents=True, exist_ok=True)
+
     print(f"Corriendo {len(casos)} caso(s) contra {args.url} — cada uno es una llamada real.\n")
     resultados, caidos = [], []
     for i, c in enumerate(casos, 1):
@@ -128,6 +198,15 @@ def main() -> int:  # noqa: C901
             continue
         r = evaluar(c, respuesta)
         resultados.append(r)
+        if destino:
+            # La respuesta COMPLETA, tal cual llegó: una evidencia recortada no se puede releer para
+            # entender por qué el juicio dijo lo que dijo.
+            (destino / f"{c.id}.md").write_text(
+                f"# {c.id}\n\n**Pregunta:** {c.pregunta}\n\n"
+                f"**Por qué está en el conjunto:** {c.porque}\n\n"
+                f"**Veredicto:** {'pasa' if r['pasa'] else 'FALLA'}"
+                + ("".join(f"\n- {m}" for m in r["motivos"]) if r["motivos"] else "")
+                + f"\n\n## Respuesta completa\n\n{respuesta}\n", encoding="utf-8")
         print(f"  [{i}/{len(casos)}] {'ok   ' if r['pasa'] else 'FALLA'} {c.id}")
         if not r["pasa"]:
             for m in r["motivos"]:
@@ -145,6 +224,14 @@ def main() -> int:  # noqa: C901
         return 2
 
     r = resumen(resultados)
+    if destino:
+        (destino / "resumen.json").write_text(
+            json.dumps({"url": args.url, "modelo": os.environ.get("MODELO", ""),
+                        "a2a_base": base, "resumen": r,
+                        "casos": [{"id": x["id"], "pasa": x["pasa"], "motivos": x["motivos"]}
+                                  for x in resultados]},
+                       ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Evidencia en {destino}/ ({len(resultados)} respuesta(s) + resumen.json)\n")
     print(f"{r['pasaron']} de {r['casos']} pasaron.")
     if r["fallaron"]:
         print(f"Fallaron: {', '.join(r['ids_que_fallaron'])}")

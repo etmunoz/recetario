@@ -248,9 +248,10 @@ encontró el PM probando a mano en producción**, que es el peor lugar para enco
 **Quién lo pidió:** sale de ese defecto (bitácora 0030), no de una petición del PM.
 
 > **Construido el 2026-12-02** (bitácora 0064): `src/evaluacion/golden.py` con **12 casos** y
-> `tools/correr_golden_set.py` para ejecutarlos. **Todavía no se ha corrido contra el modelo real**:
-> eso es una decisión de gasto. Lo que sigue abajo describía el trabajo antes de hacerlo y se conserva
-> porque explica los dos costos que lo vuelven una decisión.
+> `tools/correr_golden_set.py` para ejecutarlos. **Corrido el mismo día** (bitácora 0065): la primera
+> corrida dio **9 de 12** y encontró que DOC-G14 estaba declarado y no se disparaba; corregido eso y
+> tres falsos positivos del propio juicio, quedó en **12 de 12**. Lo que sigue abajo describía el
+> trabajo antes de hacerlo y se conserva porque explica los dos costos que lo vuelven una decisión.
 
 **Lo que hay que saber antes de empezar:** esto **cuesta dinero** —son llamadas reales a Gemini— y es
 **no determinista**: la misma pregunta puede dar dos redacciones distintas. Así que no puede ser una

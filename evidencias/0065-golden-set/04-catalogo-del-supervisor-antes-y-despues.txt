@@ -1,0 +1,27 @@
+El catálogo que lee el supervisor para elegir agente, medido el 2026-12-02.
+
+ANTES (langgraph dev recién levantado, sin que nadie aplicara las fichas):
+
+  - agente_administrador: agente_administrador assistant (skills: agente_administrador Capabilities)
+  - agente_cocinachilena: agente_cocinachilena assistant (skills: agente_cocinachilena Capabilities)
+
+Son tautologías: cada agente descrito por su propio nombre. El supervisor enruta por parecido de
+nombre y manda a `sin_agente` todo lo demás. Dos de los tres fallos de la primera corrida venían de
+acá, y NO del agente.
+
+DESPUÉS (tools/configurar_fichas.py --base http://127.0.0.1:2024):
+
+  - Agente Administrador: Recepción y orientación del Recetario para Servicios de Catering: da la
+    bienvenida saludando según la hora de Santiago, recuerda el nombre del usuario (y lo pregunta si
+    no lo sabe), conoce las habilidades de todos los demás y dice qué agentes hay y a quién conviene
+    preguntarle. También atiende saludos, cortesías y despedidas. No resuelve la consulta
+    especializada él mismo: orienta y deriva. (skills: Agente Administrador Capabilities)
+  - Agente de Cocina Chilena: Cocina chilena: conoce recetas clásicas, muestra ingredientes, calcula
+    cuánto cuesta producir una receta (por ingrediente, total y por persona, en CLP), recomienda
+    recetas por restricción (vegetariano, vegano, sin gluten, económica) y da una estimación
+    nutricional aproximada (kcal). No responde fuera de la cocina.
+    (skills: Agente de Cocina Chilena Capabilities)
+
+En el servidor esto lo sostiene el servicio `recetario-fichas`, que las re-aplica porque langgraph
+las borra. Pasó EN VIVO durante esta sesión: a mitad de las corridas langgraph recargó y borró la
+tarjeta de cocinachilena, y lo detectó el guardia nuevo del corredor en vez de una corrida silenciosa.
