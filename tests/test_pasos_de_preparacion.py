@@ -238,3 +238,46 @@ def test_el_corredor_del_conjunto_consulta_ese_aviso():
         encoding="utf-8")
     assert "casos_que_chocan_con_una_receta_firmada" in t, (
         "el corredor del conjunto no consulta si una receta del caso quedó firmada")
+
+
+# ── el listado del administrador ────────────────────────────────────────────────────────────────
+
+def test_el_listado_muestra_el_estado_de_cada_receta():
+    """Con 76 recetas, la pregunta que uno se hace es «¿cuáles me faltan?», y contestarla entrando a
+    cada una no se hace. Los cuatro estados tienen que verse distintos en la lista."""
+    import re  # noqa: PLC0415
+
+    from src.canales import admin  # noqa: PLC0415
+
+    bd.asegurar_bd(forzar=True)
+    bd.fijar_estado_pasos("Arroz graneado", P.SI, "ezequiel")
+    for _ in range(len(bd.ver_pasos("Pebre")["pasos"])):
+        bd.borrar_paso("Pebre", 1)
+    bd.fijar_estado_pasos("Pebre", P.NO_APLICA, "ezequiel")
+
+    html = admin._recetas("ezequiel", "tok").decode("utf-8")
+    visto = {}
+    for fila in re.findall(r"<tr>.*?</tr>", html, re.S):
+        nombre = re.search(r"<b>([^<]+)</b></a>", fila)
+        chip = re.search(r'chip style="color:[^"]+">([^<]+)<', fila)
+        if nombre and chip:
+            visto[nombre.group(1)] = chip.group(1)
+    assert visto.get("Arroz graneado") == "✓ revisado"
+    assert visto.get("Pebre") == "no lleva"
+    assert visto.get("Pastel de choclo") == "borrador"
+    assert len(set(visto.values())) >= 3, "los estados no se distinguen en el listado"
+
+
+def test_el_avance_cuenta_solo_las_REVISADAS():
+    """Sólo las revisadas se le entregan a quien pregunta, así que ésa es la cifra que dice cuánto
+    del catálogo responde de verdad. Un contador que sumara los borradores mentiría sobre eso."""
+    from src.canales import admin  # noqa: PLC0415
+
+    bd.asegurar_bd(forzar=True)
+    estados = admin._estados_de_pasos()
+    assert admin._avance_de_pasos(estados).count("<b>0</b>") >= 1, "sin firmar, el avance es 0"
+    bd.fijar_estado_pasos("Arroz graneado", P.SI, "ezequiel")
+    texto = admin._avance_de_pasos(admin._estados_de_pasos())
+    assert "<b>1</b>" in texto and f"<b>{len(estados)}</b>" in texto
+    # Concordancia: «1 receta espera», no «1 esperan».
+    assert "esperan revisión" in texto, "con 75 pendientes, el verbo va en plural"
