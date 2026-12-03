@@ -3,7 +3,7 @@
 # Objetivo: Base de conocimiento (PostgreSQL) de recetas chilenas clásicas + costeo.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261110 2013
-# Última modificación: 20261201 1223
+# Última modificación: 20261203 0230
 # --8<-- fin-encabezado-grupo
 
 """Base de conocimiento (**PostgreSQL**) de recetas chilenas clásicas + costeo.
@@ -120,12 +120,32 @@ _DESCRIPCIONES_CORREGIDAS = {
 MERMA_MAXIMA = 0.95
 
 
+# CAT-M3 · CAT-MB3 · el paso a paso de cada receta. El estado nace en `no_se` y NO en una lista
+# vacia: «sin pasos» no es «no lleva preparacion», que es la misma forma de «sin dato» no es «sin
+# alergenos». Quien firma queda registrado, porque un procedimiento sin autor es un procedimiento
+# que nadie se atribuyo.
+_COLS_RECETAS = (
+    ("pasos_estado", "TEXT NOT NULL DEFAULT 'no_se'"),
+    # Para cuantas porciones se escribieron. Las CANTIDADES escalan solas; los PROCEDIMIENTOS no —lo
+    # que va al horno en una fuente para 4 va en tandas para 40— asi que el numero viaja con ellos.
+    ("pasos_porciones", "INTEGER NOT NULL DEFAULT 0"),
+    ("pasos_revisado_por", "TEXT NOT NULL DEFAULT ''"),
+    ("pasos_revisado_en", "TEXT NOT NULL DEFAULT ''"),
+)
+
+
 def _ddl(idcol: str = "") -> list[str]:  # noqa: ARG001 - estas tablas no llevan id autoincremental
     """DDL del catálogo (idéntico en PostgreSQL y en el fallback InMem)."""
     cols_extra = ", ".join(f"{c} {t}" for c, t in _COLS_NUEVAS)
     return [
         "CREATE TABLE IF NOT EXISTS recetas (nombre TEXT PRIMARY KEY, porciones_base INTEGER, "
-        "descripcion TEXT, categoria TEXT NOT NULL DEFAULT 'fondo')",
+        "descripcion TEXT, categoria TEXT NOT NULL DEFAULT 'fondo', "
+        + ", ".join(f"{c} {ti}" for c, ti in _COLS_RECETAS) + ")",
+        # CAT-M3 · CAT-MB3 · el paso a paso. El TEXTO vive acá y el ESTADO en `recetas`, igual que
+        # los alergenos viven en el ingrediente y su estado al lado: el dato y la confianza que
+        # merece son dos cosas distintas, y mezclarlas fue el defecto de los alergenos.
+        "CREATE TABLE IF NOT EXISTS receta_pasos (receta TEXT NOT NULL, orden INTEGER NOT NULL, "
+        "texto TEXT NOT NULL)",
         f"CREATE TABLE IF NOT EXISTS ingredientes (nombre TEXT PRIMARY KEY, unidad TEXT, "
         f"precio_clp REAL, {cols_extra})",
         "CREATE TABLE IF NOT EXISTS receta_items (receta TEXT NOT NULL, ingrediente TEXT NOT NULL, "
@@ -905,6 +925,8 @@ def _actualizar_esquema(db) -> None:  # noqa: ANN001
     # CAT-M1 · la categoria del plato. Sin ella no se puede verificar que una entrega cubra el menu
     # que el cliente pidio («entrada, fondo, postre»), que es justo lo que mide esa regla.
     db.execute("ALTER TABLE recetas ADD COLUMN IF NOT EXISTS categoria TEXT NOT NULL DEFAULT 'fondo'")
+    for col, tipo in _COLS_RECETAS:
+        db.execute(f"ALTER TABLE recetas ADD COLUMN IF NOT EXISTS {col} {tipo}")
     pobladas = _completar_columna_recien_creada(db)
     if pobladas:
         print("[catalogo] columnas nuevas pobladas desde la semilla: "
@@ -1058,8 +1080,46 @@ def asegurar_bd(forzar: bool = False) -> str:
         else:
             _rellenar_parametros(db)
             _corregir_descripciones(db)
+        _sembrar_pasos(db)
         _SEMBRADO[db.backend] = True
         return db.backend
+
+
+def _sembrar_pasos(db) -> int:  # noqa: ANN001
+    """Objetivo: poner el paso a paso de la semilla en las recetas que NO tienen ninguno.
+    Entradas: db. Salida: cuántas recetas se sembraron.
+
+    **Siembra sólo donde el estado es `no_se`.** Nunca pisa un borrador que alguien esté corrigiendo
+    ni una receta ya firmada: lo escrito por una persona gana siempre sobre la semilla. Es la misma
+    regla que `_completar_columna_recien_creada`, que puebla una columna sólo si está entera en su
+    valor por omisión.
+
+    Entra como **`borrador`**, nunca firmado. Lo escribió un modelo y nadie lo ha revisado, así que
+    el agente no lo entrega — para quien pregunta, se ve igual que una receta sin pasos."""
+    from src.agente_cocinachilena.pasos_semilla import PASOS  # noqa: PLC0415
+
+    sembradas = 0
+    for receta, lista in PASOS.items():
+        fila = db.execute("SELECT pasos_estado FROM recetas WHERE nombre = %s", (receta,)).fetchone()
+        if not fila or fila["pasos_estado"] != "no_se":
+            continue
+        # Una receta en `no_se` CON filas guardadas es una incoherencia, y aparece de verdad: al
+        # resembrar el catálogo, `recetas` se recrea —el estado vuelve a su valor por omisión— y las
+        # filas de `receta_pasos` sobreviven. Quedaba una receta «sin pasos» con pasos adentro, que
+        # el agente nunca mostraría y nadie podría firmar. Se repara acá, que es donde se nota.
+        huerfanas = db.execute("SELECT COUNT(*) AS n FROM receta_pasos WHERE receta = %s",
+                               (receta,)).fetchone()["n"]
+        if huerfanas:
+            db.execute("DELETE FROM receta_pasos WHERE receta = %s", (receta,))
+        for n, texto in enumerate(lista, 1):
+            db.execute("INSERT INTO receta_pasos (receta, orden, texto) VALUES (%s,%s,%s)",
+                       (receta, n, texto))
+        db.execute("UPDATE recetas SET pasos_estado = 'borrador', pasos_porciones = porciones_base "
+                   "WHERE nombre = %s", (receta,))
+        sembradas += 1
+    if sembradas:
+        print(f"[catalogo] paso a paso sembrado en {sembradas} receta(s), como BORRADOR sin revisar")
+    return sembradas
 
 
 def estado() -> dict:
@@ -1141,6 +1201,31 @@ def ver_receta(nombre: str) -> dict:
                   "descripcion": r["descripcion"], "categoria": r["categoria"],
                   "ingredientes": [{"ingrediente": it["ingrediente"], "cantidad": it["cantidad"],
                                     "unidad": it["unidad"]} for it in items]}
+        # CAT-M3 · CAT-MB3 · el paso a paso sale de aca SOLO si una persona lo firmo.
+        #
+        # **La regla vive en los datos y no en el prompt, a proposito.** Una instruccion del prompt
+        # la rodea una pregunta bien formulada, y no la mira ninguna prueba; una funcion que no
+        # devuelve el dato no se puede convencer. Un borrador se ve, desde afuera, exactamente igual
+        # que una receta sin pasos — porque un borrador no es medio dato: o alguien se hace
+        # responsable, o para quien pregunta no existe.
+        from src.agente_cocinachilena import pasos as _pasos  # noqa: PLC0415
+
+        estado = r["pasos_estado"]
+        salida["pasos_estado"] = estado
+        if estado == _pasos.SI:
+            salida["pasos"] = [f["texto"] for f in db.execute(
+                "SELECT texto FROM receta_pasos WHERE receta = %s ORDER BY orden",
+                (r["nombre"],)).fetchall()]
+            salida["pasos_para_porciones"] = r["pasos_porciones"] or r["porciones_base"]
+            salida["pasos_revisado_por"] = r["pasos_revisado_por"]
+            salida["pasos_nota"] = _pasos.NOTA_AL_PIE
+        elif estado == _pasos.NO_APLICA:
+            salida["pasos_nota"] = ("Esta receta no lleva procedimiento: es una decisión declarada, "
+                                    "no un dato que falte.")
+        else:
+            # `no_se` y `borrador` dicen lo MISMO. Esa es la opcion A.
+            salida["pasos_nota"] = ("No tengo el paso a paso verificado de esta receta. El catálogo "
+                                    "guarda qué lleva y cuánto, no cómo se prepara.")
     # Los alergenos viajan CON la receta. Antes solo los devolvia `clasificar`, asi que quien pedia
     # una receta directamente —en vez de pedir recomendaciones— no veia ni los alergenos ni la
     # advertencia: la via mas natural de consulta era la unica sin el dato de seguridad.
@@ -1679,3 +1764,196 @@ def resumen_catalogo() -> dict:
     return {"ingredientes": n_i, "recetas": n_r, "items": n_it, "sin_kcal": sin_p,
             "recetas_sin_ingredientes": huerf, "backend": e["backend"],
             "durable": e["durable"], "esquema": e.get("esquema", "-")}
+
+
+# ── el paso a paso (CAT-M3 · CAT-MB3) ───────────────────────────────────────────────────────────
+# El texto vive en `receta_pasos` y el estado en `recetas`. Quien lo escribe es una persona desde el
+# administrador: NINGUNA herramienta del agente toca esta tabla, y hay una prueba que lo exige. Es
+# lo que sostiene que un paso guardado sea la declaracion de alguien y no texto generado.
+
+def _renumerar_pasos(db, receta: str) -> None:  # noqa: ANN001
+    """Deja `orden` contiguo desde 1, sin huecos ni repetidos.
+
+    Se llama despues de borrar y de mover, que son los dos unicos lugares donde se rompe. Un hueco
+    no se ve en la pantalla —la lista se dibuja en orden igual— y rompe el movimiento siguiente."""
+    filas = db.execute("SELECT orden, texto FROM receta_pasos WHERE receta = %s ORDER BY orden",
+                       (receta,)).fetchall()
+    db.execute("DELETE FROM receta_pasos WHERE receta = %s", (receta,))
+    for n, f in enumerate(filas, 1):
+        db.execute("INSERT INTO receta_pasos (receta, orden, texto) VALUES (%s,%s,%s)",
+                   (receta, n, f["texto"]))
+
+
+def ver_pasos(receta: str) -> dict:
+    """Objetivo: el paso a paso de una receta, con su estado y su firma.
+    Entradas: receta (str). Salida: dict — {receta, estado, porciones, revisado_por, revisado_en,
+    pasos: [str]} o {nota} si la receta no existe.
+
+    **Devuelve el texto en cualquier estado**: es la vista del ADMINISTRADOR, que necesita ver el
+    borrador para poder corregirlo. Lo que decide si el agente lo muestra es `ver_receta`."""
+    receta = _texto(receta)
+    asegurar_bd()
+    with _conn() as db:
+        r = db.execute("SELECT nombre, porciones_base, pasos_estado, pasos_porciones, "
+                       "pasos_revisado_por, pasos_revisado_en FROM recetas WHERE nombre = %s",
+                       (receta,)).fetchone()
+        if not r:
+            return {"nota": f"No tengo la receta «{receta}»."}
+        pasos = [f["texto"] for f in db.execute(
+            "SELECT texto FROM receta_pasos WHERE receta = %s ORDER BY orden", (receta,)).fetchall()]
+    return {"receta": r["nombre"], "estado": r["pasos_estado"],
+            "porciones": r["pasos_porciones"] or r["porciones_base"],
+            "revisado_por": r["pasos_revisado_por"], "revisado_en": r["pasos_revisado_en"],
+            "pasos": pasos}
+
+
+def agregar_paso(receta: str, texto: str) -> dict:
+    """Objetivo: agregar un paso al final. Salida: {ok} o {ok: False, error}."""
+    receta, texto = _texto(receta), _texto(texto)
+    if not texto:
+        return {"ok": False, "error": "El paso no puede estar vacío."}
+    asegurar_bd()
+    with _conn() as db:
+        if not db.execute("SELECT 1 AS x FROM recetas WHERE nombre = %s", (receta,)).fetchone():
+            return {"ok": False, "error": f"No existe la receta «{receta}»."}
+        n = db.execute("SELECT COUNT(*) AS n FROM receta_pasos WHERE receta = %s",
+                       (receta,)).fetchone()["n"]
+        db.execute("INSERT INTO receta_pasos (receta, orden, texto) VALUES (%s,%s,%s)",
+                   (receta, n + 1, texto))
+        # Agregar un paso a una receta sin pasos la pone en BORRADOR, nunca directamente en firmada:
+        # firmar es un acto aparte y con nombre.
+        _tocar_borrador(db, receta)
+    return {"ok": True}
+
+
+def guardar_paso(receta: str, orden, texto: str) -> dict:
+    """Objetivo: cambiar el texto de un paso. Salida: {ok} o {ok: False, error}."""
+    receta, texto = _texto(receta), _texto(texto)
+    n = _numero(orden)
+    if not texto:
+        return {"ok": False, "error": "El paso no puede estar vacío."}
+    asegurar_bd()
+    with _conn() as db:
+        if not db.execute("SELECT 1 AS x FROM receta_pasos WHERE receta = %s AND orden = %s",
+                          (receta, int(n or 0))).fetchone():
+            return {"ok": False, "error": f"No existe el paso {orden} de «{receta}»."}
+        db.execute("UPDATE receta_pasos SET texto = %s WHERE receta = %s AND orden = %s",
+                   (texto, receta, int(n)))
+        # Editar un paso firmado lo devuelve a borrador: la firma era sobre el texto anterior.
+        _tocar_borrador(db, receta)
+    return {"ok": True}
+
+
+def borrar_paso(receta: str, orden) -> dict:
+    """Objetivo: quitar un paso y renumerar los que quedan. Salida: {ok} o {ok: False, error}."""
+    receta = _texto(receta)
+    n = _numero(orden)
+    asegurar_bd()
+    with _conn() as db:
+        if not db.execute("SELECT 1 AS x FROM receta_pasos WHERE receta = %s AND orden = %s",
+                          (receta, int(n or 0))).fetchone():
+            return {"ok": False, "error": f"No existe el paso {orden} de «{receta}»."}
+        db.execute("DELETE FROM receta_pasos WHERE receta = %s AND orden = %s", (receta, int(n)))
+        _renumerar_pasos(db, receta)
+        quedan = db.execute("SELECT COUNT(*) AS n FROM receta_pasos WHERE receta = %s",
+                            (receta,)).fetchone()["n"]
+        # Sin pasos vuelve a `no_se`, NO a una lista vacia firmada: una receta sin pasos no afirma
+        # que no lleve preparacion. Para eso esta `no_aplica`, que es una decision.
+        _fijar(db, receta, "no_se" if not quedan else "borrador", "", "")
+    return {"ok": True}
+
+
+def mover_paso(receta: str, orden, direccion: str) -> dict:
+    """Objetivo: subir o bajar un paso. Entradas: direccion 'subir'|'bajar'.
+    Salida: {ok} o {ok: False, error}."""
+    receta, direccion = _texto(receta), _texto(direccion).lower()
+    n = _numero(orden)
+    if direccion not in ("subir", "bajar"):
+        return {"ok": False, "error": "La dirección debe ser «subir» o «bajar»."}
+    asegurar_bd()
+    with _conn() as db:
+        filas = db.execute("SELECT orden, texto FROM receta_pasos WHERE receta = %s ORDER BY orden",
+                           (receta,)).fetchall()
+        textos = [f["texto"] for f in filas]
+        i = int(n or 0) - 1
+        j = i - 1 if direccion == "subir" else i + 1
+        if not (0 <= i < len(textos)) or not (0 <= j < len(textos)):
+            return {"ok": False, "error": "Ese paso ya está en el extremo."}
+        textos[i], textos[j] = textos[j], textos[i]
+        db.execute("DELETE FROM receta_pasos WHERE receta = %s", (receta,))
+        for k, texto in enumerate(textos, 1):
+            db.execute("INSERT INTO receta_pasos (receta, orden, texto) VALUES (%s,%s,%s)",
+                       (receta, k, texto))
+        _tocar_borrador(db, receta)
+    return {"ok": True}
+
+
+def fijar_estado_pasos(receta: str, estado: str, usuario: str = "") -> dict:
+    """Objetivo: firmar el paso a paso, devolverlo a borrador, o declarar que la receta no lleva.
+    Entradas: estado ('si' | 'borrador' | 'no_aplica'), usuario (quien lo hace).
+    Salida: {ok} o {ok: False, error}.
+
+    **Firmar es el unico acto que hace visible el paso a paso al agente**, y por eso exige que haya
+    algo que firmar y deja nombre y fecha. `no_se` no se fija a mano: es la ausencia, y se llega a
+    el borrando los pasos."""
+    from src.agente_cocinachilena import pasos as _pasos  # noqa: PLC0415
+
+    receta, estado, usuario = _texto(receta), _texto(estado), _texto(usuario)
+    if estado not in (_pasos.SI, _pasos.BORRADOR, _pasos.NO_APLICA):
+        return {"ok": False, "error": f"Estado no válido: «{estado}»."}
+    asegurar_bd()
+    with _conn() as db:
+        r = db.execute("SELECT porciones_base FROM recetas WHERE nombre = %s", (receta,)).fetchone()
+        if not r:
+            return {"ok": False, "error": f"No existe la receta «{receta}»."}
+        n = db.execute("SELECT COUNT(*) AS n FROM receta_pasos WHERE receta = %s",
+                       (receta,)).fetchone()["n"]
+        if estado == _pasos.SI and not n:
+            return {"ok": False, "error": "No hay pasos que firmar."}
+        if estado == _pasos.NO_APLICA and n:
+            return {"ok": False, "error": "Esta receta tiene pasos escritos: bórralos antes de "
+                                          "declarar que no lleva preparación."}
+        if estado == _pasos.SI and not usuario:
+            return {"ok": False, "error": "Firmar exige saber quién firma."}
+        if estado == _pasos.SI:
+            db.execute("UPDATE recetas SET pasos_porciones = CASE WHEN pasos_porciones > 0 "
+                       "THEN pasos_porciones ELSE porciones_base END WHERE nombre = %s", (receta,))
+        _fijar(db, receta, estado,
+               usuario if estado in (_pasos.SI, _pasos.NO_APLICA) else "",
+               _hoy() if estado in (_pasos.SI, _pasos.NO_APLICA) else "")
+    return {"ok": True}
+
+
+def fijar_porciones_pasos(receta: str, porciones) -> dict:
+    """Objetivo: decir para cuántas porciones se escribieron los pasos.
+    Salida: {ok} o {ok: False, error}."""
+    receta = _texto(receta)
+    n = _numero(porciones)
+    if n is None or n <= 0:
+        return {"ok": False, "error": "Las porciones deben ser un número mayor que 0."}
+    asegurar_bd()
+    with _conn() as db:
+        if not db.execute("SELECT 1 AS x FROM recetas WHERE nombre = %s", (receta,)).fetchone():
+            return {"ok": False, "error": f"No existe la receta «{receta}»."}
+        db.execute("UPDATE recetas SET pasos_porciones = %s WHERE nombre = %s", (int(n), receta))
+    return {"ok": True}
+
+
+def _fijar(db, receta: str, estado: str, por: str, cuando: str) -> None:  # noqa: ANN001
+    db.execute("UPDATE recetas SET pasos_estado = %s, pasos_revisado_por = %s, "
+               "pasos_revisado_en = %s WHERE nombre = %s", (estado, por, cuando, receta))
+
+
+def _tocar_borrador(db, receta: str) -> None:  # noqa: ANN001
+    """Cualquier edicion del texto devuelve la receta a BORRADOR y borra la firma.
+
+    Es la regla que impide el defecto obvio: firmar, editar, y que el agente siga entregando el
+    texto nuevo con la firma del viejo. **La firma es sobre un texto, no sobre una receta.**"""
+    _fijar(db, receta, "borrador", "", "")
+
+
+def _hoy() -> str:
+    import datetime as _dt  # noqa: PLC0415
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+
+    return _dt.datetime.now(ZoneInfo("America/Santiago")).strftime("%Y-%m-%d %H:%M")

@@ -3,7 +3,7 @@
 # Objetivo: Política de retención de datos: plazo declarado por tabla, purga y borrado a pedido.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 0930
-# Última modificación: 20261202 0930
+# Última modificación: 20261203 0230
 # --8<-- fin-encabezado-grupo
 
 """Política de retención · **DOC-G05** (`TK-0FA9000E`), decisión **D4** del PM.
@@ -107,6 +107,9 @@ SIN_PLAZO: dict[str, str] = {
     "recetas": "el catálogo de recetas y sus categorías. Una receta chilena no caduca por llevar "
                 "meses cargada, y borrarla dejaría a los `receta_items` apuntando a nada",
     "receta_items": "las cantidades de cada receta; sin ellas la receta queda vacía",
+    "receta_pasos": "estado actual: el paso a paso de cada receta, con su orden. Es catálogo, no "
+                    "histórico ni dato de una persona — purgarlo por antigüedad borraría el "
+                    "procedimiento de un plato por no haberlo editado en un año",
     "ingrediente_componentes": "de qué se compone un ingrediente, de donde hereda sus alérgenos (E3). "
                                "Purgarlo volvería a convertir lo desconocido en silencio",
     "ingrediente_sinonimos": "los nombres comerciales y regionales que resuelven a un ingrediente (E4)",

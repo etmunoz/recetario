@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **33** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **34** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |

@@ -1,0 +1,86 @@
+[catalogo] paso a paso sembrado en 76 receta(s), como BORRADOR sin revisar
+El paso a paso de las 76 recetas, contra el verificador · 2026-12-03
+
+76 recetas · 531 pasos
+
+  Arroz graneado                              6 pasos   sin marcas
+  Milcao                                      6 pasos   sin marcas
+  Porotos verdes con pimentón y almendras     7 pasos   sin marcas
+  Puré de papas                               6 pasos   sin marcas
+  Sopaipillas                                 8 pasos   sin marcas
+  Mote con huesillo                           6 pasos   sin marcas
+  Vino navegado                               6 pasos   sin marcas
+  Empanadas de mariscos                       8 pasos   sin marcas
+  Empanadas de pino                          10 pasos   sin marcas
+  Empanadas de pino sin gluten               10 pasos   sin marcas
+  Empanadas de queso                          7 pasos   sin marcas
+  Ensalada a la chilena de repollo            5 pasos   sin marcas
+  Ensalada chilena                            6 pasos   sin marcas
+  Ensalada con aderezo de mostaza y miel      6 pasos   sin marcas
+  Ensalada de betarraga                       6 pasos   sin marcas
+  Ensalada de quinoa con palta                6 pasos   sin marcas
+  Ensalada surtida                            5 pasos   sin marcas
+  Locos mayo                                  6 pasos   sin marcas
+  Machas a la parmesana                       7 pasos   sin marcas
+  Mariscal                                    6 pasos   sin marcas
+  Ostiones a la parmesana                     7 pasos   sin marcas
+  Ajiaco                                      7 pasos   sin marcas
+  Arroz a la valenciana chilena               7 pasos   sin marcas
+  Arroz con mariscos                          8 pasos   sin marcas
+  Caldillo de congrio                         8 pasos   sin marcas
+  Caldillo de reineta                         9 pasos   sin marcas
+  Carbonada                                   7 pasos   sin marcas
+  Carne mechada                               8 pasos   sin marcas
+  Cazuela de ave                              7 pasos   sin marcas
+  Cazuela de cerdo con chuchoca               7 pasos   sin marcas
+  Cazuela de vacuno                           6 pasos   sin marcas
+  Charquicán                                  7 pasos   sin marcas
+  Charquicán de cochayuyo                     8 pasos   sin marcas
+  Choripán                                    6 pasos   sin marcas
+  Chorrillana                                 6 pasos   sin marcas
+  Chupe de jaiba                              7 pasos   sin marcas
+  Completo italiano                           6 pasos   sin marcas
+  Garbanzos guisados                          6 pasos   sin marcas
+  Humitas                                     7 pasos   sin marcas
+  Lentejas                                    7 pasos   sin marcas
+  Lentejas vegetarianas                       6 pasos   sin marcas
+  Paila marina                                8 pasos   sin marcas
+  Pantrucas                                   8 pasos   sin marcas
+  Pastel de choclo                           10 pasos   sin marcas
+  Pollo al jugo con arvejas                   6 pasos   sin marcas
+  Porotos con riendas                         7 pasos   sin marcas
+  Porotos granados                            7 pasos   sin marcas
+  Porotos hallados veganos                    7 pasos   sin marcas
+  Prietas con puré                            7 pasos   sin marcas
+  Pulmay                                      7 pasos   sin marcas
+  Quinoa guisada con porotos                  7 pasos   sin marcas
+  Salmón al horno con quinoa                  6 pasos   sin marcas
+  Salmón marinado en soya y merkén            6 pasos   sin marcas
+  Sopa de lentejas con espinaca               6 pasos   sin marcas
+  Sándwich de arrollado en hallulla           6 pasos   sin marcas
+  Tomaticán                                   6 pasos   sin marcas
+  Tomaticán vegetariano                       6 pasos   sin marcas
+  Tortilla de zapallo italiano                7 pasos   sin marcas
+  Valdiviano                                  7 pasos   sin marcas
+  Pan amasado                                 8 pasos   sin marcas
+  Alfajores                                   9 pasos   sin marcas
+  Alfajores de maicena                        8 pasos   sin marcas
+  Arroz con leche                             7 pasos   sin marcas
+  Arroz con leche de almendras                7 pasos   sin marcas
+  Barritas de maní y sésamo                   7 pasos   sin marcas
+  Calzones rotos                              8 pasos   sin marcas
+  Kuchen de frambuesa                         8 pasos   sin marcas
+  Leche asada                                 7 pasos   sin marcas
+  Mazamorra de avena con miel                 6 pasos   sin marcas
+  Picarones                                   8 pasos   sin marcas
+  Pie de limón                                8 pasos   sin marcas
+  Sopaipillas pasadas                         7 pasos   sin marcas
+  Sémola con leche                            6 pasos   sin marcas
+  Torta de tres leches                       10 pasos   sin marcas
+  Chancho en piedra                           6 pasos   sin marcas
+  Pebre                                       7 pasos   sin marcas
+
+76 de 76 sin ninguna marca.
+
+Y ninguno es visible: las 76 entraron como BORRADOR.
+Estado del agente para el pastel de choclo: dice que NO los tiene

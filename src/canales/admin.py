@@ -3,7 +3,7 @@
 # Objetivo: Sitio de administración (:8813): CRUD del catálogo paramétrico y claves por web, solo para admins.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261129 1700
-# Última modificación: 20261130 2125
+# Última modificación: 20261203 0230
 # --8<-- fin-encabezado-grupo
 
 """Sitio de administración — `administradorrecetario.etmk.cl` (proxy a 127.0.0.1:8813).
@@ -552,6 +552,97 @@ def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> byt
     return _marco("Recetas", usuario, "/recetas", cuerpo, msg, admin)
 
 
+def _tarjeta_pasos(nombre: str, csrf: str, det: dict) -> str:
+    """Objetivo: el editor del paso a paso de una receta, para el administrador.
+    Entradas: nombre (str), csrf (str), det (dict) — lo que devuelve `ver_receta`.
+    Salida: str — el HTML de la tarjeta.
+
+    **Una fila = un formulario**, igual que los ingredientes: es el patrón que ya existe en esta
+    pantalla y evita que un cambio en un paso arrastre a los demás.
+
+    Las marcas (⚑) las pone `pasos.revisar`, y **no bloquean**: ordenan por dónde empezar a mirar.
+    Revisar 76 recetas se hace si el trabajo viene priorizado; si no, se firma en bloque."""
+    from src.agente_cocinachilena import bd_recetas as _bd, pasos as _pasos  # noqa: PLC0415
+
+    info = _bd.ver_pasos(nombre)
+    catalogo = [i["nombre"] for i in _bd.listar_ingredientes()]
+    de_la_receta = [i["ingrediente"] for i in det["ingredientes"]]
+    estado = info["estado"]
+
+    etiqueta = {_pasos.NO_SE: "sin pasos",
+                _pasos.BORRADOR: "borrador sin revisar",
+                _pasos.SI: f'revisado por {info["revisado_por"]} · {info["revisado_en"]}',
+                _pasos.NO_APLICA: "no lleva pasos"}.get(estado, estado)
+    color = "#1b7f3b" if estado == _pasos.SI else ("#a35b00" if estado == _pasos.BORRADOR else "#555")
+
+    filas = ""
+    for n, texto in enumerate(info["pasos"], 1):
+        avisos = _pasos.revisar(texto, de_la_receta, catalogo)
+        marca = ("".join(f'<div class=hint style="color:#a35b00">⚑ {_e(a)}</div>' for a in avisos)
+                 if avisos else "")
+        oculto = (f'<input type=hidden name=csrf value="{_e(csrf)}">'
+                  f'<input type=hidden name=receta value="{_e(nombre)}">'
+                  f'<input type=hidden name=orden value="{n}">')
+        filas += (
+            '<tr><td style="vertical-align:top;width:34px"><b>' + str(n) + '</b></td>'
+            '<td><form method=post action="/pasos/guardar" style="display:flex;gap:6px">'
+            + oculto +
+            f'<input name=texto value="{_e(texto)}" style="flex:1">'
+            '<button>Guardar</button></form>' + marca + '</td>'
+            '<td style="white-space:nowrap;vertical-align:top">'
+            '<form method=post action="/pasos/mover" style="display:inline">' + oculto +
+            '<input type=hidden name=direccion value=subir><button title="Subir">&#8593;</button></form> '
+            '<form method=post action="/pasos/mover" style="display:inline">' + oculto +
+            '<input type=hidden name=direccion value=bajar><button title="Bajar">&#8595;</button></form> '
+            '<form method=post action="/pasos/borrar" style="display:inline">' + oculto +
+            '<button class=del>Quitar</button></form></td></tr>')
+
+    if not filas:
+        filas = ('<tr><td colspan=3 class=hint>Esta receta no tiene pasos escritos. '
+                 'Agrega el primero abajo, o declara que no lleva preparación.</td></tr>')
+
+    acciones = (
+        '<form method=post action="/pasos/estado" style="display:inline">'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        f'<input type=hidden name=receta value="{_e(nombre)}">'
+        '<input type=hidden name=estado value=si>'
+        '<button' + (' disabled' if not info["pasos"] else '') + '>&#10003; Marcar como revisado'
+        '</button></form> ')
+    if estado == _pasos.SI:
+        acciones += (
+            '<form method=post action="/pasos/estado" style="display:inline">'
+            f'<input type=hidden name=csrf value="{_e(csrf)}">'
+            f'<input type=hidden name=receta value="{_e(nombre)}">'
+            '<input type=hidden name=estado value=borrador>'
+            '<button class=btn-ghost>Volver a borrador</button></form> ')
+    if not info["pasos"]:
+        acciones += (
+            '<form method=post action="/pasos/estado" style="display:inline">'
+            f'<input type=hidden name=csrf value="{_e(csrf)}">'
+            f'<input type=hidden name=receta value="{_e(nombre)}">'
+            '<input type=hidden name=estado value=no_aplica>'
+            '<button class=btn-ghost>Esta receta no lleva pasos</button></form>')
+
+    return (
+        '<div class=card><h2 style="margin-top:0">Paso a paso</h2>'
+        f'<div style="margin-bottom:10px"><span class=chip style="color:{color}">{_e(etiqueta)}</span>'
+        '<form method=post action="/pasos/porciones" style="display:inline;margin-left:8px">'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        f'<input type=hidden name=receta value="{_e(nombre)}">'
+        'escritos para <input name=porciones style="width:60px" '
+        f'value="{_e(info["porciones"])}"> porciones <button>Guardar</button></form></div>'
+        '<div class=hint style="margin-bottom:10px">Sólo se muestran al agente los pasos '
+        '<b>revisados</b>. Un borrador se ve, desde afuera, igual que una receta sin pasos.</div>'
+        '<div style="overflow-x:auto"><table>' + filas + '</table></div>'
+        '<form method=post action="/pasos/agregar" style="margin-top:12px;display:flex;gap:6px">'
+        f'<input type=hidden name=csrf value="{_e(csrf)}">'
+        f'<input type=hidden name=receta value="{_e(nombre)}">'
+        '<input name=texto placeholder="texto del paso nuevo" style="flex:1">'
+        '<button>Agregar</button></form>'
+        f'<div style="margin-top:12px">{acciones}</div>'
+        f'<div class=hint style="margin-top:10px">{_e(_pasos.NOTA_AL_PIE)}</div></div>')
+
+
 def _receta(usuario: str, csrf: str, nombre: str, msg: str = "", admin: bool = False) -> bytes:
     det = bd_recetas.ver_receta(nombre)
     if det.get("nota"):
@@ -607,6 +698,7 @@ def _receta(usuario: str, csrf: str, nombre: str, msg: str = "", admin: bool = F
         f'<div><label>Agregar ingrediente</label><select name=ingrediente>{opts}</select></div>'
         '<div><label>Cantidad</label><input name=cantidad></div>'
         '<div><button>Agregar</button></div></div></form></div>'
+        + _tarjeta_pasos(nombre, csrf, det) +
         '<div class=card><form method=post action="/recetas/borrar">'
         f'<input type=hidden name=csrf value="{_e(csrf)}">'
         f'<input type=hidden name=nombre value="{_e(nombre)}">'
@@ -821,6 +913,37 @@ class Handler(BaseHTTPRequestHandler):
             res = bd_recetas.borrar_receta(f.get("nombre"))
             if res["ok"]:
                 self._evento(u, f"catálogo: receta «{f.get('nombre')}» borrada")
+        elif ruta.startswith("/pasos/"):
+            # CAT-M3 · CAT-MB3 · el editor del paso a paso. Todas vuelven a la misma receta y todas
+            # dejan su evento: firmar un procedimiento es un acto con nombre y hora, igual que
+            # cambiar la declaración de alérgenos de un ingrediente.
+            destino = f"/receta?nombre={quote(f.get('receta', ''))}"
+            receta = f.get("receta", "")
+            if ruta == "/pasos/agregar":
+                res = bd_recetas.agregar_paso(receta, f.get("texto"))
+                hecho = "paso agregado a"
+            elif ruta == "/pasos/guardar":
+                res = bd_recetas.guardar_paso(receta, f.get("orden"), f.get("texto"))
+                hecho = f"paso {f.get('orden')} editado en"
+            elif ruta == "/pasos/borrar":
+                res = bd_recetas.borrar_paso(receta, f.get("orden"))
+                hecho = f"paso {f.get('orden')} quitado de"
+            elif ruta == "/pasos/mover":
+                res = bd_recetas.mover_paso(receta, f.get("orden"), f.get("direccion"))
+                hecho = f"paso {f.get('orden')} movido ({f.get('direccion')}) en"
+            elif ruta == "/pasos/porciones":
+                res = bd_recetas.fijar_porciones_pasos(receta, f.get("porciones"))
+                hecho = f"pasos escritos para {f.get('porciones')} porciones en"
+            elif ruta == "/pasos/estado":
+                estado = f.get("estado", "")
+                res = bd_recetas.fijar_estado_pasos(receta, estado, u)
+                hecho = {"si": "pasos FIRMADOS en", "borrador": "pasos devueltos a borrador en",
+                         "no_aplica": "declarado que NO lleva pasos:"}.get(estado, "pasos: ") 
+            else:
+                res = {"ok": False, "error": "Acción de pasos desconocida."}
+                hecho = ""
+            if res["ok"] and hecho:
+                self._evento(u, f"catálogo: {hecho} «{receta}»")
         elif ruta in ("/items/guardar", "/items/borrar"):
             destino = f"/receta?nombre={quote(f.get('receta', ''))}"
             if ruta == "/items/guardar":
