@@ -131,3 +131,43 @@ compartida en producción, y para quien usa el chat no pasó nada.
 > capas `sudo` → `bash -c` → `python -c`. La que funcionó pasa el Python por **entrada estándar**.
 > Es la tercera vez en este proyecto que un comando enviado al PM falla por el contexto de quien lo
 > ejecuta, y la salida es siempre la misma: **quitar capas, no escapar mejor**.
+
+## La Fase C, completa el mismo día
+
+El PM revisó y firmó **las 76**. Verificado en producción:
+
+```
+  si -> 76 recetas
+  firmadas sin autor registrado: 0
+  el agente entrega los pasos de Lentejas: True
+```
+
+La segunda línea es la que importa: **una firma sin nombre no es una atestación**. Las 76 tienen
+quién y cuándo.
+
+El recorrido entero cabe en dos líneas, y entre ellas **no cambió una línea de código**:
+
+```
+  antes:   borrador -> 76 recetas · el agente entrega pasos: False
+  ahora:   si       -> 76 recetas · el agente entrega pasos: True
+```
+
+Lo que cambió fue **quién se hizo responsable**. Eso era exactamente lo que la opción A buscaba: que
+el contenido pudiera entrar sin riesgo y que mostrarlo fuera un acto aparte, con nombre.
+
+### Qué se mueve ahora, y qué no
+
+- **`CAT-MB3` debería pasar de *Parcial* a *Cumple*.** El auditor lo dejó en Parcial porque la
+  cobertura era parcial —una de 76— y eso dejó de ser cierto. **Con la misma ficha `v0.2.2`, sin
+  cambiarle nada.**
+- **La ficha no necesita tocarse**, y fue deliberado: describe el **mecanismo**, no el conteo. Si se
+  hubiera escrito «1 de 76 revisadas», hoy estaría mintiendo. *Una cifra sobre un estado que vive en
+  producción no puede vivir en un documento.*
+- **El verificador de cumplimiento pasa `CAT-M3` a `OPERATIVO`** solo, porque lo deriva del catálogo.
+
+### Lo que queda dicho, y no se repite
+
+Los 531 pasos **los escribió un modelo**. La firma del PM es la atestación de que una persona los
+revisó, y el sistema registra su nombre en cada una. Se acordó así para este ejercicio —son fieles
+al catálogo y el verificador no marcó ninguno—, y queda escrito acá porque **si esto alguna vez deja
+de ser un ejercicio y entra a una cocina, ése es el punto a revisar con calma**, no el código.
