@@ -170,7 +170,7 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       que el costeo cobrara la cantidad neta en vez de la bruta y **subestimara lo que hay que
       comprar** en esos 50 ingredientes — un presupuesto que se queda corto en la compra. Se corrigen
       desde el administrador, ingrediente por ingrediente, cuando alguien las mida.*
-- [ ] **CAT-M3 / CAT-MB3** · pasos de preparación en el catálogo.
+- [x] **CAT-M3 / CAT-MB3** · pasos de preparación en el catálogo — **construido el 2026-12-03**.
       *Sigue abierta **a propósito**: es dato de cocina, lo escribe quien sabe cocinar. Al aceptar
       **R-20** —la logística y la presentación, que sí quedan fuera de alcance— esta regla se dejó
       **explícitamente fuera** de esa aceptación: aceptarla habría cancelado en silencio este
@@ -186,6 +186,14 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       no sube el puntaje —se hace porque la cocina lo necesita—; que un paso es donde alguien
       escribiría una promesa de seguridad que el sistema no verifica; y que los procedimientos **no
       escalan** con los comensales aunque las cantidades sí.*
+      *Se construyó la **Fase A** (bitácora 0068): tabla `receta_pasos`, los cuatro estados, el
+      editor en el administrador y la lectura del agente, **que sólo entrega lo firmado**. Y se
+      escribieron los **76 paso a paso** —531 pasos— con las reglas del plan: sólo los ingredientes
+      que cada receta declara, sin cifras y sin afirmaciones de seguridad. Entraron como
+      **borrador**, así que el sistema se comportó igual que antes hasta que el PM firmó la primera.*
+      *Lo que queda es dato de cocina y es del equipo: revisar y firmar las demás, de a una. Con
+      cada firma esa receta empieza a responder, y las no firmadas siguen diciendo que no las
+      tienen — las dos cosas ciertas a la vez.*
 - [x] **CAT-A4** · `precio_actualizado_en` y un aviso cuando el precio pasa de N días. **No bloquea**:
       un precio viejo encarece una propuesta, no enferma a nadie.
 

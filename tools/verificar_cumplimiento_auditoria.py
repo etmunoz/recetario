@@ -3,7 +3,7 @@
 # Objetivo: Ejecutar la comprobación de cada hallazgo de la auditoría y reportar el estado REAL.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 2300
-# Última modificación: 20261202 2300
+# Última modificación: 20261203 1200
 # --8<-- fin-encabezado-grupo
 
 """Estado de cumplimiento de la auditoría **AUD-2E9A9EA757**, hallazgo por hallazgo, **ejecutándolo**.
@@ -224,12 +224,28 @@ def comprobar() -> list[Resultado]:
             donde="manual_tecnico · columna precio_actualizado_en",
             bitacora=("0047",))
 
+    # CAT-M3 · CAT-MB3 · se DERIVA del catálogo, no se afirma. Hasta el 2026-12-03 el estado estaba
+    # escrito a mano como PENDIENTE y su propia evidencia derivada ya lo contradecía: `ver_receta`
+    # devolvía `pasos_estado` mientras la frase decía «el catálogo NO guarda pasos». Una afirmación
+    # a mano al lado de un dato que se consulta siempre termina así.
+    from src.agente_cocinachilena import pasos as _p  # noqa: PLC0415
+
+    with bd._conn() as _db:  # noqa: SLF001 - el verificador mira el catálogo a propósito
+        _por_estado = {f["pasos_estado"]: f["n"] for f in _db.execute(
+            "SELECT pasos_estado, COUNT(*) n FROM recetas GROUP BY pasos_estado").fetchall()}
+        _guardados = _db.execute("SELECT COUNT(*) n FROM receta_pasos").fetchone()["n"]
+    _firmadas = _por_estado.get(_p.SI, 0)
+    _total = sum(_por_estado.values())
     agregar(id="CAT-M3", titulo="Pasos de preparación en el catálogo", severidad="Media",
-            estado=PENDIENTE,
-            evidencia="El catálogo NO guarda pasos: ver_receta devuelve "
-                      f"{sorted(bd.ver_receta('Pastel de choclo').keys())[:4]}… sin instrucciones. "
-                      "Si alguien los pide, los improvisa el modelo.",
-            donde="plan de remediación, fase 3 · abierto a propósito: es dato de cocina")
+            estado=OPERATIVO if _firmadas else PARCIAL,
+            evidencia=f"El catálogo guarda el paso a paso: {_guardados} pasos en {_total} recetas. "
+                      f"{_firmadas} revisada(s) y firmada(s) por una persona, que son las únicas que "
+                      "el agente entrega; el resto responde que no las tiene.",
+            limite=("" if _firmadas else
+                    "Hay pasos guardados pero NINGUNO revisado, así que el agente no entrega "
+                    "ninguno: desde afuera se comporta igual que antes de tenerlos."),
+            donde="manual_tecnico · tabla receta_pasos · administrador: tarjeta «Paso a paso»",
+            bitacora=("0068",))
 
     t = trazas.registrar("auditoria:verificacion", "verificador", "comprobación de cumplimiento",
                          "ok", "—", ["verificacion"], "local", 0, 100, 10, uso_cubre="ruteo")

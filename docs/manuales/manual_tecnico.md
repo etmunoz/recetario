@@ -5,7 +5,7 @@
 > **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-12-02 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
+**Última revisión:** 2026-12-03 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -113,7 +113,7 @@ flowchart TB
       PG["PostgreSQL PRIMARIO (durable)<br/>rol/base dedicados 'recetario' (compartido/aislado)<br/>memoria + checkpointer del coordinador (PG_DSN)"]
       INMEM["InMem (sqlite3 :memory:) FALLBACK volatil<br/>si Postgres falla, degrada sin romperse"]
       CFG["Config + estado Gemini (tablas config/estado)<br/>GOOGLE_API_KEY, API_KEY, SMTP_PASS, (REDIS_URL)"]
-      REC["Catalogo de recetas (5 tablas: recetas, ingredientes, receta_items,<br/>ingrediente_componentes, ingrediente_sinonimos)<br/>sembrado desde el codigo; administrable por el sitio de administracion"]
+      REC["Catalogo de recetas (6 tablas: recetas, ingredientes, receta_items,<br/>ingrediente_componentes, ingrediente_sinonimos, receta_pasos)<br/>sembrado desde el codigo; administrable por el sitio de administracion"]
       USR["Usuarios del login (tabla usuarios)<br/>PBKDF2; cache de solo lectura si PG cae"]
       PAU["Kill switch (tabla pausas)<br/>motivo, usuario, acta; ultimo estado conocido si PG cae"]
     end
@@ -168,11 +168,44 @@ flowchart TB
 
 | Tabla | Qué guarda |
 |---|---|
-| `recetas` | nombre (clave), porciones base, descripción |
+| `recetas` | nombre (clave), porciones base, descripción, **`categoria`** (CAT-M1), y el estado del paso a paso: **`pasos_estado`**, `pasos_porciones`, `pasos_revisado_por`, `pasos_revisado_en` |
 | `ingredientes` | nombre (clave), unidad, precio CLP, kcal, grupo, aptitudes, **`alergenos`**, **`alergenos_estado`**, **`ficha_proveedor`**, `merma` (fracción 0 a 0,95), `vida_util_dias` + `conservacion` (CAT-C5), `precio_actualizado_en` (CAT-A4), `carbohidratos_g` + `azucares_g` (CAT-C3) |
 | `receta_items` | qué cantidad de qué ingrediente lleva cada receta |
 | `ingrediente_componentes` | un ingrediente **se compone** de otros, y hereda sus alérgenos (E3) |
 | `ingrediente_sinonimos` | nombre comercial o regional → ingrediente del catálogo (E4) |
+| `receta_pasos` | el **paso a paso** de cada receta: `(receta, orden, texto)`, con `orden` contiguo desde 1 (CAT-M3 · CAT-MB3) |
+
+### El paso a paso, y por qué el texto y su estado viven separados
+
+`receta_pasos` guarda el **texto**; `recetas` guarda **cuánto se puede confiar en él**. Es el mismo
+reparto que los alérgenos —el dato en el ingrediente, su estado al lado—, y por el mismo motivo:
+mezclar las dos cosas fue lo que hizo que una lista vacía significara a la vez «sin alérgenos» y
+«no sabemos».
+
+`pasos_estado` tiene **cuatro** valores, y dos de ellos se comportan igual hacia afuera:
+
+| Estado | Qué significa | ¿`ver_receta` devuelve los pasos? |
+|---|---|---|
+| `no_se` | nadie escribió nada | no |
+| `borrador` | escrito, **sin revisar** | **no** |
+| `si` | una persona lo revisó y firmó | **sí** |
+| `no_aplica` | se decidió que no lleva procedimiento | no, y lo dice |
+
+**`no_se` y `borrador` son indistinguibles desde fuera, a propósito.** Un borrador no es medio dato:
+o alguien se hace responsable, o para quien pregunta no existe.
+
+**La regla vive en `ver_receta`, no en el prompt.** Una instrucción del prompt la rodea una pregunta
+bien formulada y no la mira ninguna prueba; una función que no devuelve el dato no se puede
+convencer.
+
+Tres reglas más que el esquema sostiene:
+
+- **Editar un paso firmado lo devuelve a `borrador` y borra la firma** — la firma es sobre un
+  *texto*, no sobre una receta.
+- **`orden` queda contiguo desde 1** tras borrar y tras mover: un hueco no se ve en la pantalla y
+  rompe el movimiento siguiente.
+- **Ninguna herramienta del agente escribe en `receta_pasos`.** Entran sólo por el sitio de
+  administración, con su evento en `eventos`. Hay una prueba derivada que lo exige.
 
 **Las tres columnas en negrita son seguridad alimentaria, no dato descriptivo**, y el esquema está
 hecho para que no se puedan confundir tres preguntas distintas:
@@ -285,6 +318,38 @@ solo si nadie la editó.
 **Quien cambie este esquema** lee primero **R-11** en [`manual_riesgos.md`](manual_riesgos.md): es el
 único riesgo del registro cuyo daño es físico.
 | Adaptador MCP | — | externo | `src/integraciones/mcp_langchain.py` | Cliente MCP asíncrono → `StructuredTool`. **CONSERVADO, sin agente aún** |
+
+## Conexiones a PostgreSQL: un pool por proceso
+
+`src/memoria/almacen.py` mantiene **un pool por DSN y por proceso** (`psycopg_pool`), con un máximo
+de 4 conexiones (`PG_POOL_MAX`). Antes, cada `conn()` abría una conexión TCP nueva, se autenticaba y
+la cerraba al salir.
+
+**Por qué importa, medido el 2026-12-03 en el servidor.** El listado de recetas del administrador
+llama a `clasificar()` y `costear_receta()` por cada receta —dos conexiones cada una—, así que
+dibujar esa pantalla costaba **304 ciclos de conectar-autenticar-cerrar**: **10,34 s**. Con el pool,
+**0,75 s** y **una** conexión física. *La consulta era lo barato; lo caro era el saludo.*
+
+Tres decisiones del pool que no son de rendimiento sino de comportamiento:
+
+- **Qué cae al fallback y qué no.** Si falla **obtener** una conexión → InMem volátil, como siempre.
+  Si falla una consulta **ya abierta** → el error se propaga. Confundirlas convertiría un error de
+  SQL en un cambio silencioso de backend, y el sistema «funcionaría» escribiendo en un almacén que
+  se pierde al reiniciar.
+- **Un DSN que falló no se reintenta por unos segundos** (`ESPERA_TRAS_FALLO_S`). Sin eso, con la
+  base caída **cada** petición pagaría el timeout completo antes de degradar — peor que lento, justo
+  cuando el fallback existe para que el sistema siga en pie. La marca **caduca**, porque una que no
+  caducara convertiría una caída de un minuto en un fallback puesto hasta el próximo reinicio.
+- **Los pools se cierran al salir** (`cerrar_pools`, registrado en `atexit`). Sus hilos no mueren
+  solos: sin esto, un `systemctl restart` se queda esperando a que el proceso termine.
+
+El pool es **chico a propósito**: la instancia de PostgreSQL del VPS es **compartida con otros
+proyectos**, y cuatro servicios con un pool generoso son un consumo que nadie pidió.
+
+> **Lo que la suite no puede ver.** `tests/conftest.py` vacía `PG_DSN` para que ninguna prueba toque
+> un PostgreSQL real, así que **ahí nunca se crea un pool**. El defecto de los hilos sin cerrar sólo
+> apareció al desplegar. *La hermeticidad que protege la base de producción es la misma que esconde
+> esta clase de defecto* — un intercambio que vale la pena, siempre que se sepa que existe.
 
 ## Agentes y sus fuentes de datos
 
