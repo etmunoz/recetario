@@ -1,0 +1,54 @@
+Por qué el administrador estaba lento · medido el 2026-12-03
+
+EL SÍNTOMA, como lo describió el PM: lento al listar recetas, lento al abrirlas, y
+muy lento al volver a la lista.
+
+LA MEDICIÓN (conexiones a la base por pantalla, contadas instrumentando _conn):
+
+  abrir UNA receta:      16 conexiones
+  dibujar el listado:   307 conexiones
+  volver al listado:    307 conexiones   (se redibuja entero, no hay caché)
+
+  De dónde salen las 307: por CADA receta, clasificar() abre 2 y costear_receta()
+  abre 2 -> 4 x 76 = 304, más 3 del marco de la página.
+
+LA CAUSA, en src/memoria/almacen.py:
+
+  c = psycopg.connect(dsn, connect_timeout=5)
+
+  Cada conn() abría una conexión TCP NUEVA, se autenticaba, y la cerraba al salir.
+  No había pool. Así que no eran 307 consultas lentas: eran 307 ciclos completos de
+  conectar-autenticar-cerrar. La consulta era lo barato; lo caro era el saludo.
+
+  a  3 ms por ciclo -> listado 0,9 s
+  a  8 ms por ciclo -> listado 2,5 s
+  a 20 ms por ciclo -> listado 6,1 s
+
+QUE ABRIR UNA RECETA FUERA RÁPIDO Y EL LISTADO LENTO ES LO QUE CONFIRMA EL DIAGNÓSTICO:
+descarta que la base esté lenta, que la red lo esté, o que los datos sean muchos. Lo
+que escala con la lentitud es el NÚMERO DE RECETAS, no su tamaño.
+
+NO LO CAUSÓ LA COLUMNA DE PASOS, y se comprobó en vez de suponerlo: `git show` del
+commit anterior muestra que clasificar() y costear_receta() por receta ya estaban. La
+columna nueva pide los 76 estados en UNA consulta — fue la única parte que ya estaba
+bien hecha.
+
+EL ARREGLO: un pool de conexiones en el motor común. Sirve a todo el proyecto —chat,
+monitor, administrador— y no sólo a la pantalla que lo hizo evidente.
+
+LO QUE EL POOL ROMPIÓ, Y HUBO QUE ARREGLAR TAMBIÉN:
+
+  Al ponerlo, las pruebas que simulan PostgreSQL caído pasaron de segundos a 110:
+  cada intento esperaba el timeout completo del pool y ninguno recordaba que el
+  anterior ya había fallado.
+
+  En producción eso es PEOR que lento: con la base caída, cada petición colgaría el
+  timeout entero antes de caer al fallback — y el sistema se volvería inusable justo
+  cuando el fallback existe para que no lo sea.
+
+  Con el cortocircuito (no reintentar un DSN que falló hace menos de 20 s), esa misma
+  prueba bajó de 110 s a 5,8 s: la primera petición paga y las siguientes caen directo.
+
+LO QUE NO SE PUDO MEDIR ACÁ: el beneficio real. La suite es hermética y no habla con
+PostgreSQL, así que el número de «cuánto tarda ahora el listado» sólo se puede tomar
+en el servidor, después de desplegar.
