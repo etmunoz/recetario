@@ -102,3 +102,32 @@ que lo declara. **Es una decisión tomada, no un hueco.**
 - **No se completaron las recetas** con los insumos de cocina que les faltan. Eso es dato de cocina.
 - **`CAT-MB3` sigue en Contradice** hasta que haya recetas firmadas: *construir el control no es
   ejercerlo*.
+
+## Cerrado: desplegado y verificado en producción
+
+Commit **887d6fa**, servicios reiniciados a las **00:45 UTC** del 2026-12-03. Los cinco activos.
+Evidencia en `evidencias/0068-pasos-fase-a/02-verificacion-en-produccion.txt`.
+
+```
+  backend: pg
+   borrador -> 76 recetas
+  pasos guardados: 531
+  el agente entrega pasos: False
+```
+
+**Las cuatro líneas importan, y la última es la que cierra el diseño:** hay 531 pasos guardados en
+la base de producción y el agente no muestra ninguno. La opción A funcionando sobre datos reales.
+
+**El `backend: pg` no era un detalle.** El journal decía «sembrado en 76 recetas» y esa línea **no
+distingue** PostgreSQL del almacén volátil: si el servicio no hubiera podido conectar, el fallback
+habría sembrado igual y el mensaje sería **idéntico**. Dos situaciones distintas con la misma
+salida — el mismo patrón que mordió con las agent cards. Por eso se comprobó el backend aparte.
+
+**Lo que no cambió es el punto.** Se agregó una tabla, cuatro columnas y 531 filas a una base
+compartida en producción, y para quien usa el chat no pasó nada.
+
+> **Un comando que salió mal, anotado porque vuelve a pasar.** La primera versión del comando de
+> verificación reventó con `SyntaxError`: llevaba comillas escapadas que no sobreviven a las tres
+> capas `sudo` → `bash -c` → `python -c`. La que funcionó pasa el Python por **entrada estándar**.
+> Es la tercera vez en este proyecto que un comando enviado al PM falla por el contexto de quien lo
+> ejecuta, y la salida es siempre la misma: **quitar capas, no escapar mejor**.
