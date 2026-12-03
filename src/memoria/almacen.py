@@ -41,6 +41,7 @@ El store volátil es un atributo de la **instancia**: un `importlib.reload` del 
 from __future__ import annotations
 
 import os
+import atexit
 import re
 import sqlite3
 import sys
@@ -108,6 +109,37 @@ POOL_MAX_DEF = 4
 #: Cuánto se espera a abrir el pool o a sacar una conexión. Era el `connect_timeout=5` de antes, y
 #: se conserva en ese orden de magnitud: subirlo hace que una base caída tarde más en notarse.
 ESPERA_APERTURA_S = 5.0
+
+
+def cerrar_pools() -> int:
+    """Objetivo: cerrar los pools abiertos y detener sus hilos. Salida: cuántos se cerraron.
+
+    **El defecto que lo pidió, medido en el servidor el 2026-12-03** —y que la suite local NO podía
+    encontrar—. Al terminar un proceso que había usado el pool, `psycopg_pool` avisaba:
+
+        couldn't stop thread 'recetario-worker-0' within 5.0 seconds
+        hint: you can try to call 'close()' explicitly
+
+    Son los hilos del pool, que nadie detenía. En una herramienta se traduce en segundos de más al
+    salir; en un servicio, en un `systemctl restart` que se queda esperando a que el proceso muera.
+    Se registra en `atexit` para que valga también cuando nadie se acuerda de llamarlo.
+
+    **Por qué la suite no lo veía:** `tests/conftest.py` vacía `PG_DSN` para que ninguna prueba
+    toque un PostgreSQL real, así que ahí **nunca se crea un pool**. La hermeticidad que protege la
+    base de producción es la misma que esconde este defecto — y es un intercambio que vale la pena,
+    siempre que se sepa que existe."""
+    with _POOLS_LOCK:
+        pools = list(_POOLS.values())
+        _POOLS.clear()
+    for pool in pools:
+        try:
+            pool.close()
+        except Exception:  # noqa: BLE001 - cerrar es mejor esfuerzo: nadie espera el resultado
+            pass
+    return len(pools)
+
+
+atexit.register(cerrar_pools)
 
 
 def _configurar_conexion(c) -> None:  # noqa: ANN001

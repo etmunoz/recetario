@@ -115,3 +115,54 @@ def test_sin_DSN_no_se_toca_el_pool_y_se_usa_el_InMem():
         assert db.backend == "mem"
         assert not db.durable
     assert almacen._POOLS == {}, "se creó un pool sin DSN"
+
+
+def test_los_pools_se_CIERRAN_al_terminar_el_proceso():
+    """DEFECTO ENCONTRADO EN EL SERVIDOR, no en la suite — y vale la pena entender por qué.
+
+    Al terminar un proceso que había usado el pool, `psycopg_pool` avisaba «couldn't stop thread
+    'recetario-worker-0' within 5.0 seconds»: son sus hilos, que nadie detenía. En una herramienta
+    son segundos de más al salir; en un servicio, un `systemctl restart` que se queda esperando.
+
+    **La suite no podía verlo.** `conftest.py` vacía `PG_DSN` para que ninguna prueba toque un
+    PostgreSQL real, así que acá nunca se crea un pool. *La hermeticidad que protege la base de
+    producción es la misma que esconde este defecto* — un intercambio que vale la pena, siempre que
+    se sepa que existe. Por eso se prueba con un pool fingido."""
+    cerrados = []
+
+    class PoolFalso:
+        def close(self):
+            cerrados.append(True)
+
+    almacen._POOLS["uno"] = PoolFalso()
+    almacen._POOLS["dos"] = PoolFalso()
+    assert almacen.cerrar_pools() == 2
+    assert len(cerrados) == 2, "no se cerraron todos los pools"
+    assert almacen._POOLS == {}, "el registro quedó con pools ya cerrados"
+
+
+def test_el_cierre_queda_registrado_para_correr_SOLO():
+    """Nadie se acuerda de llamar a `cerrar_pools()` antes de salir, así que tiene que correr solo.
+
+    Se comprueba sobre el **código fuente** y no inspeccionando `atexit`, que no tiene API pública
+    para listar sus callbacks. La primera versión de esta prueba fingía inspeccionarlo con un helper
+    que terminaba devolviendo siempre lo que hacía pasar la aserción: *un control que no puede
+    fallar no es un control*, y es la cuarta vez en dos días que escribo uno así."""
+    import pathlib as _p  # noqa: PLC0415
+
+    fuente = (_p.Path(almacen.__file__)).read_text(encoding="utf-8")
+    # Una LÍNEA que registre, no la subcadena: comentarla deja el texto intacto y el registro
+    # muerto. La primera versión buscaba la subcadena y sobrevivía a comentar la línea — lo encontró
+    # la mutación, no la lectura.
+    registra = [l for l in fuente.splitlines()
+                if l.strip().startswith("atexit.register(cerrar_pools)")]
+    assert registra, (
+        "el cierre de los pools ya no se registra en atexit (o la línea quedó comentada): "
+        "los hilos del pool quedarían vivos al salir, y un restart se colgaría esperándolos")
+
+
+def test_cerrar_dos_veces_no_revienta():
+    """`atexit` puede correr después de un cierre manual. Un cierre que falla al repetirse convierte
+    una limpieza en un error al apagar."""
+    assert almacen.cerrar_pools() == 0
+    assert almacen.cerrar_pools() == 0

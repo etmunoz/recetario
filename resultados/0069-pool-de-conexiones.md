@@ -96,3 +96,47 @@ instantáneos. Comprobado por mutación: quitando el cortocircuito, la prueba ca
 **El beneficio real.** La suite es hermética y no habla con PostgreSQL, así que «cuánto tarda ahora
 el listado» sólo se puede tomar **en el servidor**, después de desplegar. Hasta entonces, lo que se
 puede afirmar es que la causa está corregida — no cuánto mejoró.
+
+## Medido en producción: 10,34 s → 0,75 s
+
+| | Antes | Después |
+|---|---|---|
+| El trabajo del listado (76 recetas) | **10,34 s** | **0,75 s** |
+| Por receta | 136 ms | 10 ms |
+| **Conexiones físicas** | **304** | **1** |
+
+**Casi 14 veces más rápido**, y el contador de conexiones físicas es lo que importa más que el
+reloj: confirma que mejoró **por donde se dijo que mejoraría**. Un cronómetro que baja sin explicar
+por qué deja abierta la posibilidad de que la causa fuera otra.
+
+De paso quedó medido lo que mi estimación erraba: supuse 8 ms por conexión y eran **34**. La
+estimación servía para ordenar el problema, no para dimensionarlo — y por eso se midió en el
+servidor en vez de reportar el cálculo.
+
+## Un defecto que sólo apareció al desplegar
+
+La salida del servidor terminaba así:
+
+```
+couldn't stop thread 'recetario-worker-0' within 5.0 seconds
+hint: you can try to call 'close()' explicitly
+```
+
+Son los hilos del pool, que **nadie detenía**: nunca se llamaba a `close()`. En una herramienta son
+segundos de más al salir; **en un servicio, un `systemctl restart` que se queda esperando a que el
+proceso muera**. Corregido con `cerrar_pools()` registrado en `atexit`.
+
+> **La suite no podía encontrarlo, y conviene saber por qué.** `conftest.py` vacía `PG_DSN` para que
+> ninguna prueba toque un PostgreSQL real, así que ahí **nunca se crea un pool**. *La hermeticidad
+> que protege la base de producción es la misma que esconde esta clase de defecto.* Es un
+> intercambio que vale la pena —y que hay que tener presente—: lo que sólo existe con la base real,
+> se encuentra con la base real.
+
+## Y una prueba mía que sobrevivió a su propia mutación
+
+La primera versión de `test_el_cierre_queda_registrado_para_correr_SOLO` buscaba la **subcadena**
+`atexit.register(cerrar_pools)` en el código. Al mutar —comentando esa línea— **la prueba siguió
+pasando**: el texto seguía ahí, dentro del comentario.
+
+Ahora busca una **línea** que registre, no un texto que aparezca. *Lo encontró la mutación, no la
+lectura* — que es exactamente para lo que se mutan las pruebas.
