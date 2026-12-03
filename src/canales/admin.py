@@ -3,7 +3,7 @@
 # Objetivo: Sitio de administración (:8813): CRUD del catálogo paramétrico y claves por web, solo para admins.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261129 1700
-# Última modificación: 20261203 0230
+# Última modificación: 20261203 0330
 # --8<-- fin-encabezado-grupo
 
 """Sitio de administración — `administradorrecetario.etmk.cl` (proxy a 127.0.0.1:8813).
@@ -523,7 +523,36 @@ def _chip_gluten(c: dict) -> str:
             'gluten: SIN DATO</span>')
 
 
+def _chip_pasos(estado: str) -> str:
+    """El estado del paso a paso de una receta, como chip para el listado.
+
+    Va en el LISTADO y no sólo en el detalle porque con 76 recetas la pregunta que uno se hace es
+    «¿cuáles me faltan?», y contestarla entrando a cada una no se hace. El color distingue de un
+    vistazo lo firmado de lo que espera revisión."""
+    from src.agente_cocinachilena import pasos as _pasos  # noqa: PLC0415
+
+    etiqueta, color = {
+        _pasos.SI: ("✓ revisado", "#1b7f3b"),
+        _pasos.BORRADOR: ("borrador", "#a35b00"),
+        _pasos.NO_APLICA: ("no lleva", "var(--mut)"),
+    }.get(estado, ("sin pasos", "var(--mut)"))
+    return f'<span class=chip style="color:{color}">{etiqueta}</span>'
+
+
+def _estados_de_pasos() -> dict:
+    """El estado del paso a paso de TODAS las recetas, en una consulta.
+
+    En una sola porque el listado dibuja 76 filas: preguntarlo receta por receta son 76 viajes a la
+    base para pintar una columna."""
+    with bd_recetas._conn() as db:  # noqa: SLF001 - el admin opera sobre el catálogo a propósito
+        return {f["nombre"]: f["pasos_estado"]
+                for f in db.execute("SELECT nombre, pasos_estado FROM recetas").fetchall()}
+
+
 def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> bytes:
+    from src.agente_cocinachilena import pasos as _pasos  # noqa: PLC0415
+
+    estados = _estados_de_pasos()
     filas = ""
     for r in bd_recetas.listar_recetas():
         c = bd_recetas.clasificar(r["nombre"])
@@ -537,6 +566,7 @@ def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> byt
                   f'<div style="color:var(--mut);font-size:12px">{_e(r["descripcion"])}</div></td>'
                   f'<td>{_e(r["porciones_base"])}</td>'
                   f'<td>${costo.get("por_persona_clp", 0):,}</td><td>{marcas}</td>'
+                  f'<td>{_chip_pasos(estados.get(r["nombre"], _pasos.NO_SE))}</td>'
                   f'<td><a class=lnk href="/receta?nombre={quote(r["nombre"])}">Editar</a></td></tr>')
     cuerpo = (
         '<div class=card><h2 style="margin-top:0">Nueva receta</h2>'
@@ -547,9 +577,36 @@ def _recetas(usuario: str, csrf: str, msg: str = "", admin: bool = False) -> byt
         '<div style="grid-column:span 2"><label>Descripción</label><input name=descripcion></div>'
         '<div><button>Crear</button></div></div></form></div>'
         '<div class=card><h2 style="margin-top:0">Recetas</h2>'
+        + _avance_de_pasos(estados) +
         '<div style="overflow-x:auto"><table><tr><th>Receta</th><th>Porciones</th>'
-        '<th>Costo/persona</th><th>Clasificación</th><th></th></tr>' + filas + '</table></div></div>')
+        '<th>Costo/persona</th><th>Clasificación</th><th>Pasos</th><th></th></tr>'
+        + filas + '</table></div></div>')
     return _marco("Recetas", usuario, "/recetas", cuerpo, msg, admin)
+
+
+def _avance_de_pasos(estados: dict) -> str:
+    """Cuántas recetas tienen su paso a paso revisado, sobre el total.
+
+    **Sólo las revisadas se le entregan a quien pregunta**, así que ésta es la cifra que dice cuánto
+    del catálogo responde de verdad. Se deriva de los estados, no se lleva en ninguna parte."""
+    from src.agente_cocinachilena import pasos as _pasos  # noqa: PLC0415
+
+    total = len(estados)
+    if not total:
+        return ""
+    revisadas = sum(1 for e in estados.values() if e == _pasos.SI)
+    no_llevan = sum(1 for e in estados.values() if e == _pasos.NO_APLICA)
+    pendientes = total - revisadas - no_llevan
+    ancho = round(100 * (revisadas + no_llevan) / total)
+    return (
+        '<div style="margin-bottom:14px">'
+        f'<div class=hint><b>{revisadas}</b> de <b>{total}</b> recetas con el paso a paso revisado'
+        + (f" · {no_llevan} declarada{'s' if no_llevan != 1 else ''} sin preparación"
+           if no_llevan else '')
+        + (f" · {pendientes} espera{'n' if pendientes != 1 else ''} revisión" if pendientes else '')
+        + '. <b>Sólo las revisadas</b> se le entregan a quien pregunta.</div>'
+        '<div style="height:6px;background:#2a2a35;border-radius:3px;margin-top:6px;overflow:hidden">'
+        f'<div style="height:6px;width:{ancho}%;background:#1b7f3b"></div></div></div>')
 
 
 def _tarjeta_pasos(nombre: str, csrf: str, det: dict) -> str:
