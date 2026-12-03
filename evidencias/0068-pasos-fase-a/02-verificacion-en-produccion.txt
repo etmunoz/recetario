@@ -1,0 +1,54 @@
+Verificación del despliegue de la Fase A · PRODUCCIÓN · 2026-12-03 00:45 UTC
+
+Commit desplegado: 887d6fa. Servicios reiniciados por el PM a las 00:45 UTC:
+recetario-langgraph · recetario-fichas · recetario-api · recetario-admin · recetario-web.
+Los cinco quedaron activos; ninguno en `failed`, o sea el ALTER TABLE no reventó.
+
+1 · SIN LA CLAVE (desde web6)
+
+  Archivos nuevos en el servidor: pasos.py y pasos_semilla.py.
+  La semilla importa y está completa: 76 recetas · 531 pasos · estados
+  ('no_se', 'borrador', 'si', 'no_aplica').
+  El editor del administrador importa: _tarjeta_pasos es invocable.
+  Agent cards vivas == src/fichas.py en los dos agentes, DESPUÉS del reinicio.
+  Servicios: :8810 HTTP 200 · :8813 HTTP 200 · :8811 HTTP 302 (redirige al login).
+
+2 · EL JOURNAL
+
+  Dec 03 00:45:31 server28 uv[4158871]:
+    [catalogo] paso a paso sembrado en 76 receta(s), como BORRADOR sin revisar
+
+  Esa línea confirma que la siembra CORRIÓ, pero NO dice DÓNDE: si el servicio no
+  hubiera podido conectar a Postgres, el fallback volátil habría sembrado igual y el
+  mensaje sería idéntico. Dos situaciones distintas con la misma salida — el mismo
+  patrón que mordió hoy con las agent cards. Por eso hizo falta el paso 3.
+
+3 · CON LA CLAVE (lo corrió el PM con sudo)
+
+  backend: pg
+   borrador -> 76 recetas
+  pasos guardados: 531
+  el agente entrega pasos: False
+
+  Las cuatro líneas, una por una:
+   · `pg` — se escribió en el PostgreSQL de producción, no en el almacén volátil.
+   · 76 en borrador y NINGUNA en otro estado: nada quedó firmado por accidente.
+   · 531 pasos, que es exactamente lo que trae la semilla.
+   · False — el agente sigue diciendo que no tiene el paso a paso. Es la opción A
+     funcionando sobre datos reales: hay 531 pasos guardados y ninguno visible.
+
+4 · QUÉ NO CAMBIÓ, QUE ES EL PUNTO
+
+  La conducta del agente es idéntica a la de antes del despliegue. Se agregó una tabla,
+  cuatro columnas y 531 filas, y para quien usa el chat no pasó nada. Eso es lo que
+  compra la opción A: el contenido entra sin riesgo, y la decisión de mostrarlo es un
+  acto aparte, de a una receta.
+
+5 · UN COMANDO QUE SALIÓ MAL, ANOTADO PORQUE VUELVE A PASAR
+
+  La primera versión del comando del paso 3 reventó con SyntaxError: llevaba comillas
+  escapadas (\x27) que no sobreviven a las tres capas sudo -> bash -c -> python -c.
+  La que funcionó pasa el Python por ENTRADA ESTÁNDAR, con un heredoc, y así no hay
+  ninguna comilla que escapar. Es la tercera vez en este proyecto que un comando
+  enviado al PM falla por el contexto de quien lo ejecuta, y la salida siempre es la
+  misma: quitar capas, no escapar mejor.
