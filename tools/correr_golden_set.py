@@ -3,7 +3,7 @@
 # Objetivo: Correr las consultas de referencia contra el modelo REAL y reportar cuáles fallaron.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261202 1715
-# Última modificación: 20261202 1950
+# Última modificación: 20261203 0230
 # --8<-- fin-encabezado-grupo
 
 """Corre el conjunto de consultas de referencia (**DOC-G10**) contra el agente **en vivo**.
@@ -109,6 +109,35 @@ def _preguntar(url: str, clave: str, pregunta: str, usuario: str, espera: int) -
     return datos.get("respuesta") or "", ""
 
 
+def _avisar_de_recetas_firmadas(casos) -> None:  # noqa: ANN001
+    """Avisa si un caso pregunta por una receta cuyo paso a paso YA está firmado.
+
+    No bloquea: informa antes de gastar. Un caso que espera «no tengo los pasos» va a fallar cuando
+    esa receta se firme, y el fallo se leeria como una regresion del agente cuando es lo contrario.
+
+    Va acá y no en la suite porque en la suite el catálogo nace de la semilla y **nunca hay nada
+    firmado**: una prueba sobre el estado real sólo podría pasar."""
+    try:
+        from src.agente_cocinachilena import bd_recetas as bd, pasos as _pasos  # noqa: PLC0415
+
+        bd.asegurar_bd()
+        with bd._conn() as db:  # noqa: SLF001
+            firmadas = [f["nombre"] for f in db.execute(
+                "SELECT nombre FROM recetas WHERE pasos_estado = 'si'").fetchall()]
+        choques = _pasos.casos_que_chocan_con_una_receta_firmada(
+            {c.id: c.pregunta for c in casos}, firmadas)
+    except Exception:  # noqa: BLE001 - un aviso que revienta no puede frenar la corrida
+        return
+    if not choques:
+        return
+    print("AVISO: estos casos preguntan por una receta que YA tiene su paso a paso firmado:")
+    for caso, recetas in sorted(choques.items()):
+        print(f"  · {caso} → {', '.join(recetas)}")
+    print("  Si el caso espera que el agente NO tenga los pasos, va a fallar — y el fallo diría que")
+    print("  el agente empeoró cuando está haciendo lo correcto. Apuntá la pregunta a una receta sin")
+    print("  firmar y agregá un caso gemelo para una firmada (plan de los pasos, §7).\n")
+
+
 def main() -> int:  # noqa: C901
     from src.evaluacion.golden import CASOS, evaluar, resumen  # noqa: PLC0415
 
@@ -171,6 +200,8 @@ def main() -> int:  # noqa: C901
     destino = pathlib.Path(args.guardar_evidencia) if args.guardar_evidencia else None
     if destino:
         destino.mkdir(parents=True, exist_ok=True)
+
+    _avisar_de_recetas_firmadas(casos)
 
     print(f"Corriendo {len(casos)} caso(s) contra {args.url} — cada uno es una llamada real.\n")
     resultados, caidos = [], []
