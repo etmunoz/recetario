@@ -140,3 +140,21 @@ pasando**: el texto seguía ahí, dentro del comentario.
 
 Ahora busca una **línea** que registre, no un texto que aparezca. *Lo encontró la mutación, no la
 lectura* — que es exactamente para lo que se mutan las pruebas.
+
+## Cerrado
+
+Desplegado el commit del cierre de pools y reiniciados los cinco servicios a las **11:31 UTC** del
+2026-12-03. Las marcas de tiempo del `systemctl` —11:31:22 → 11:31:34 → 11:31:40— coinciden con los
+`sleep` del comando: **ningún servicio tardó de más en parar**, que es precisamente lo que el cierre
+de pools evita.
+
+Agent cards repuestas tras el reinicio y los tres sitios respondiendo.
+
+**El PM confirmó el resultado en la pantalla:** *«quedó rápido, ahora anda muy bien»*.
+
+> El registro queda cerrado con las dos puntas que empezó: un reporte subjetivo —«es muy lento»— se
+> convirtió en una medición, la medición en una causa, la causa en un arreglo, y el arreglo volvió a
+> medirse antes de darlo por bueno. **La confirmación subjetiva del final no reemplaza a la
+> medición: la acompaña.** Si sólo tuviéramos la sensación, no sabríamos que mejoró de 304
+> conexiones a 1 — ni podríamos reconocer el mismo defecto la próxima vez que aparezca en otra
+> pantalla.
