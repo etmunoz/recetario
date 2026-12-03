@@ -539,6 +539,7 @@ configuración, y nunca en el código ni en el prompt.
 | `receta_items` | Qué cantidad **neta** de qué ingrediente lleva cada receta |
 | `ingrediente_componentes` | Un ingrediente **se compone** de otros y **hereda sus alérgenos**; la incertidumbre se propaga hacia arriba y el mecanismo es a prueba de ciclos |
 | `ingrediente_sinonimos` | Nombre comercial o regional que resuelve a un ingrediente del catálogo |
+| `receta_pasos` | El **paso a paso** de cada receta, con su orden. El estado —si alguien lo revisó y firmó— vive en `recetas`, al lado del dato, igual que los alérgenos y el suyo |
 
 **Tres columnas contestan tres preguntas distintas, y el esquema está hecho para que no se confundan:**
 

@@ -2,7 +2,7 @@
 > **Archivo:** `docs/manuales/manual_administrador.md`  
 > **Objetivo:** Manual de administración — operar el Recetario día a día  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261129 2345 · **Última modificación:** 20261201 1049
+> **Creación:** 20261129 2345 · **Última modificación:** 20261203 1200
 <!--/encabezado-grupo-->
 
 # Manual de administración — Recetario para Servicios de Catering
@@ -100,7 +100,7 @@ sin rol que pida `/config`, `/pausas` o `/usuarios/...` recibe **403**, aunque a
 |---|---|
 | **Panel** | resumen del catálogo |
 | **Ingredientes** | alta, edición y baja; precio, kcal, **merma %**, grupo, alérgenos, **¿dato verificado?**, apto vegetariano/vegano, **vida útil y conservación**, **fecha de revisión del precio**, **carbohidratos y azúcares** |
-| **Recetas** | alta, edición y baja de recetas y de las cantidades de cada ingrediente |
+| **Recetas** | alta, edición y baja de recetas y de las cantidades de cada ingrediente, y el **paso a paso** de cada una |
 | **Usuarios** | crear, cambiar rol, resetear clave, borrar |
 | **Pausas** (`/pausas`) | el **kill switch**: pausar un agente y reactivarlo |
 | **Datos** (`/datos`) | retención: qué se guarda de las personas, qué se purga y **borrado a pedido** |
@@ -110,6 +110,36 @@ sin rol que pida `/config`, `/pausas` o `/usuarios/...` recibe **403**, aunque a
 
 **Un ingrediente no se puede borrar si alguna receta lo usa** — el sistema se niega en vez de dejar
 una receta apuntando al vacío.
+
+### El paso a paso: escribirlo es una cosa, firmarlo es otra
+
+Dentro de cada receta hay una tarjeta **«Paso a paso»**. El catálogo ya trae un borrador de las 76
+recetas, y **el agente no entrega ninguno hasta que una persona lo firma**.
+
+| Estado | Qué ve quien pregunta en el chat |
+|---|---|
+| **sin pasos** | «no tengo el paso a paso verificado de esta receta» |
+| **borrador sin revisar** | **lo mismo** — un borrador no se distingue de la ausencia |
+| **revisado por …** | los pasos, en orden, con sus porciones y la advertencia |
+| **no lleva pasos** | que esa receta no lleva procedimiento, y que es una decisión |
+
+> **Firmar es el único botón que hace visible una receta.** Queda registrado con tu nombre y la
+> hora, igual que cualquier cambio del catálogo. Y si después editas un paso, **la receta vuelve
+> sola a borrador y la firma se borra**: la firma es sobre un texto, no sobre una receta.
+
+**Las marcas ⚑ no bloquean: ordenan el trabajo.** Un paso puede salir marcado por tres motivos —
+nombrar un ingrediente que la receta no tiene, afirmar algo de seguridad («sin gluten», «apto
+para…»), o traer una cifra. Lo primero suele ser un error real; lo segundo nunca se puede dejar,
+porque el sistema no verifica la cocina; lo tercero se desincroniza al editar la receta y además no
+escala a más comensales.
+
+En el listado de recetas, la columna **Pasos** muestra el estado de cada una y arriba va el avance
+—«N de 76 revisadas»—, que **cuenta sólo las firmadas**, porque son las únicas que responden.
+
+**Qué no hace el sistema con esto, y conviene saberlo:** los pasos están escritos **con los
+ingredientes que cada receta declara**. Si una receta no trae sal ni materia grasa, el paso lo dirá
+como pueda. Una receta puede estar completa para costear y declarar alérgenos, e **incompleta como
+instructivo de cocina** — por eso toda entrega lleva esa advertencia.
 
 ### La casilla «¿Dato verificado?», que es la más importante de esta pantalla
 
