@@ -52,3 +52,20 @@ Los cinco quedaron activos; ninguno en `failed`, o sea el ALTER TABLE no revent�
   ninguna comilla que escapar. Es la tercera vez en este proyecto que un comando
   enviado al PM falla por el contexto de quien lo ejecuta, y la salida siempre es la
   misma: quitar capas, no escapar mejor.
+
+6 · LAS 76 FIRMADAS · 2026-12-03, en producción
+
+  si -> 76 recetas
+  firmadas sin autor registrado: 0 (debe ser 0)
+  el agente entrega los pasos de Lentejas: True
+
+  La Fase C quedó completa el mismo día: el PM revisó y firmó las 76. Ninguna quedó
+  en borrador ni en `no_se`, y ninguna firmada sin autor — la segunda línea es la
+  que importa, porque una firma sin nombre no es una atestación.
+
+  El contraste con la verificación del punto 3 es el recorrido entero en dos líneas:
+
+    antes:   borrador -> 76 recetas · el agente entrega pasos: False
+    ahora:   si       -> 76 recetas · el agente entrega pasos: True
+
+  Entre las dos no cambió una línea de código: cambió quién se hizo responsable.
