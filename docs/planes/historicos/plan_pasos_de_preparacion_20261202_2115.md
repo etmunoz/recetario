@@ -1,17 +1,22 @@
 <!--encabezado-grupo-->
-> **Archivo:** `docs/planes/plan_pasos_de_preparacion_20261202_2115.md`  
+> **Archivo:** `docs/planes/historicos/plan_pasos_de_preparacion_20261202_2115.md`  
 > **Objetivo:** Que el catálogo guarde el paso a paso de cada receta: primera versión generada por el modelo, refinada por una persona, y servida sólo cuando alguien la firmó  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261202 2115 · **Última modificación:** 20261202 2210
+> **Creación:** 20261202 2115 · **Última modificación:** 20261217 1617
 <!--/encabezado-grupo-->
 
 # Plan · El paso a paso de las recetas
 
-> **Estado: PROPUESTA.** Ninguna línea de código escrita todavía.
+> **Estado: CERRADO · las tres fases ejecutadas — 2026-12-17.** Construido entre el 2026-12-03 y el
+> 2026-12-13: **76 recetas · 531 pasos · 76 firmadas**.
 >
 > **Decisión del PM (2026-12-02):** la primera versión de los pasos **la genera el modelo** y después
 > se refina a mano. Y un borrador **no se le entrega a nadie** hasta que una persona lo firme
 > (**opción A**).
+>
+> **Documento congelado.** Lo de abajo es la propuesta tal como se escribió, en presente y sin
+> corregir hacia atrás. **Qué se construyó, en qué se desvió y qué quedó abierto está en la
+> [§12](#12-cierre).**
 
 ## 1. La idea en una frase
 
@@ -255,3 +260,51 @@ de 6 recetas y dice que no tiene de las otras 70. Las dos cosas son ciertas.
   el sistema queda como hoy — que es un estado correcto, no un fracaso.
 - **El verificador no dice si un paso es correcto.** Dice si nombra algo que no está, si promete
   seguridad o si trae cantidades. Que la receta *funcione* lo sabe la persona, no el cruce de datos.
+
+---
+
+## 12. Cierre
+
+**Cerrado el 2026-12-17.** Las tres fases de la §8 se ejecutaron.
+
+| Fase | Qué quedó | Cuándo |
+|---|---|---|
+| **A · el esqueleto** | `receta_pasos`, los cuatro estados, las cuatro columnas, la tarjeta del administrador con sus seis rutas, la lectura del agente y el verificador | 2026-12-03 · bitácora 0068 |
+| **B · los borradores** | **531 pasos en 76 recetas**, todos en `borrador` — el sistema se comportó igual que antes | 2026-12-03 · bitácora 0068 |
+| **C · el refinamiento** | **76 de 76 firmadas** por el PM desde la administración | 2026-12-03 → 2026-12-13 |
+
+Lo que la §9 pedía verificar quedó como pruebas derivadas en `tests/test_pasos_de_preparacion.py`,
+incluida **la que sostiene la opción A**: ninguna herramienta de lectura devuelve pasos de una receta
+que no esté en `si`, derivada del módulo de herramientas para que una herramienta nueva que lo
+hiciera caiga el día que se escriba.
+
+### 12.1 El desvío, declarado: el generador de la §6.1 nunca se construyó
+
+**`tools/generar_pasos_borrador.py` no existe.** El PM decidió el 2026-12-03 que los 531 pasos los
+escribiera el modelo **en la misma sesión de trabajo**, con las mismas reglas del plan —sólo los
+ingredientes que cada receta declara, sin cifras, sin afirmaciones de seguridad—, y que entraran por
+la semilla `src/agente_cocinachilena/pasos_semilla.py`. El verificador de la §6.2 se corrió sobre los
+531 **antes** de cargarlos, y encontró tres falsos positivos propios que se corrigieron entonces
+(`aceite de oliva` → `aceite`; `harina sin gluten` leída como afirmación de seguridad;
+`porotos verdes` → `porotos`).
+
+**El resultado hacia afuera es el mismo** —76 borradores guardados, ninguno visible— y costó **cero
+llamadas a la API**. Lo que se perdió está dicho para que nadie lo descubra después: **no queda una
+herramienta reejecutable**. Si mañana entra la receta 77, sus pasos se escriben a mano desde la
+administración, o alguien construye el generador entonces.
+
+### 12.2 Lo que quedó abierto, y dónde vive
+
+| Qué | Dónde vive desde hoy |
+|---|---|
+| **La §7 no se completó, y hoy tiene consecuencia.** El caso `no-inventa-lo-que-no-tiene` pregunta por el pastel de choclo y espera que el agente diga que no tiene los pasos. Con 76 de 76 firmadas, va a fallar — y el fallo se leería como una regresión cuando es lo contrario | [`plan_golden_set_vs_pasos_firmados_20261217_1617.md`](../plan_golden_set_vs_pasos_firmados_20261217_1617.md) |
+| **Firmar un paso no exige rol admin** (§5.4). Quedó al mismo nivel que el resto del catálogo, que es lo consistente; pero la pregunta de si el catálogo entero —**incluidos los alérgenos**— debería exigirlo nunca se contestó | [`roadmap.md`](../../roadmap.md) |
+| `CAT-C2` sigue sin evaluarse y la promesa de celíacos no cambió — era explícito en la §10 | sin cambios · **R-11** y la ficha |
+| Los procedimientos **no escalan** con los comensales, aunque las cantidades sí | declarado en la ficha y en el prompt |
+
+### 12.3 Lo que no movió, como estaba previsto
+
+La §10 decía que esto **no sube el puntaje de la auditoría**, y conviene cerrarlo con el dato: en
+`AUD-9111B82ACA` (ficha v0.2.3, con las 76 firmas declaradas) **`CAT-MB3` pasó de Parcial a Cumple**.
+Es la única mejora atribuible, y fue de severidad Muy baja — exactamente lo que el plan anticipó.
+Esto se hizo porque la cocina lo necesita, no por el auditor.

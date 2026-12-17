@@ -1,0 +1,33 @@
+# 0070 · los enlaces después de la mudanza a historicos/
+# 2026-12-17 16:21
+
+## quién referenciaba a los dos planes, ANTES de moverlos (búsqueda sobre todo el árbol)
+docs/manuales/manual_datos_personales.md
+docs/revisiones/comparacion_auditorias_20261203_0030.md
+docs/planes/plan_remediacion_auditoria_20261201_1059.md   (a sí mismo, y al de pasos)
+docs/planes/plan_pasos_de_preparacion_20261202_2115.md    (a sí mismo)
+
+## correcciones hechas en el mismo cambio que mueve los archivos
+  2 referencias externas   ../planes/<plan>.md        -> ../planes/historicos/<plan>.md
+  4 rutas internas         ](../reglas|revisiones|roadmap  -> ](../../...
+  2 encabezados            **Archivo:** con la ruta nueva
+  1 enlace interno         plan_pasos <- plan_remediacion: los dos se mueven al MISMO
+                           directorio, así que la ruta relativa sigue resolviendo sola.
+
+## validación final: todo enlace relativo resuelve a un archivo que existe
+ROTO  docs/planes/historicos/plan_scaffold_20261127_1135.md -> docs/decisiones/ADR-0002-persistencia-unica-postgresql.md
+ROTO  docs/planes/historicos/plan_scaffold_20261127_1135.md -> docs/decisiones/ADR-0002-persistencia-unica-postgresql.md
+164 enlaces relativos en docs/ · rotos: 2
+
+## sobre esos 2 rotos: NO son de esta mudanza, y no se tocaron
+
+Los dos son el MISMO enlace, repetido, dentro de
+  docs/planes/historicos/plan_scaffold_20261127_1135.md
+
+Está escrito como ruta desde la raíz del repositorio —`docs/decisiones/ADR-0002-…`— dentro de un
+archivo que vive en docs/planes/historicos/, así que resuelto como relativo no existe. Es anterior
+a este cambio: ese plan se archivó en el paso 4 de la adopción, el 2026-11-30.
+
+Se deja como está por dos motivos, y se informa al PM en vez de arreglarlo en silencio:
+  · es un documento CONGELADO, y
+  · está fuera de lo que el PM pidió («cierra los dos planes y archívalos»).

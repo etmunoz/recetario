@@ -1,0 +1,32 @@
+# 0070 · estado de los dos planes, antes y después
+# 2026-12-17 16:22
+
+## ANTES — lo que el repositorio afirmaba el 2026-12-17
+docs/planes/plan_pasos_de_preparacion_20261202_2115.md
+   «Estado: PROPUESTA. Ninguna línea de código escrita todavía.»
+   realidad: las tres fases ejecutadas · 76 recetas · 531 pasos · 76 firmadas
+
+docs/planes/plan_remediacion_auditoria_20261201_1059.md
+   «Esperando la revisión del PM.»
+   realidad: 23 de 23 casillas marcadas, ejecutado entre el 2026-12-01 y el 2026-12-03
+
+Los dos en docs/planes/, que es la carpeta de lo ACTIVO.
+
+## DESPUÉS
+$ ls docs/planes/ docs/planes/historicos/
+docs/planes/:
+historicos
+plan_golden_set_vs_pasos_firmados_20261217_1617.md
+
+docs/planes/historicos/:
+plan_pasos_de_preparacion_20261202_2115.md
+plan_remediacion_auditoria_20261201_1059.md
+plan_scaffold_20261127_1135.md
+
+$ git status --porcelain -- docs/planes
+RM docs/planes/plan_pasos_de_preparacion_20261202_2115.md -> docs/planes/historicos/plan_pasos_de_preparacion_20261202_2115.md
+RM docs/planes/plan_remediacion_auditoria_20261201_1059.md -> docs/planes/historicos/plan_remediacion_auditoria_20261201_1059.md
+?? docs/planes/plan_golden_set_vs_pasos_firmados_20261217_1617.md
+
+   R = git detecta la mudanza como renombre: la historia de commits
+   sigue al archivo a través de docs/planes/historicos/.
