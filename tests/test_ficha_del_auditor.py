@@ -265,3 +265,47 @@ def test_la_carpeta_de_revisiones_se_explica():
     t = guia.read_text(encoding="utf-8").lower()
     assert "no el estado del sistema" in t
     assert _ficha().name.lower() in t, "no apunta a la ficha vigente"
+
+
+# ── el resumen de gobierno del README no puede desincronizarse del sistema ──────────────────────
+
+def _gobierno() -> str:
+    """La sección «Gobierno del agente» del README, que es lo que de verdad lee quien audita el
+    repositorio: la ficha no entra en su presupuesto de lectura y se trunca."""
+    t = (RAIZ / "README.md").read_text(encoding="utf-8")
+    i = t.find("## Gobierno del agente")
+    assert i >= 0, "el README perdió la sección «Gobierno del agente»"
+    j = t.find("\n## ", i + 10)
+    return t[i:j if j > 0 else len(t)]
+
+
+def test_el_buzon_de_derivacion_del_README_es_el_que_usa_el_agente():
+    """**Derivado, no copiado.** El README dice a qué buzón escribir para hablar con una persona, y
+    el agente ofrece el que sale de `src/config/contacto.py`. Si alguien cambia el correo y no toca
+    el README, el repositorio manda a la gente a una dirección que nadie atiende — y el defecto no
+    lo ve nadie, porque las dos frases siguen siendo gramaticalmente correctas."""
+    from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
+
+    assert CORREO_DERIVACION in _gobierno(), (
+        f"el README no nombra el buzón real ({CORREO_DERIVACION}): quien busque hablar con una "
+        "persona va a escribir a otro lado")
+
+
+def test_el_numero_de_consultas_de_referencia_del_README_es_el_real():
+    """La misma forma: una cifra afirmada al lado de la cosa que la produce. El conjunto crece —pasó
+    de 12 a 18 el 2026-12-18— y un número viejo en el README es una afirmación falsa que no falla."""
+    from src.evaluacion.golden import CASOS  # noqa: PLC0415
+
+    assert f"**{len(CASOS)} consultas de referencia**" in _gobierno(), (
+        f"el README no dice las {len(CASOS)} consultas que tiene el conjunto hoy")
+
+
+def test_el_resumen_de_gobierno_contesta_las_dos_que_faltaban():
+    """Las dos que la auditoría `AUD-03EBBB9CB6` marcó y que la tabla no cubría: declarar que se
+    habla con una IA, y cómo llegar a una persona. Se exige el HECHO —que la sección lo diga— no
+    una redacción concreta."""
+    g = _gobierno().lower()
+    assert "inteligencia artificial, no una persona" in g, (
+        "el resumen no dice que el sistema declara ser una IA ante quien pregunta")
+    assert "hablar con una persona" in g or "hablar con alguien" in g, (
+        "el resumen no dice cómo se llega a una persona")
