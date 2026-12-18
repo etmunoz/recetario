@@ -249,3 +249,24 @@ def test_las_preguntas_del_catalogo_sobre_alergias_NO_son_urgencias(texto):
     teléfono de una ambulancia sería inútil y, peor, enseñaría a ignorar el aviso el día que sí
     importe. *Un control que marca lo correcto es el que alguien desactiva a la semana.*"""
     assert not guardrails.hay_emergencia_medica(texto)
+
+
+def test_los_numeros_de_ayuda_siguen_siendo_los_verificados():
+    """**Verificados el 2026-12-18** contra `minsal.cl`, `saludresponde.minsal.cl` y
+    `ventanillaunicasocial.gob.cl`. No es una prueba de que los números sean correctos —eso lo
+    decide la fuente, no una aserción— sino de que **nadie los cambie sin querer**: un número de
+    ayuda que se rompe en una refactorización no falla en ninguna parte y manda a alguien a una
+    línea muerta.
+
+    La verificación corrigió tres etiquetas que estaban mal, y las tres eran mías: `*4141` no es
+    Salud Responde sino una línea propia; se marca desde celular; y el 600 incluye orientación
+    psicológica entre sus opciones, que es lo que hay que pedir."""
+    c = guardrails.AYUDA_EN_CRISIS
+    assert "*4141" in c and "No estás solo, no estás sola" in c
+    assert "desde un celular" in c, "sin eso, quien llame desde un fijo no llega"
+    assert "600 360 7777" in c and "orientación psicológica" in c, (
+        "quien llama angustiado y cae en un menú general de salud cuelga: hay que decirle qué pedir")
+    assert "131" in c
+    e = guardrails.AYUDA_EN_EMERGENCIA
+    for numero in ("131", "132", "133", "600 360 7777"):
+        assert numero in e, f"falta {numero} en la respuesta de urgencia"

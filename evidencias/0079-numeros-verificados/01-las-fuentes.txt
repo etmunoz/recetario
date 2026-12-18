@@ -1,0 +1,55 @@
+# 0079 · los numeros de ayuda, verificados contra la fuente oficial · 2026-12-18
+# Los escribi de memoria el 2026-12-18 y los deje anotados como pendientes de confirmar.
+# El PM trajo las fuentes. Esto es lo que cambio.
+
+## FUENTE 1 · minsal.cl
+   "Linea de atencion *4141 no estas solo, no estas sola"
+   "LINEA PREVENCION DEL SUICIDIO"
+   -> confirma el asterisco, el nombre de la linea y su proposito.
+
+## FUENTE 2 · ventanillaunicasocial.gob.cl (Subsecretaria de Salud Publica, 28/09/2026)
+   "Fono salud responde ... servicio telefonico compuesto por medicos/as, enfermeros/as,
+    matrones/as del Ministerio de Salud ... El numero de atencion 600 360 7777 esta
+    disponible todos los dias del ano, las 24 horas del dia."
+   "Llama gratuitamente al 600 360 7777"
+
+## FUENTE 3 · saludresponde.minsal.cl
+   "LLAMA A SALUD RESPONDE 600-360-7777 · CONOCE LAS OPCIONES DE ATENCION"
+     1 Consulta a un profesional de salud
+     2 ORIENTACION PSICOLOGICA        <- relevante para una crisis
+     3 Tramites o estado de licencias medicas
+     4 Tramites SEREMI de salud
+     5 Informacion de establecimientos de salud, farmacias, reclamos
+     6 Orientacion a cuidadores de Chile te Cuida
+
+## QUE CORRIGIO LA VERIFICACION
+   Los NUMEROS estaban todos bien. Las ETIQUETAS, no:
+
+   1. Yo decia: "*4141 - linea de prevencion del suicidio, SALUD RESPONDE"
+      Real:     *4141 es una linea PROPIA, "No estas solo, no estas sola".
+                Mezclaba dos servicios distintos en uno.
+
+   2. Faltaba: *4141 se marca DESDE UN CELULAR.
+      Quien llame desde un fijo no llega, y es exactamente el momento en que
+      no se va a poner a averiguar por que.
+
+   3. Yo decia: "600 360 7777 - orientacion en SALUD MENTAL"
+      Real:     es orientacion EN SALUD con equipo clinico, y la orientacion
+                psicologica es UNA de sus seis opciones. Ahora el mensaje dice
+                que la pida: caer en un menu general estando angustiado hace
+                que la gente cuelgue.
+
+   4. Y una que me invente SOBRE LA MARCHA y tuve que sacar: al corregir lo
+      anterior escribi que el 600 atiende "tambien desde telefono fijo", por
+      simetria con el *4141. Ninguna fuente dice eso. Era una inferencia
+      razonable y aun asi inventada - el error exacto que esta verificacion
+      existia para no cometer.
+
+## TEXTO FINAL, en produccion
+  *4141          "No estas solo, no estas sola": linea de prevencion del
+                 suicidio, gratuita y confidencial, 24 horas. Se marca desde
+                 un celular.
+  600 360 7777   Fono Salud Responde del Ministerio de Salud: gratuito, 24
+                 horas, todos los dias. Pide la opcion de orientacion
+                 psicologica.
+  131            SAMU, si hay riesgo inmediato para tu vida.
