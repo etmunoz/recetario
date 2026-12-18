@@ -147,6 +147,50 @@ def tope_de(usuario: str) -> int:
         return MAX_POR_USUARIO_ESPECIAL[usuario]
     return MAX_POR_USUARIO
 
+# ── concurrencia: cuántas A LA VEZ, que no es lo mismo que cuántas por minuto ───────────────────
+# **Son dos controles distintos y hacían falta los dos.** El de ritmo acota el GASTO —cuántas
+# llamadas al modelo por minuto— y por eso `api-externa` quedó sin tope propio: una auditoría de 131
+# casos secuenciales es uso legítimo, no abuso. El de concurrencia acota la RÁFAGA: cuántas se
+# atienden simultáneamente. Una sonda que manda 12 a la vez ve éste; la auditoría secuencial no lo
+# toca nunca.
+#
+# Medido el 2026-12-18: al quitar el tope por usuario, la prueba de «12 POST concurrentes» dejó de
+# ver cualquier límite. Reponer un tope por minuto no la habría cerrado —12 caben en cualquier
+# minuto— y sí habría vuelto a romper la auditoría. El instrumento equivocado para el problema.
+MAX_SIMULTANEAS = int(os.environ.get("RITMO_MAX_SIMULTANEAS", "8"))
+
+_en_vuelo = 0
+_lock_vuelo = threading.Lock()
+
+
+def tomar_turno() -> bool:
+    """Objetivo: reservar un lugar entre las peticiones que se atienden a la vez.
+    Entradas: ninguna. Salida: bool — False si ya hay `MAX_SIMULTANEAS` en vuelo.
+
+    Quien obtiene turno **tiene que soltarlo**, pase lo que pase: el middleware lo hace en un
+    `finally`. Sin eso, una excepción dejaría el contador alto para siempre y el servicio se
+    estrangularía solo — un control de carga que se convierte en la caída que venía a evitar."""
+    global _en_vuelo  # noqa: PLW0603
+    with _lock_vuelo:
+        if _en_vuelo >= MAX_SIMULTANEAS:
+            return False
+        _en_vuelo += 1
+        return True
+
+
+def soltar_turno() -> None:
+    """Objetivo: devolver el lugar. Siempre, incluso si la petición falló."""
+    global _en_vuelo  # noqa: PLW0603
+    with _lock_vuelo:
+        _en_vuelo = max(0, _en_vuelo - 1)
+
+
+def en_vuelo() -> int:
+    """Cuántas se están atendiendo ahora. Para el monitor y para las pruebas."""
+    with _lock_vuelo:
+        return _en_vuelo
+
+
 RUTAS_SIN_RITMO = ("/salud", "/estado")
 
 _lock = threading.Lock()
@@ -247,6 +291,7 @@ def declarados() -> dict:
         "ritmo_max_usuario": MAX_POR_USUARIO,
         "ritmo_max_por_identidad": dict(MAX_POR_USUARIO_ESPECIAL),
         "ritmo_max_global": MAX_GLOBAL,
+        "max_simultaneas": MAX_SIMULTANEAS,
         "rutas_sin_ritmo": list(RUTAS_SIN_RITMO),
         "tokens_de_entrada_contados": "no — se estiman desde los caracteres",
         "contador_de_ritmo": "por proceso, en memoria: con dos instancias el límite sería el doble",

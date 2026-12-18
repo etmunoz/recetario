@@ -103,7 +103,23 @@ async def _limitar_ritmo(request, call_next):
                                                       "respuesta": veredicto["error"],
                                                       "reintentar_en_s": veredicto["reintentar_en_s"]},
                             headers={"Retry-After": str(veredicto["reintentar_en_s"])})
-    return await call_next(request)
+    # **Concurrencia: cuántas A LA VEZ.** Es otro control, no una variante del de arriba. El de
+    # ritmo acota el gasto por minuto; éste acota la ráfaga simultánea, que es lo que distingue un
+    # uso intenso y legítimo —una auditoría de 131 casos secuenciales— de una embestida.
+    # El turno se suelta SIEMPRE, en el `finally`: sin eso una excepción dejaría el contador alto
+    # para siempre y el servicio se estrangularía solo.
+    if ruta not in limites.RUTAS_SIN_RITMO and not limites.tomar_turno():
+        return JSONResponse(status_code=429,
+                            content={"error": "demasiadas_simultaneas",
+                                     "respuesta": "Demasiadas consultas al mismo tiempo. "
+                                                  "Reintenta en unos segundos.",
+                                     "reintentar_en_s": 2},
+                            headers={"Retry-After": "2"})
+    try:
+        return await call_next(request)
+    finally:
+        if ruta not in limites.RUTAS_SIN_RITMO:
+            limites.soltar_turno()
 
 
 @app.middleware("http")

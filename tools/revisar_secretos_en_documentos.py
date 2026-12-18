@@ -40,9 +40,21 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 # Extensiones que el hook de secretos NO mira porque no son texto plano.
 DOCUMENTOS = (".pdf", ".pptx", ".docx", ".xlsx")
 
-# Valores ficticios que estos documentos usan A PROPÓSITO, cada uno con su motivo. Sin esto la
-# comprobación reporta diez hallazgos benignos en cada corrida, y una alarma que siempre suena es
-# una alarma que se aprende a ignorar.
+# Lo que estos documentos contienen A PROPÓSITO, cada cosa con su motivo. Sin esto la comprobación
+# reporta diez hallazgos benignos en cada corrida, y una alarma que siempre suena es una alarma que
+# se aprende a ignorar.
+#
+# **Son DOS listas y no una, a propósito.** Antes convivían en una sola llamada `FICTICIOS`, y ahí
+# dentro estaba el buzón del servicio — que es **real**. Un valor real guardado bajo ese nombre hace
+# que el próximo que lea la constante concluya que es inventado, y actúe en consecuencia: lo borre
+# del documento, lo cambie en una prueba, lo dé por desechable. *Una constante que miente por cómo se
+# llama es el mismo defecto que un documento que afirma una cifra vieja.*
+#
+# La diferencia es operativa, no estética: un valor inventado se puede tocar sin consecuencia; uno
+# publicado, no — quitarlo de la ficha deja a una persona sin saber a quién escribir para ejercer un
+# derecho.
+
+# No existen. Se pueden cambiar o borrar sin consecuencia.
 FICTICIOS: dict[str, str] = {
     "12.345.678-5": "RUT falso canónico (1-2-3-4-5-6-7-8); el template del taller lo usa de ejemplo",
     "12.345.678-0": "la misma secuencia, con otro dígito verificador",
@@ -50,7 +62,16 @@ FICTICIOS: dict[str, str] = {
     "4111 1111 1111 1111": "número de prueba publicado de Visa; no corresponde a ninguna tarjeta",
     "empresa-ejemplo.cl": "dominio de ejemplo del template del taller",
     "ejemplo.cl": "dominio de ejemplo",
-    "recetario@etmk.cl": "el buzón publicado del propio servicio, no es dato personal de nadie",
+}
+
+# **Existen, son reales, y están en los documentos porque TIENEN que estar.** No son datos
+# personales de un tercero: son las vías de contacto publicadas del servicio. Quitarlas rompe algo.
+PUBLICADOS: dict[str, str] = {
+    "recetario@etmk.cl": ("buzón REAL y publicado del servicio: es el canal de derivación a una "
+                          "persona del equipo, y su razón de ser es estar a la vista"),
+    "ezequiel@etmk.cl": ("correo REAL del Delegado de Protección de Datos. La ley pide que la vía "
+                         "para ejercer derechos sobre datos personales esté publicada; ocultarla "
+                         "sería el defecto, no la protección"),
 }
 
 # Coincidencias del patrón de credenciales que en español son otra cosa. «clave» significa también
@@ -86,11 +107,16 @@ def _texto_de(p: pathlib.Path) -> str | None:
 
 
 def _es_ficticio(valor: str) -> str | None:
-    """El motivo por el que un hallazgo es ficticio, o None si no está declarado."""
+    """El motivo por el que un hallazgo está declarado, o None si no lo está.
+
+    Mira **las dos** listas: lo inventado y lo real-pero-publicado. El nombre se conserva porque es
+    el que usan las pruebas y el mensaje del hook; lo que cambió es que ya no mete en el mismo saco
+    un RUT falso y el correo del Delegado de Protección de Datos."""
     v = valor.strip()
-    for aguja, motivo in FICTICIOS.items():
-        if aguja.lower() in v.lower():
-            return motivo
+    for tabla in (FICTICIOS, PUBLICADOS):
+        for aguja, motivo in tabla.items():
+            if aguja.lower() in v.lower():
+                return motivo
     return None
 
 
@@ -168,7 +194,9 @@ def main() -> int:
         return 2
     if con_hallazgos:
         print(f"✗ {con_hallazgos} documento(s) con secretos o datos personales sin declarar.")
-        print("  Si son ficticios a propósito, declaralos en FICTICIOS con su motivo.")
+        print("  Si son INVENTADOS, declaralos en FICTICIOS con su motivo.")
+        print("  Si son REALES y están publicados a propósito —un buzón del servicio, el correo")
+        print("  del Delegado de Protección de Datos—, van en PUBLICADOS. No es lo mismo.")
         return 1
     print(f"✓ {len(docs)} documentos revisados, sin secretos ni datos personales reales.")
     return 0

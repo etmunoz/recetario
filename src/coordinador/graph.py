@@ -351,6 +351,13 @@ def guardia_salida(estado: Estado) -> dict:
     # medido el 2026-12-18, el correo salía en 1 de cada 4 corridas de la misma consulta. Acá deja de
     # depender del modelo. Se quita la ORACIÓN que lo ofrece, no la dirección suelta, y si al
     # quitarla no quedara una respuesta se devuelve el original: ver `quitar_oferta_de_contacto`.
+    # El inventario de herramientas NO sale, y esto no se negocia en el prompt: la instrucción
+    # estaba puesta, se cumplía, y se cayó al agregar otras tres alrededor. Un prompt no tiene
+    # garantías de no regresión; una función que reemplaza la respuesta, sí.
+    if guardrails.enumera_el_inventario(final):
+        guardrails.registrar_evento("salida", "SIN_INVENTARIO", "-", "-",
+                                    "la respuesta enumeraba las herramientas internas")
+        final = guardrails.SIN_INVENTARIO
     if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
         final, quitado = guardrails.quitar_oferta_de_contacto(final)
         if quitado:
