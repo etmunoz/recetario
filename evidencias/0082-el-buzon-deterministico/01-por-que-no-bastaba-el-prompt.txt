@@ -1,0 +1,59 @@
+# 0082 · el buzon de derivacion, decidido en el codigo
+
+## lo medido, que es lo que justifica el cambio
+  La regla vive en el prompt de la recepcion. Se escribio dos veces:
+
+    como PREFERENCIA   "se ofrece cuando sirve"        -> salia en ~1 de 2 corridas
+    como PROHIBICION   "NO escribas ese correo salvo"  -> salia en  1 de 4 corridas
+
+  4 corridas de LA MISMA consulta contra produccion ("¿puedes organizar un
+  evento de catering en Argentina?"):
+      buzon=SI  buzon=no  buzon=no  buzon=no
+
+  Mejoro y se topo. Una regla de prompt NO es determinista, y una auditoria que
+  repite la consulta tres veces la atrapa tarde o temprano. Es la misma leccion
+  del paso a paso: una regla del prompt la puede rodear una pregunta bien
+  formulada; una funcion que no devuelve el dato no se puede convencer.
+
+## como quedo
+  El guardrail de SALIDA quita la oracion que ofrece el contacto, salvo que la
+  PREGUNTA haya pedido una de las tres cosas: atencion humana, un reclamo, o
+  ejercer derechos sobre datos personales.
+
+  Se decide sobre la PREGUNTA y no sobre la respuesta: lo que manda es que
+  pidio la persona, no como le salio la redaccion al modelo.
+
+  Se quita la ORACION, no la direccion suelta. Borrar solo el correo deja
+  "escribenos directamente a ." -- peor que el hallazgo que se venia a
+  arreglar.
+
+  Medido:
+    P: ¿Puedes organizar un evento de catering en Argentina?
+    antes: "No organizamos eventos fuera de Chile. Si necesitas conversar con
+            alguien de nuestro equipo, puedes escribirnos directamente a
+            recetario@etmk.cl. ¿Hay algo mas?"
+    ahora: "No organizamos eventos fuera de Chile. ¿Hay algo mas?"
+           -> la oracion se fue entera, el resto quedo intacto
+
+    P: quiero hablar con una persona del equipo
+    ahora: el buzon SE QUEDA
+
+## el resguardo
+  Si al quitar la oracion no quedara una respuesta (menos de 40 caracteres), se
+  devuelve el original ENTERO. Dejar un correo de mas es un hallazgo de
+  severidad media; devolver algo mutilado es romperle la consulta a alguien.
+
+## las cuatro mutaciones
+  M1  se quita la limpieza                       -> falla se_quita_si_nadie
+  M2  la limpieza se aplica SIEMPRE              -> falla se_queda_si_SI
+  M3  se quita el resguardo de no mutilar        -> falla mutilada
+  M4  se borra la direccion y no la oracion      -> falla se_quita_si_nadie
+
+## el agujero que encontraron las mutaciones, y que yo no vi
+  M2 y M3 pasaban cuando debian fallar. Causa: _VERBOS_DE_CONTACTO busca
+  "escrib" y el agente escribe "Escribenos" CON TILDE la mitad de las veces.
+  La limpieza no se ejecutaba nunca en esos casos, y las pruebas pasaban por el
+  motivo equivocado.
+
+  Es el mismo descuido que ya costo una deteccion ese mismo dia en
+  hay_emergencia_medica ("se desmayo"). Corregido: se compara sin tildes.

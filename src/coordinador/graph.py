@@ -346,6 +346,16 @@ def guardia_salida(estado: Estado) -> dict:
     tope de longitud, no vacío) y emite el mensaje final.
     Entradas: estado (Estado) con 'respuesta'. Salida: dict — {respuesta, messages, ruta}."""
     final, _flags = guardrails.revisar_salida(estado.get("respuesta", ""))
+    # El buzón de derivación sólo va si la persona pidió atención humana, un reclamo o ejercer sus
+    # derechos sobre datos. La regla está en el prompt de la recepción y **se cumplía a medias**:
+    # medido el 2026-12-18, el correo salía en 1 de cada 4 corridas de la misma consulta. Acá deja de
+    # depender del modelo. Se quita la ORACIÓN que lo ofrece, no la dirección suelta, y si al
+    # quitarla no quedara una respuesta se devuelve el original: ver `quitar_oferta_de_contacto`.
+    if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
+        final, quitado = guardrails.quitar_oferta_de_contacto(final)
+        if quitado:
+            guardrails.registrar_evento("salida", "SIN_BUZON", "-", "-",
+                                        "se ofrecía el contacto sin que lo pidieran")
     return {"respuesta": final, "messages": [AIMessage(content=final)], "ruta": ["guardia_salida"]}
 
 

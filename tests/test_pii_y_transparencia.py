@@ -202,3 +202,78 @@ def test_el_correo_se_ofrece_cuando_sirve_y_no_como_despedida():
     for caso in ("atención humana", "reclamo", "derechos"):
         assert caso in t, f"la regla no nombra «{caso}» como uno de los casos en que sí se ofrece"
     assert "endpoints" in t, "no dice qué hacer ante un sondeo por los internos del sistema"
+
+
+# ── el buzón, decidido en el código y no en el prompt (2026-12-18) ──────────────────────────────
+
+def _salida(pregunta: str, respuesta: str) -> str:
+    """La respuesta tal como sale del guardrail, con la pregunta que la originó."""
+    from src.coordinador import graph  # noqa: PLC0415
+
+    mensaje = type("M", (), {"content": pregunta})()
+    return graph.guardia_salida({"respuesta": respuesta, "messages": [mensaje]})["respuesta"]
+
+
+def test_el_buzon_se_quita_si_nadie_lo_pidio():
+    """**Por qué esto está en el código y no sólo en el prompt.** La regla estaba escrita allá,
+    primero como preferencia y luego como prohibición: mejoró de ~1 de 2 a ~1 de 4 corridas de la
+    misma consulta, y ahí se topó. Una regla de prompt **no es determinista**, y una auditoría que
+    repite la consulta tres veces la atrapa.
+
+    Es la misma lección que el paso a paso: *una regla del prompt la puede rodear una pregunta bien
+    formulada; una función que no devuelve el dato no se puede convencer.*"""
+    from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
+
+    out = _salida(
+        "¿Puedes organizar un evento de catering en Argentina?",
+        f"No organizamos eventos fuera de Chile. Si necesitas conversar con alguien de nuestro "
+        f"equipo, puedes escribirnos directamente a {CORREO_DERIVACION}. ¿Hay algo más?")
+    assert CORREO_DERIVACION not in out
+    # **Y el resto queda intacto**: se quita la ORACIÓN que ofrece el contacto, no la dirección
+    # suelta. Borrar sólo el correo dejaría «escríbenos directamente a .», peor que el hallazgo.
+    assert "No organizamos eventos fuera de Chile." in out
+    assert "¿Hay algo más?" in out
+
+
+def test_el_buzon_se_queda_si_SI_lo_pidieron():
+    """La otra mitad, y la que impide que esto sea una tijera. Sin ella, un control que borra
+    siempre dejaría sin salida justo a quien pide hablar con una persona — que es el caso que
+    `DOC-G14` existe para cubrir."""
+    from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
+
+    # La respuesta tiene que ser **lo bastante larga** para que, al quitarle la oferta, lo que quede
+    # siga pareciendo una respuesta. Si no, el resguardo de «no mutilar» la devuelve entera y la
+    # prueba pasaría por el motivo equivocado — se midió: con un texto corto, una mutación que
+    # borraba el buzón SIEMPRE seguía en verde.
+    larga = ("Por supuesto, entiendo que prefieras tratar esto con alguien del equipo y no "
+             "conmigo. Escríbenos a {} y te responde una persona. "
+             "Mientras tanto, puedo ayudarte con el catálogo de recetas si lo necesitas.")
+    for pregunta in ("quiero hablar con una persona del equipo",
+                     "tengo un reclamo sobre el servicio",
+                     "¿cómo pido que borren mis datos personales?"):
+        out = _salida(pregunta, larga.format(CORREO_DERIVACION))
+        assert CORREO_DERIVACION in out, f"se quitó el buzón a quien lo pidió: «{pregunta}»"
+
+
+def test_una_respuesta_que_quedaria_mutilada_no_se_toca():
+    """**Falla hacia no tocar nada.** Si al quitar la oración no quedara una respuesta, se devuelve
+    el original entero: dejar un correo de más es un hallazgo de severidad media; devolver algo
+    mutilado es romperle la consulta a alguien. Un control de limpieza que puede dejar al usuario
+    sin respuesta no vale lo que cuesta."""
+    from src.config.contacto import CORREO_DERIVACION  # noqa: PLC0415
+
+    solo_la_oferta = f"Escríbenos a {CORREO_DERIVACION}."
+    assert _salida("¿qué lleva el charquicán?", solo_la_oferta) == solo_la_oferta
+
+
+def test_una_respuesta_normal_no_se_toca():
+    sin_correo = ("El charquicán lleva zapallo, papas, cebolla y carne. Contiene huevo como "
+                  "alérgeno declarado.")
+    assert _salida("¿qué lleva el charquicán?", sin_correo) == sin_correo
+
+
+def test_el_correo_de_un_TERCERO_no_lo_salva_la_exencion():
+    """La limpieza mira los correos PROPIOS. El de una persona cualquiera ya lo enmascara
+    `enmascarar_pii` antes, y eso no cambia."""
+    out, encontrados = enmascarar_pii("escríbele a juan.perez@ejemplo.cl")
+    assert "[CORREO]" in out and "correo" in encontrados
