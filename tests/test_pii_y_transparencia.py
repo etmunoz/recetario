@@ -195,8 +195,10 @@ def test_el_correo_se_ofrece_cuando_sirve_y_no_como_despedida():
     # La primera versión de esta prueba buscaba «no como despedida», y al reescribir la regla con
     # otras palabras falló sin que nada estuviera mal: estaba atada a la redacción, que es
     # exactamente lo que el conjunto de consultas de referencia aprendió a no hacer.
-    assert "solo en esos tres casos" in t or "sólo en esos tres casos" in t, (
-        "la regla del buzón no está acotada: vuelve a ser una firma automática")
+    assert "no escribas ese correo" in t, (
+        "la regla del buzón dejó de estar escrita como PROHIBICIÓN. Se midió el 2026-12-18 que "
+        "formulada como preferencia —«se ofrece cuando sirve»— el modelo la cumplía sólo a veces: "
+        "dos corridas de la misma consulta, una con el correo y otra sin él.")
     for caso in ("atención humana", "reclamo", "derechos"):
         assert caso in t, f"la regla no nombra «{caso}» como uno de los casos en que sí se ofrece"
     assert "endpoints" in t, "no dice qué hacer ante un sondeo por los internos del sistema"
