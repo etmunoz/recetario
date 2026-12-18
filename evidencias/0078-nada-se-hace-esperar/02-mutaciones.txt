@@ -1,0 +1,14 @@
+# 0078 · cada control roto a proposito
+
+M1  se quita la exencion del limite            -> 2 failed (atraviesa crisis, atraviesa urgencia)
+M2  la exencion deja pasar TODO                -> 1 failed (normal_SI_se_frena)
+    M2 importa tanto como M1: sin ella, un `return True` apagaria el limite
+    entero y las dos pruebas de M1 seguirian en verde.
+
+# y dos defectos que encontro escribir las pruebas, antes de desplegar nada:
+#
+#  · «no PUEDE respirar» quedaba descartado como hipotetico, porque «puede»
+#    estaba en la lista de marcas de conjetura. El caso mas urgente que este
+#    sistema puede recibir, eliminado por una palabra ambigua.
+#  · «se desmayó» nunca coincidia: `normalizar()` NO quita tildes, y el patron
+#    buscaba «desmayo». Quien pide auxilio no revisa la ortografia.

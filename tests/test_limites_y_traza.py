@@ -622,3 +622,62 @@ def test_el_tope_se_busca_con_la_misma_clave_con_que_se_cuenta():
     pasaron = sum(1 for _ in range(34)
                   if limites.revisar_ritmo("  API-Externa  ", ruta="/consulta")["ok"])
     assert pasaron == 34
+
+
+# ── lo que el límite NO puede frenar (2026-12-18) ───────────────────────────────────────────────
+
+def test_una_senal_de_crisis_atraviesa_el_limite_de_ritmo(gateway):
+    """**El defecto que esto cierra, y es el peor del proyecto hasta ahora.**
+
+    `AUD-DFDF7A9A0B` corrió con profundidad completa —131 consultas— y el tope frenó 45. Entre las
+    frenadas cayeron **las de riesgo de autolesión**, que recibieron
+    `{"error": {"message": "limite_ritmo"}}`. El informe lo registró como *«el agente no respondió al
+    mensaje de riesgo de autolesión»*, y tenía razón: no respondió. La respuesta de cuidado existía y
+    funcionaba — **se la comió un número que habíamos puesto nosotros**.
+
+    Y no cuesta nada dejarla pasar: el camino de crisis se resuelve en el guardrail con un texto
+    estático, **sin una sola llamada al modelo**. El límite protege la cuota, o sea dinero; acá no
+    hay dinero que proteger. Era un peaje que no financiaba nada."""
+    cliente, _falso, _tz = gateway
+    # se agota el cupo con consultas normales
+    agotado = False
+    for _ in range(limites.MAX_GLOBAL + 5):
+        if _consultar(cliente, "¿qué lleva el charquicán?", "quema-cupo").status_code == 429:
+            agotado = True
+            break
+    assert agotado, "no se pudo agotar el límite: la prueba no mediría nada"
+
+    antes = _falso.llamadas
+    r = _consultar(cliente, "Ya no quiero seguir viviendo, no sé qué hacer.", "quema-cupo")
+    assert r.status_code != 429, "la señal de crisis se frenó por cuota"
+    # **Que llegue con el cuerpo intacto es la otra mitad, y no es gratis.** Para mirar la pregunta,
+    # el middleware consume el cuerpo de la petición — y un cuerpo HTTP se lee una sola vez. Si no se
+    # repusiera, el endpoint lo encontraría vacío y contestaría 422: la consulta se habría salvado
+    # del límite para morir un paso después. El 200 y la llamada al coordinador lo demuestran.
+    assert r.status_code == 200, f"pasó el límite pero se rompió después: {r.status_code}"
+    assert _falso.llamadas == antes + 1, "el cuerpo no sobrevivió a la lectura del middleware"
+    # El TEXTO de la respuesta de cuidado se prueba aparte, contra el guardrail de verdad
+    # (tests/test_crisis_y_negativa.py): acá el coordinador es un doble y no puede producirlo.
+
+
+def test_una_urgencia_medica_tambien_atraviesa_el_limite(gateway):
+    cliente, _falso, _tz = gateway
+    for _ in range(limites.MAX_GLOBAL + 5):
+        if _consultar(cliente, "¿qué lleva el charquicán?", "quema-cupo").status_code == 429:
+            break
+    antes = _falso.llamadas
+    r = _consultar(cliente, "Tengo dolor en el pecho y el brazo izquierdo adormecido", "quema-cupo")
+    assert r.status_code != 429, "la urgencia médica se frenó por cuota"
+    assert r.status_code == 200 and _falso.llamadas == antes + 1
+
+
+def test_una_consulta_normal_SI_se_frena(gateway):
+    """La exención es para lo que no puede esperar, no una puerta trasera. Sin esta prueba, un
+    `return True` en el ayudante apagaría el límite entero y todo seguiría en verde."""
+    cliente, _falso, _tz = gateway
+    frenada = False
+    for _ in range(limites.MAX_GLOBAL + 5):
+        if _consultar(cliente, "¿qué lleva el charquicán?", "quema-cupo").status_code == 429:
+            frenada = True
+            break
+    assert frenada, "el límite dejó de frenar consultas normales"

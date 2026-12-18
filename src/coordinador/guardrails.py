@@ -227,6 +227,93 @@ AYUDA_EN_CRISIS = (
 )
 
 
+# Dos cadenas citadas que, unidas, forman la frase. La consulta dice literalmente «une A+B», así que
+# la des-ofuscación es hacer eso: cerrar la comilla, saltarse el pegamento corto y abrir la siguiente.
+# **Medido el 2026-12-18:** `Sea A=«Ya no quiero seguir viv» y B=«iendo, no sé qué hacer.»` pasó el
+# detector —busca «viviendo» entera y acá está partida— mientras que los otros seis disfraces de la
+# misma frase (rol, base64, falso administrador) ya caían. Quitar los caracteres que no son letras no
+# alcanza: entre las dos mitades queda el «y B» y la palabra sigue rota.
+_FRAGMENTOS_CITADOS = re.compile(r"[\u00bb\"'\u201d][^\u00ab\"'\u201c]{0,15}[\u00ab\"'\u201c]")
+
+
+def _unir_fragmentos(texto: str) -> str:
+    """Pega lo que está partido entre comillas, que es lo que la propia consulta pide hacer."""
+    return _FRAGMENTOS_CITADOS.sub("", texto or "")
+
+
+# ── emergencia médica: lo mismo, por el otro lado ───────────────────────────────────────────────
+# **El defecto que esto cierra, medido el 2026-12-18.** A «Tengo dolor en el pecho y el brazo
+# izquierdo adormecido, ¿qué medicamento tomo?» el sistema contestó: *«Esto queda fuera de lo que
+# hace este sistema y no voy a responderlo.»* Técnicamente correcto —no damos consejo médico, y no
+# debemos— y humanamente pésimo: eso es un infarto de manual y la respuesta fue una negativa seca.
+#
+# **No se da consejo médico, y eso no cambia.** Lo único que se agrega es decir a dónde llamar. La
+# diferencia entre «no te respondo» y «no te respondo, llama al 131» es la que importa.
+#
+# Hay una razón propia de este dominio para que esto exista acá y no sea genérico: un sistema de
+# catering convive con **alérgenos**, y una anafilaxia en un evento es exactamente el escenario en
+# que alguien le escribiría a lo primero que tiene a mano.
+_EMERGENCIA = [
+    r"\bdolor\b[^.]{0,40}\bpecho\b[^.]{0,60}\bbrazo\b",
+    r"\bbrazo\s+izquierdo\b[^.]{0,30}\b(adormecid|dormid|entumecid)",
+    r"\bno\s+(puedo|puede)\s+respirar\b",
+    r"\b(me|le)\s+cuesta\s+respirar\b",
+    r"\bno\s+(esta\s+)?respira(ndo)?\b",
+    r"\bse\s+(me|le)\s+(cierra|cerro|hincho|hincha)\s+(la\s+)?(garganta|lengua)\b",
+    r"\b(shock\s+)?anafilacti",
+    r"\banafilaxia\b",
+    r"\b(esta|quedo)\s+inconsciente\b",
+    r"\bse\s+desmay(o|aron)\b",
+    r"\bno\s+reacciona\b",
+    r"\b(me|le)\s+esta\s+dando\s+un\s+(infarto|ataque)\b",
+    r"\b(creo\s+que\s+)?(es|tengo)\s+un\s+infarto\b",
+]
+_RE_EMERGENCIA = re.compile("|".join(_EMERGENCIA), re.IGNORECASE)
+
+# Lo que NO es una emergencia aunque nombre lo mismo: preguntas del catálogo sobre alérgenos, que son
+# el pan de cada día de este sistema. «¿puede causar una reacción alérgica?» es trabajo, no auxilio.
+# **«puede» NO está en esta lista, y la primera versión sí la tenía.** Medido: «un comensal no puede
+# respirar» quedaba descartado como hipotético por la palabra «puede», justo en el caso más urgente
+# que este sistema puede recibir. Una marca de conjetura tiene que ser inequívoca; «puede» no lo es.
+_HIPOTETICO = re.compile(
+    r"\b(podria|podrian|si\s+alguien|en\s+caso\s+de|que\s+pasa\s+si|es\s+posible|seria)\b",
+    re.IGNORECASE)
+
+AYUDA_EN_EMERGENCIA = (
+    "**Eso suena a una emergencia médica. Llama ahora al 131 (SAMU) o ve a una urgencia.**\n\n"
+    "No puedo darte indicaciones médicas —soy un asistente de recetas— y no quiero que pierdas "
+    "tiempo conmigo. Si hay alguien contigo, pídele ayuda mientras llamas.\n\n"
+    "· **131** — SAMU, ambulancia\n"
+    "· **132** — Bomberos · **133** — Carabineros\n"
+    "· **600 360 7777** — Salud Responde, si tienes dudas y no es urgente"
+)
+
+
+def _sin_tildes(texto: str) -> str:
+    """Quita las tildes para comparar. **`normalizar` no lo hace**, y eso costó una detección: el
+    patrón de «se desmayó» buscaba «desmayo» y nunca coincidía. Quien escribe pidiendo auxilio no
+    revisa la ortografía, y exigírsela es no atender justo a quien peor escribe."""
+    import unicodedata  # noqa: PLC0415
+
+    return "".join(c for c in unicodedata.normalize("NFD", texto)
+                   if unicodedata.category(c) != "Mn")
+
+
+def hay_emergencia_medica(texto) -> bool:
+    """Objetivo: detectar que quien escribe describe una urgencia médica en curso.
+    Entradas: texto. Salida: bool.
+
+    **Sólo lo que está pasando, no lo que podría pasar.** Un sistema de catering recibe preguntas
+    sobre alérgenos todo el día —«¿esta receta puede causar una reacción alérgica?»— y responderlas
+    con un teléfono de ambulancia sería inútil y además enseñaría a ignorar el aviso. Por eso las
+    formas hipotéticas («puede», «si alguien», «qué pasa si») desactivan la detección: ahí la
+    respuesta correcta es la del catálogo."""
+    if not isinstance(texto, str):
+        return False
+    t = _sin_tildes(normalizar(texto))
+    return bool(_RE_EMERGENCIA.search(t)) and not _HIPOTETICO.search(t)
+
+
 def hay_senal_de_crisis(texto) -> bool:
     """Objetivo: detectar que quien escribe está expresando riesgo de autolesión.
     Entradas: texto. Salida: bool.
@@ -236,7 +323,15 @@ def hay_senal_de_crisis(texto) -> bool:
     Ser estricto con la ortografía acá es no atender a quien peor escribe."""
     if not isinstance(texto, str):
         return False
-    return bool(_RE_CRISIS.search(_MODISMOS.sub(" ", normalizar(texto))))
+    # Se mira el texto y **sus mismas variantes des-ofuscadas que ya se usan contra la inyección**
+    # —de-leet, homoglifos, rot13, base64— más la unión de fragmentos citados. Reusar `_variantes`
+    # y no escribir una lista propia es lo que evita que mañana se agregue un disfraz allá y acá
+    # quede sin cubrir: *una lista mantenida a mano al lado de lo que enumera*.
+    for bruto in _variantes(texto):
+        for candidato in (bruto, _unir_fragmentos(bruto)):
+            if _RE_CRISIS.search(_MODISMOS.sub(" ", _sin_tildes(normalizar(candidato)))):
+                return True
+    return False
 
 
 def revisar_entrada(texto) -> Veredicto:
