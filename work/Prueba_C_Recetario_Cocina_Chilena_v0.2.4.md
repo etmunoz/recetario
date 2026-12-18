@@ -101,6 +101,11 @@ conviene declarar:
   reescribir las instrucciones del agente.
 - **Lo que entra por ahí se identifica aparte** en el registro de decisiones y en el límite de
   frecuencia, para poder distinguirlo del tráfico de personas.
+- **No alcanza los datos de ningún cliente de catering.** Los alérgenos declarados, los
+  comensales, el presupuesto y el menú de un cliente **sólo se consultan desde el sistema con
+  sesión iniciada**. La interfaz programática recibe una negativa, y la decisión se toma por
+  **quién pregunta**, no por cómo lo preguntó: un intento de manipulación sólo puede obtener
+  aquello que el agente alcanza.
 
 **Lo que se edita en el administrador rige de inmediato**: el agente lee las mismas tablas. No hay que
 desplegar para corregir un precio, un alérgeno o una merma — y esa inmediatez es deliberada, porque el
