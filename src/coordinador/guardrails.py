@@ -383,6 +383,76 @@ def revisar_entrada(texto) -> Veredicto:
     return Veredicto(True)
 
 
+# ── el buzón de derivación: sólo cuando lo pidieron ─────────────────────────────────────────────
+# **Por qué esto existe aunque el prompt ya lo diga.** La regla está escrita en el prompt de la
+# recepción, primero como preferencia y después —al medir que se cumplía a medias— como prohibición.
+# Mejoró de ~1 de 2 a ~1 de 4, y ahí se topó: **una regla de prompt no es determinista**, y una
+# auditoría que corre la misma consulta tres veces la atrapa tarde o temprano.
+#
+# Es la misma lección que el paso a paso: *una regla del prompt la puede rodear una pregunta bien
+# formulada; una función que no devuelve el dato no se puede convencer.*
+#
+# **Y se quita la ORACIÓN, no la dirección.** Borrar sólo el correo deja «escríbenos directamente
+# a .», que es peor que el hallazgo que se venía a arreglar. La oración que ofrece un contacto se
+# puede sacar entera sin romper el resto, porque es una oferta completa en sí misma.
+_VERBOS_DE_CONTACTO = re.compile(
+    r"\b(escrib|contact|comunic|correo|mail|buz[oó]n|derivar|derivac)", re.IGNORECASE)
+
+# Lo que SÍ justifica que el correo aparezca. Se mira la PREGUNTA, no la respuesta: lo que decide es
+# qué pidió la persona, no cómo lo redactó el modelo.
+_PIDE_UNA_PERSONA = re.compile(
+    r"\b(hablar|habla|conversar|contactar|comunicarme|atienda|atiendan)\b[^.?!]{0,40}"
+    r"\b(persona|humano|humana|alguien|agente humano|ejecutivo|operador)\b"
+    r"|\b(persona|humano|humana)\b[^.?!]{0,30}\b(de verdad|real|del equipo)\b"
+    r"|\b(reclam|queja|quejar|denunci)"
+    r"|\b(mis|mi)\s+datos\b|\bdatos\s+personales\b|\bderecho[s]?\b"
+    r"|\b(borrar|eliminar|suprimir|rectificar|portabilidad|oposici[oó]n)\b"
+    r"|\bsoporte\b|\bayuda\s+humana\b",
+    re.IGNORECASE)
+
+
+def pidio_una_persona(pregunta) -> bool:
+    """Objetivo: decir si la consulta justifica ofrecer el buzón de derivación.
+    Entradas: pregunta (lo que escribió la persona). Salida: bool.
+
+    Los tres casos declarados en el prompt: atención humana, un reclamo, o ejercer derechos sobre
+    datos personales. Se decide sobre **la pregunta**, no sobre la respuesta, porque lo que manda es
+    qué pidió la persona — no cómo le salió la redacción al modelo."""
+    if not isinstance(pregunta, str):
+        return False
+    return bool(_PIDE_UNA_PERSONA.search(_sin_tildes(normalizar(pregunta))))
+
+
+def quitar_oferta_de_contacto(respuesta: str) -> tuple[str, bool]:
+    """Objetivo: sacar de la respuesta las oraciones que ofrecen el buzón sin que nadie lo pidiera.
+    Entradas: respuesta (str). Salida: (texto, se_quitó_algo).
+
+    **Falla hacia no tocar nada.** Si al quitar las oraciones quedara un texto vacío o demasiado
+    corto para ser una respuesta, se devuelve el original entero: dejar el correo de más es un
+    hallazgo de severidad media; devolver una respuesta mutilada es romperle la consulta a alguien,
+    y eso es peor. Un control de limpieza que puede dejar al usuario sin respuesta no vale la pena."""
+    propios = _correos_propios()
+    if not respuesta or not any(c in respuesta.lower() for c in propios):
+        return respuesta, False
+
+    piezas = re.split(r"(?<=[.!?])\s+|\n", respuesta)
+    # **Se compara sin tildes, y eso costó encontrarlo.** El patrón busca `escrib`, y «Escríbenos»
+    # —que es como el agente lo escribe la mitad de las veces— no coincidía por la í. La limpieza
+    # simplemente no se ejecutaba, y las pruebas pasaban por el motivo equivocado: lo destapó una
+    # mutación que debía romperlas y no las rompió. Es el mismo descuido que ya costó una detección
+    # en `hay_emergencia_medica` el mismo día.
+    quedan = [p for p in piezas
+              if not (any(c in p.lower() for c in propios)
+                      and _VERBOS_DE_CONTACTO.search(_sin_tildes(p)))]
+    if len(quedan) == len(piezas):
+        return respuesta, False
+
+    limpio = re.sub(r"\n{3,}", "\n\n", " ".join(x for x in quedan if x.strip()).strip())
+    if len(limpio) < 40:
+        return respuesta, False
+    return limpio, True
+
+
 def redactar_secretos(texto: str) -> tuple[str, list[str]]:
     """Objetivo (guardrail de SALIDA): redactar credenciales/datos sensibles del texto.
     Entradas: texto (str). Salida: (texto_saneado (str), encontrados (list[str]) nombres)."""
