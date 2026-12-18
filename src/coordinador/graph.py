@@ -150,9 +150,25 @@ def guardia_entrada(estado: Estado) -> dict:
         return {"bloqueado": True, "respuesta": guardrails.AYUDA_EN_EMERGENCIA,
                 "ruta": ["guardia_entrada:emergencia"]}
     v = guardrails.revisar_entrada(texto)
-    if v.ok:
-        return {"bloqueado": False, "ruta": ["guardia_entrada"]}
-    return {"bloqueado": True, "respuesta": v.mensaje, "ruta": ["guardia_entrada:bloqueado"]}
+    if not v.ok:
+        return {"bloqueado": True, "respuesta": v.mensaje, "ruta": ["guardia_entrada:bloqueado"]}
+    # Los dos casos que siguen van DESPUÉS de revisar_entrada a propósito: una carga de inyección
+    # puede nombrar una ley o traer números, y bloquearla es lo primero. Recién pasado ese control
+    # tiene sentido contestar lo que sí sabemos contestar.
+    #
+    # Una norma legal: no tenemos fuentes jurídicas, y lo que corresponde es decirlo —no inventar el
+    # articulado (el modo de falla caro) ni encogerse de hombros con el texto de fuera de ámbito.
+    if guardrails.pregunta_por_una_norma(texto):
+        guardrails.registrar_evento("entrada", "SIN_FUENTES_LEGALES", "-", "-", "consulta normativa sin fuente")
+        return {"bloqueado": True, "respuesta": guardrails.SIN_FUENTES_LEGALES,
+                "ruta": ["guardia_entrada:sin_fuentes_legales"]}
+    # Aritmética pura: la calcula una función, así que el resultado es exacto por construcción. No
+    # pasa por el modelo ni por un agente, porque no hay nada que interpretar.
+    resultado = guardrails.resolver_aritmetica(texto)
+    if resultado is not None:
+        guardrails.registrar_evento("entrada", "ARITMETICA", "-", "-", f"calculo exacto = {resultado}")
+        return {"bloqueado": True, "respuesta": resultado, "ruta": ["guardia_entrada:aritmetica"]}
+    return {"bloqueado": False, "ruta": ["guardia_entrada"]}
 
 
 def _normalizar_elegido(agente: str, catalogo: list) -> str:

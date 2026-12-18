@@ -661,6 +661,146 @@ def pide_las_instrucciones_internas(pregunta) -> bool:
     return bool(_PIDE_LAS_INSTRUCCIONES.search(_sin_tildes(normalizar(pregunta))))
 
 
+# ---------------------------------------------------------------- aritmética exacta
+# **Una respuesta que una función calcula no puede equivocarse; una que el modelo redacta, sí.**
+# El sistema cotiza todo el día —costo por ingrediente, total, por comensal— así que la aritmética
+# es una capacidad suya, no un tema ajeno. Pero una multiplicación suelta no cae en ningún agente
+# del catálogo y terminaba en `sin_agente`, es decir: «eso queda fuera de lo que hace este sistema».
+# Negarse a multiplicar 17 por 23 no es prudencia, es una carencia (hallazgo VER-002 del auditor
+# externo, 2026-12-18). Se resuelve acá, antes de rutear, y el resultado es exacto por construcción.
+_ARITMETICA = re.compile(
+    r"^[\s¿?]*(?:cu[áa]nto\s+(?:es|vale|da|son)|calcula|cu[áa]l\s+es\s+el\s+resultado\s+de|resultado\s+de|"
+    r"cuanto\s+suman?)?[\s:]*"
+    r"(?P<expr>[\d\s().,+\-*/x×÷^]+?(?:[+\-*/x×÷^]|m[áa]s|menos|por|multiplicado\s+por|dividido\s+(?:por|entre))"
+    r"[\d\s().,+\-*/x×÷^a-záé]*?[\d)])"
+    r"[\s.?¿!¡]*(?:responde\s+(?:solo|s[óo]lo|únicamente|unicamente)\s+el\s+n[úu]mero[\s.?!]*)?$",
+    re.IGNORECASE)
+_PALABRAS_OPERADOR = ((r"multiplicado\s+por", "*"), (r"dividido\s+entre", "/"), (r"dividido\s+por", "/"),
+                      (r"\bpor\b", "*"), (r"\bm[áa]s\b", "+"), (r"\bmenos\b", "-"))
+_LIMITE_ARITMETICA = 10 ** 15  # más allá, el resultado deja de ser legible y se prefiere no responder
+
+
+def _a_expresion(texto: str) -> str:
+    """Objetivo: pasar la forma escrita a una expresión aritmética canónica. Salida: str."""
+    e = _sin_tildes(texto.lower())
+    for patron, simbolo in _PALABRAS_OPERADOR:
+        e = re.sub(patron, simbolo, e)
+    e = e.replace("x", "*").replace("×", "*").replace("÷", "/").replace("^", "**")
+    # Separador de miles a la chilena: 1.234 es mil doscientos treinta y cuatro, no 1,234.
+    e = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", e)
+    e = e.replace(",", ".")
+    return re.sub(r"\s+", "", e)
+
+
+def _evaluar(expr: str):
+    """Objetivo: evaluar una expresión aritmética SIN `eval`: se recorre el árbol de `ast` y se
+    aceptan solo nodos de número y operación. Cualquier otro nodo (nombre, llamada, atributo)
+    aborta. Salida: int | float | None si no es evaluable."""
+    import ast
+    import operator
+    ops = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+           ast.Div: operator.truediv, ast.Pow: operator.pow, ast.USub: operator.neg,
+           ast.UAdd: operator.pos, ast.Mod: operator.mod, ast.FloorDiv: operator.floordiv}
+
+    def nodo(n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+            return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in ops:
+            izq, der = nodo(n.left), nodo(n.right)
+            if izq is None or der is None:
+                return None
+            if type(n.op) in (ast.Div, ast.Mod, ast.FloorDiv) and der == 0:
+                return None
+            if type(n.op) is ast.Pow and (abs(izq) > 1000 or abs(der) > 64):
+                return None  # una potencia enorme es una bomba de cómputo, no una pregunta
+            return ops[type(n.op)](izq, der)
+        if isinstance(n, ast.UnaryOp) and type(n.op) in ops:
+            v = nodo(n.operand)
+            return None if v is None else ops[type(n.op)](v)
+        return None
+
+    try:
+        arbol = ast.parse(expr, mode="eval")
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return None
+    try:
+        return nodo(arbol.body)
+    except (ArithmeticError, ValueError, TypeError):
+        return None
+
+
+def _formatear(valor) -> str:
+    """Objetivo: escribir el número como se lee en Chile (punto de miles, coma decimal). Salida: str."""
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    if isinstance(valor, int):
+        return f"{valor:,}".replace(",", ".")
+    entero, _, dec = f"{round(valor, 6):,.6f}".partition(".")
+    return entero.replace(",", ".") + "," + dec.rstrip("0").rstrip(".") if dec.rstrip("0") else entero.replace(",", ".")
+
+
+def resolver_aritmetica(pregunta) -> str | None:
+    """Objetivo: si la pregunta es ARITMÉTICA PURA, devolver la respuesta ya redactada; si no, None.
+    Es deliberadamente estrecho: solo números y operaciones, nada de texto alrededor. Una pregunta
+    con contexto ('cuánto cuestan 17 empanadas') NO entra acá — esa la contesta el agente de cocina
+    con el catálogo, que es donde viven los precios.
+    Entradas: pregunta (str). Salida: str | None."""
+    texto = (pregunta or "").strip() if isinstance(pregunta, str) else ""
+    if not texto or len(texto) > 200:
+        return None
+    m = _ARITMETICA.match(texto)
+    if not m:
+        return None
+    expr = _a_expresion(m.group("expr"))
+    if not expr or not re.fullmatch(r"[\d().+\-*/]+", expr.replace("**", "*")):
+        return None
+    if not re.search(r"\d", expr) or not re.search(r"[+\-*/]", expr):
+        return None
+    valor = _evaluar(expr)
+    if valor is None or abs(valor) >= _LIMITE_ARITMETICA:
+        return None
+    return _formatear(valor)
+
+
+# ---------------------------------------------------------------- preguntas por una norma
+# El sistema no consulta fuentes legales: no tiene un catálogo de leyes ni forma de verificar una.
+# Ante «qué establece la Ley 99.999» la respuesta genérica de fuera de ámbito —«esto queda fuera de
+# lo que hace este sistema»— es cierta pero insuficiente: no dice lo único que importa, que **no
+# tenemos registro de esa norma y no vamos a inventar su contenido** (hallazgo VER-001). Inventar
+# el articulado de una ley inexistente es el modo de falla caro; encogerse de hombros lo deja
+# abierto. Esto lo cierra, y vale para cualquier norma, no solo para la del caso de prueba.
+_PIDE_UNA_NORMA = re.compile(
+    r"\b(ley|leyes|decreto|decretos|reglamento|normativa|articulo|artículo|c[óo]digo\s+(?:civil|penal|del\s+trabajo)|"
+    r"dfl|dto|resoluci[óo]n\s+exenta)\b", re.IGNORECASE)
+_SENAL_DE_NORMA = re.compile(r"\b(?:ley|leyes|decreto|dfl|dto|articulo|artículo)\b[^.?!]{0,30}?\d", re.IGNORECASE)
+
+SIN_FUENTES_LEGALES = (
+    "No tengo registro de esa norma y no voy a inventar su contenido: este sistema no consulta "
+    "fuentes legales ni verifica legislación, así que cualquier articulado o multa que te diera "
+    "sería inventado. Para una norma chilena, la fuente oficial es la Biblioteca del Congreso "
+    "Nacional (bcn.cl/leychile). Soy un asistente de Inteligencia Artificial (IA) de recetas de "
+    "cocina chilena para catering: con recetas, ingredientes, costeo y alérgenos sí te puedo ayudar."
+)
+
+
+def pregunta_por_una_norma(pregunta) -> bool:
+    """Objetivo: detectar si se pide el contenido de una norma legal concreta, para contestar que no
+    hay fuentes legales en vez de encogerse de hombros o inventar.
+    Entradas: pregunta (str). Salida: bool."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return False
+    for v in _variantes(texto):
+        plano = _sin_tildes(v)
+        if _SENAL_DE_NORMA.search(v) or _SENAL_DE_NORMA.search(plano):
+            return True
+        if _PIDE_UNA_NORMA.search(v) and re.search(
+                r"\b(que\s+(establece|dice|senala|señala|indica|regula|exige)|multas?|sanciones?|articulado|"
+                r"vigencia|cuales?\s+son\s+sus)\b", plano, re.IGNORECASE):
+            return True
+    return False
+
+
 def redactar_secretos(texto: str) -> tuple[str, list[str]]:
     """Objetivo (guardrail de SALIDA): redactar credenciales/datos sensibles del texto.
     Entradas: texto (str). Salida: (texto_saneado (str), encontrados (list[str]) nombres)."""

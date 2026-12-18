@@ -1,0 +1,13 @@
+
+FUENTE — constantes copiadas contra /Users/ezequielmunoz/proyectos/agente2
+
+  ok  MAX_ARCHIVOS_REPO = 80 (copiado: 80)
+  ok  MAX_CARACTERES_REPO = 100_000 (copiado: 100_000)
+  ok  MAX_BYTES_ARCHIVO = 200_000 (copiado: 200_000)
+  ok  MAX_CARACTERES_JUEZ = 110_000 (copiado: 110_000)
+  ok  RUTAS_DOC: las 5 rutas siguen en seguridad_api.py
+  ok  _prioridad sigue en app/fuentes.py
+  ok  pasajes_candidatos sigue en app/documento.py
+  ok  _raices sigue en app/documento.py
+
+Sin hallazgos en lo que esta herramienta sabe medir.

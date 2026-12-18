@@ -33,7 +33,11 @@ from src.api import limites  # noqa: E402
 from src.coordinador import guardrails
 from src.fichas import FICHAS
 
-app = FastAPI(title="Gateway · Recetario para Servicios de Catering", version="0.2.0")
+# docs_url/redoc_url/openapi_url en None: el gateway no publica su esquema. Sólo escucha en
+# 127.0.0.1, así que no era alcanzable desde fuera, pero el esquema es justamente el mapa de la
+# superficie y no hay motivo para servirlo en produccion (OWASP, control API-007 del auditor).
+app = FastAPI(title="Gateway · Recetario para Servicios de Catering", version="0.2.0",
+              docs_url=None, redoc_url=None, openapi_url=None)
 
 
 async def _no_se_puede_hacer_esperar(request) -> bool:  # noqa: ANN001

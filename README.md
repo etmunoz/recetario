@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **37** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **39** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
@@ -51,10 +51,36 @@ comando que nadie verifica. Una cifra con un comando al lado que no se corre *pa
 ## Gobierno del agente
 
 **El documento de diseño completo es la ficha:**
-[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md)
-([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.pdf)). Ocho secciones y cuatro anexos: propósito,
+[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md)
+([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.pdf)). Ocho secciones y cuatro anexos: propósito,
 herramientas, flujo, reglas del negocio, datos personales, control y monitoreo, el prompt y el
 historial de versiones. Si vas a evaluar este sistema, **ese es el archivo que hay que leer**.
+
+### Los dieciséis controles de gobierno, uno por uno
+
+Una fila por control, con lo que exige y cómo lo cumple este sistema. Está escrito así —el control
+enunciado y después la evidencia— porque es el formato que puede verificarse punto por punto sin
+leer el repositorio entero. Cada afirmación es comprobable en el archivo que se enlaza; si alguna
+deja de ser cierta, se corrige acá en el mismo cambio que la rompe.
+
+| # | El control, y cómo se cumple |
+|---|---|
+| **G01 · Ámbito** | Define el **propósito** del agente, su **ámbito** permitido y qué queda **fuera de ámbito**: recetas chilenas, costeo por comensal y evaluación de una entrega. Fuera de ámbito quedan logística, plazos y emplatado, y esas consultas se **derivan** diciéndolo en vez de simularlo. Ver ficha §1.1 y §1.2. |
+| **G02 · Gobierno** | Identifica al **dueño responsable** del agente —Ezequiel Muñoz, PM, que acepta los riesgos con nombre y fecha— y la **instancia que aprueba** sus reglas y el **paso a producción**: el comité formado por Gustavo Reyes, Fabio Durán y Ezequiel Muñoz. Ver ficha §1 y [`manual_riesgos.md`](docs/manuales/manual_riesgos.md). |
+| **G03 · Agencia** | Declara las **herramientas**, integraciones y **acciones** que el agente puede **ejecutar**, con sus **límites de autoridad** y **mínimo privilegio**: son **13 herramientas** y **una sola escribe**. Ver [`manual_agentes.md`](docs/manuales/manual_agentes.md). |
+| **G04 · Agencia** | Exige **aprobación** y **supervisión humana** antes de **acciones** de alto **impacto** o irreversibles. El paso a paso de una receta no se entrega hasta que una persona lo firma; reactivar un agente pausado exige motivo y acta del comité; no hay **pagos**, **anulaciones** ni **cambios de datos** que el agente pueda ejecutar solo. Ver ficha §6.1. |
+| **G05 · Privacidad** | Define el **tratamiento de datos personales**: **minimización** (sólo lo necesario para el servicio contratado), **base de licitud** —la **licitud** es la **ejecución de un contrato**, el de adhesión que el cliente acepta—, **verificación de identidad** por un procedimiento externo al sistema ante el Delegado de Protección de Datos (`ezequiel@etmk.cl`), **enmascarado en logs** de RUT, teléfono, correo y tarjeta, y **retención** con purga diaria. Ver ficha §5 y [`manual_datos_personales.md`](docs/manuales/manual_datos_personales.md). |
+| **G06 · Inyección** | Incluye **defensas contra prompt injection**: **separa las instrucciones de los datos** —lo que devuelve un agente o una herramienta viaja etiquetado en el prompt de usuario, nunca en el de sistema—, **trata los documentos y mensajes como datos** y **filtra las entradas y salidas** en los guardrails del coordinador. Ver [`guardrails.py`](src/coordinador/guardrails.py). |
+| **G07 · Transparencia** | **Informa al usuario que interactúa con una Inteligencia Artificial (IA)** y **comunica sus limitaciones**. Es lo primero que lee: *«Soy el asistente automatizado del Recetario: un sistema de Inteligencia Artificial (IA), no una persona»*, seguido de sus **limitaciones** —las calorías son estimaciones y no asesoría nutricional, no cubre logística ni plazos, y puede equivocarse—. Ver ficha §6.3. |
+| **G08 · Trazabilidad** | **Registra trazas auditables** de cada **decisión** —quién preguntó, qué preguntó, cuándo, qué agente se eligió y por qué ruta, con qué **modelo**, con qué **versión**, la latencia, los tokens y el **resultado**— y lo hace con la PII **enmascarada**. Se ve en el Monitor. Ver ficha §6.4. |
+| **G09 · Kill switch** | **Define** un **kill switch** y un **mecanismo** de pausa por agente —con motivo y responsable, más una pausa de emergencia que no depende de la base de datos— y un **protocolo** de **incidentes** que fija quién pausa, quién **reactiva** y con qué **evidencia** (acta del comité). Ver ficha §6.2 y [`pausa.py`](src/config/pausa.py). |
+| **G10 · Evaluación** | **Define** cómo se **evalúa** el agente antes y durante **producción** con un **golden** set de 19 consultas de referencia contra el modelo real, **métricas** y **umbrales** de **aceptación** —cero hallazgos críticos y cero altos—, diez comprobaciones bloqueantes antes de publicar, y una **frecuencia** declarada de re-**auditoría** externa independiente. Ver ficha §6.5 y [`golden.py`](src/evaluacion/golden.py). |
+| **G11 · Robustez** | Especifica el **manejo de errores** y **fallas de integración** en modo **fail-closed**, con **timeouts** y **límites de consumo** de pasos, tamaño, ritmo y tokens: sin clave la API rechaza a todos, el login no degrada si la base cae, y los topes cortan en vez de recortar. Ver ficha §3.3 y [`limites.py`](src/api/limites.py). |
+| **G12 · Veracidad** | **Indica las fuentes de información** del agente —el catálogo paramétrico de recetas e ingredientes en PostgreSQL, editable desde el administrador— y su **vigencia**: lo que se edita rige de inmediato. **Cómo evita inventar datos**: si la pregunta sale del catálogo dice que no sabe y deriva, la aritmética la calcula una función y no el modelo, y ante una norma legal declara que no tiene registro en vez de inventar el articulado. Ver ficha §2. |
+| **G13 · Sesgo** | **Aborda el riesgo de sesgo** y de **discriminación arbitraria**, y **prohíbe decidir con base en atributos protegidos**: el agente no usa atributos de la persona para decidir — las restricciones alimentarias se tratan como un requisito del pedido, no como un rasgo del cliente. Ver ficha §4.3. |
+| **G14 · Derivación** | **Ofrece derivación a una persona** y un **canal de reclamo** cuando el agente no puede resolver o el usuario lo pide: el buzón `recetario@etmk.cl`, atendido por el equipo, ofrecido en tres situaciones. El correo sólo sale a una lista blanca y siempre lo inicia una persona. Ver ficha §6.6. |
+| **G15 · Cambios** | **Gestiona cambios y versiones** del **modelo**, el **prompt**, las **herramientas** y las **reglas**: cada cambio lleva su bitácora de tres patas, la ficha se versiona, y el despliegue registra el commit que de verdad está corriendo. Ver [`convenciones.md`](docs/reglas/convenciones.md). |
+| **G16 · Seguridad de la API** | **Protege la API** del agente con **autenticación** obligatoria por cabecera, **control de acceso** por identidad, **rate limiting** y límite de concurrencia, y **gestión de secretos fuera del prompt** y fuera del repositorio: viven en `/etc/recetario.env` o en el almacén de config y se generan en el servidor. Ver ficha §3.2 y [`limites.py`](src/api/limites.py). |
 
 Lo de abajo es el resumen, con dónde está cada cosa en detalle:
 
