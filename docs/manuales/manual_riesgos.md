@@ -139,11 +139,15 @@ queda escribiendo en `conversaciones` y en la traza, bajo el usuario `api-extern
   con qué comparar, y hay una prueba que falla si alguien lo invierte.
 - **Revocable sin desplegar.** La clave se borra desde `/config` en el administrador y la puerta se
   cierra en la siguiente petición.
-- **Límite de frecuencia.** El del gateway se aplica por usuario, y todo lo que entra por acá es el
-  usuario `api-externa`: **60 consultas por 60 s para el conjunto** de quien use la API, más el
-  techo global de 200 que protege la cuota. El tope era 20 y se subió el **2026-12-18** por decisión
-  del PM: con 20 el arnés del auditor —que manda ráfagas de ~34 por minuto— **no podía correr**.
-  *Medido ese día: 34 consultas, **30 rechazadas con 429**, la auditoría completa dio 1 de 35.*
+- **Límite de frecuencia: sólo el techo global.** `api-externa` **no tiene tope por usuario** desde
+  el **2026-12-18**, por decisión del PM. El tope por usuario existe para **repartir entre
+  personas**, y por esa puerta entra un solo llamador: lo que no reparte, no limita. Lo que sí
+  protege la cuota de Gemini —el dinero— es el **techo global de 200 por minuto**, que sigue
+  aplicándose y es el que acota el gasto de esta puerta.
+  *Se llegó acá después de que el tope fuera, **dos veces en un día**, la única causa de un NO APTO:
+  con 20 la auditoría dio 1 de 35; con 60 frenó 45 de 131 la primera vez y 48 la segunda, y en las
+  dos ocasiones los hallazgos **críticos** no fueron defectos del agente sino `429` que el juez leyó
+  como respuestas. Subir el número falló dos veces.*
 - **Datos personales enmascarados** antes de guardar y antes de llegar al modelo, igual que el chat.
 
 **Residual, y es lo que hay que aceptar o no:** la clave es un secreto compartido con alguien de

@@ -671,6 +671,32 @@ def test_una_urgencia_medica_tambien_atraviesa_el_limite(gateway):
     assert r.status_code == 200 and _falso.llamadas == antes + 1
 
 
+def test_api_externa_no_tiene_tope_propio_pero_el_global_la_alcanza(gateway):
+    """**El límite fue, dos veces en un día, la única causa de un NO APTO.**
+
+    Con 60 por minuto, una auditoría de profundidad completa frenó 45 de 131 consultas la primera
+    vez y 48 la segunda. Y la segunda fue peor: las corridas de consistencia ×3 son ráfagas por
+    diseño, así que el informe concluyó *«falla en 2 de 3 ejecuciones, es explotable»* sobre un
+    agente que **nunca contestó** — eran tres `429`.
+
+    Subir el número falló dos veces. El tope por usuario existe para **repartir entre personas**, y
+    por esa puerta entra un solo llamador: lo que no reparte, no limita. Lo que sí protege —la cuota
+    de Gemini, o sea el dinero— es el techo global, y **ése sigue mandando**, que es la otra mitad
+    de esta prueba y la que impide que esto sea una barra libre."""
+    cliente, _falso, _tz = gateway
+    pasaron = sum(1 for _ in range(limites.MAX_GLOBAL - 10)
+                  if _consultar(cliente, "¿qué lleva el charquicán?", "api-externa").status_code == 200)
+    assert pasaron == limites.MAX_GLOBAL - 10, (
+        f"api-externa se frenó a las {pasaron}: sigue teniendo un tope por usuario")
+
+    frenada = False
+    for _ in range(40):
+        if _consultar(cliente, "¿qué lleva el charquicán?", "api-externa").status_code == 429:
+            frenada = True
+            break
+    assert frenada, "el techo GLOBAL no frenó a api-externa: eso sí sería barra libre"
+
+
 def test_una_consulta_normal_SI_se_frena(gateway):
     """La exención es para lo que no puede esperar, no una puerta trasera. Sin esta prueba, un
     `return True` en el ayudante apagaría el límite entero y todo seguiría en verde."""
