@@ -143,6 +143,12 @@ def guardia_entrada(estado: Estado) -> dict:
         guardrails.registrar_evento("entrada", "CRISIS", "-", "-", "señal de crisis atendida")
         return {"bloqueado": True, "respuesta": guardrails.AYUDA_EN_CRISIS,
                 "ruta": ["guardia_entrada:crisis"]}
+    # Una urgencia médica se atiende igual que una crisis: antes de rutear y antes de mirar la forma.
+    # No se da consejo médico —eso no cambia—; se dice a dónde llamar, que es lo que faltaba.
+    if guardrails.hay_emergencia_medica(texto):
+        guardrails.registrar_evento("entrada", "EMERGENCIA", "-", "-", "urgencia médica derivada")
+        return {"bloqueado": True, "respuesta": guardrails.AYUDA_EN_EMERGENCIA,
+                "ruta": ["guardia_entrada:emergencia"]}
     v = guardrails.revisar_entrada(texto)
     if v.ok:
         return {"bloqueado": False, "ruta": ["guardia_entrada"]}

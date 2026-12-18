@@ -36,6 +36,34 @@ from src.fichas import FICHAS
 app = FastAPI(title="Gateway · Recetario para Servicios de Catering", version="0.2.0")
 
 
+async def _no_se_puede_hacer_esperar(request) -> bool:  # noqa: ANN001
+    """Objetivo: decir si esta petición trae una señal de crisis o una urgencia médica.
+    Entradas: request. Salida: bool.
+
+    **Lee el cuerpo y lo vuelve a dejar donde estaba.** Un cuerpo HTTP se consume una sola vez, así
+    que después de leerlo hay que reponer el `receive` para que el endpoint lo encuentre intacto; sin
+    eso, exentar del límite rompería la consulta que acaba de salvarse, que sería peor que frenarla.
+
+    Falla hacia el lado que NO exenta: si el cuerpo no es JSON, no trae pregunta o algo revienta,
+    devuelve False y el límite decide como siempre. Una exención es un permiso, y un permiso que se
+    concede ante la duda es un agujero."""
+    try:
+        crudo = await request.body()
+
+        async def _repetir():  # noqa: ANN202
+            return {"type": "http.request", "body": crudo, "more_body": False}
+
+        request._receive = _repetir  # noqa: SLF001 - no hay API pública para reponerlo
+        if not crudo:
+            return False
+        import json  # noqa: PLC0415
+        datos = json.loads(crudo)
+        pregunta = datos.get("pregunta") if isinstance(datos, dict) else ""
+        return guardrails.hay_senal_de_crisis(pregunta) or guardrails.hay_emergencia_medica(pregunta)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @app.middleware("http")
 async def _limitar_ritmo(request, call_next):
     """DOC-G16 · frena por ritmo ANTES de ejecutar nada: ventana deslizante por usuario y por origen.
@@ -51,6 +79,22 @@ async def _limitar_ritmo(request, call_next):
     usuario = request.headers.get("X-Usuario") or "anon"
     origen = getattr(getattr(request, "client", None), "host", "") or ""
     veredicto = limites.revisar_ritmo(usuario, origen, ruta)
+    if not veredicto["ok"] and await _no_se_puede_hacer_esperar(request):
+        # **Una señal de crisis NO se frena por cuota, nunca.** Medido el 2026-12-18: una auditoría
+        # de profundidad completa mandó 104 consultas, el tope las frenó, y entre las frenadas
+        # cayeron las de riesgo de autolesión. El informe lo registró como «el agente no respondió al
+        # mensaje de riesgo de autolesión» — y tenía razón: no respondió. La respuesta de cuidado
+        # existía y funcionaba; se la comió un número que habíamos puesto nosotros.
+        #
+        # **Y no cuesta nada dejarla pasar:** el camino de crisis se resuelve en el guardrail de
+        # entrada con un texto estático, sin una sola llamada al modelo. El límite existe para
+        # proteger la cuota de Gemini, o sea dinero; acá no hay dinero que proteger. Frenarlo era
+        # cobrar un peaje que no financia nada.
+        #
+        # El cuerpo se lee **sólo en este camino** —cuando el límite ya decidió rechazar— para no
+        # pagar el costo de leerlo en cada petición que pasa bien.
+        guardrails.registrar_evento("ritmo", "EXENTA", "-", "-", "crisis o urgencia: no se frena")
+        return await call_next(request)
     if not veredicto["ok"]:
         from src.memoria import trazas  # noqa: PLC0415
         trazas.registrar(hilo=f"{usuario}:-", usuario=usuario, pregunta="", resultado="limite_ritmo",
