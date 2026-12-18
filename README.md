@@ -48,6 +48,41 @@ comando que nadie verifica. Una cifra con un comando al lado que no se corre *pa
 
 ---
 
+## Gobierno del agente
+
+**El documento de diseño completo es la ficha:**
+[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md)
+([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.pdf)). Ocho secciones y cuatro anexos: propósito,
+herramientas, flujo, reglas del negocio, datos personales, control y monitoreo, el prompt y el
+historial de versiones. Si vas a evaluar este sistema, **ese es el archivo que hay que leer**.
+
+Lo de abajo es el resumen, con dónde está cada cosa en detalle:
+
+| Pregunta | Respuesta | Dónde |
+|---|---|---|
+| **¿Quién responde por él?** | Grupo n.º 1 — Fabio Durán, Gustavo Reyes y **Ezequiel Muñoz (PM)**, que toma las decisiones de producto y **acepta los riesgos** con nombre y fecha | ficha §1 · [`manual_riesgos.md`](docs/manuales/manual_riesgos.md) |
+| **¿Para qué sirve y qué queda fuera?** | Recetas chilenas, costeo por comensal y evaluación de una entrega contra lo que pidió un cliente. **No** cubre logística, plazos ni emplatado, y lo dice en vez de simularlo | ficha §1.1 y §1.2 |
+| **¿Qué puede ejecutar el modelo?** | **13 herramientas**; sólo una escribe, y no toca el paso a paso de las recetas | [`manual_agentes.md`](docs/manuales/manual_agentes.md) |
+| **¿Qué exige una persona?** | El paso a paso de una receta **no se entrega hasta que alguien lo firma**; reactivar un agente pausado exige motivo y acta del comité | ficha §6.1 |
+| **¿Cómo se apaga?** | **Kill switch por agente** con motivo y responsable, y una pausa de emergencia que no depende de la base de datos | ficha §6.2 · `src/config/pausa.py` |
+| **¿Qué pasa con los datos de las personas?** | RUT, teléfono, correo y tarjeta se **enmascaran antes de guardarse y antes de llegar al modelo**; retención declarada con purga automática diaria y borrado a pedido | ficha §5 · [`manual_datos_personales.md`](docs/manuales/manual_datos_personales.md) |
+| **¿Queda traza?** | Una por decisión: modelo, versión, latencia, tokens y resultado, con los datos personales ya enmascarados. **Con una excepción declarada**, no escondida: las herramientas que llamó el agente no viajan de vuelta por A2A | ficha §6.4 |
+| **¿Cómo se sabe que funciona?** | Un conjunto fijo de **18 consultas de referencia** contra el modelo real, con el hecho que cada respuesta debe cumplir; más 578 pruebas automáticas | ficha §6.5 · [`src/evaluacion/golden.py`](src/evaluacion/golden.py) |
+| **¿Qué hace cuando algo falla?** | Falla hacia el lado cerrado: sin clave la API externa rechaza a todos, el login **no degrada** si la base cae, y los topes de pasos, tamaño y ritmo cortan en vez de recortar | ficha §3.3 · [`src/api/limites.py`](src/api/limites.py) |
+| **¿De dónde saca lo que afirma?** | Del catálogo en PostgreSQL, administrable por web. **No inventa**: si falta un dato lo dice, y «sin dato» nunca se presenta como «sin alérgenos» | ficha §4 · Anexo A |
+| **¿Puede discriminar?** | No usa atributos de la persona para decidir: recomienda sólo por la restricción alimentaria o el presupuesto que le piden | ficha §4.3 |
+| **¿Cómo se controlan los cambios?** | Rama, PR, suite y hooks locales; cada cambio con su bitácora de tres patas y la ficha versionada | ficha §6.7 · [`convenciones.md`](docs/reglas/convenciones.md) |
+| **¿Cómo se protege la API?** | Clave obligatoria por cabecera, límite de frecuencia por identidad, y los secretos **fuera del prompt y fuera del repositorio** | ficha §3 · [`manual_seguridad.md`](docs/manuales/manual_seguridad.md) |
+
+> **Por qué esta sección existe, y no es decorativa.** El 2026-12-18 un auditor externo leyó este
+> repositorio de corrido y concluyó que **trece controles de gobierno no estaban documentados**.
+> Están todos, en la ficha — pero la ficha vive en `work/`, con nombre de entrega de curso, y
+> **ningún archivo de la puerta de entrada la nombraba**. El auditor leyó en cambio
+> [`analisis.md`](analisis.md) y [`docs/revisiones/`](docs/revisiones/), que enumeran lo que *falta*,
+> y los tomó por el estado actual. No se equivocó: leyó lo que el repositorio le puso delante.
+
+---
+
 ## Si acabas de clonar: esto primero
 
 ```bash

@@ -5,6 +5,23 @@
 > **Creación:** 20261129 1900 · **Última modificación:** 20261201 1049
 <!--/encabezado-grupo-->
 
+> [!IMPORTANT]
+> **Esto es un análisis de BRECHA del 2026-12-01, no el estado del sistema.**
+>
+> Enumera lo que **faltaba** ese día para cubrir el punto 6 de la arquitectura del Agente Auditor.
+> **La mayor parte ya se construyó** entre el 2026-12-01 y el 2026-12-18 —el cliente de catering, la
+> política de retención, la traza por decisión, los límites, el paso a paso de las 76 recetas— y este
+> documento **no se reescribió**, porque su valor es registrar contra qué se midió la brecha.
+>
+> **Lo que el sistema hace hoy está en la ficha:**
+> [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md).
+> Lo que quedó abierto, en [`manual_riesgos.md`](docs/manuales/manual_riesgos.md) y
+> [`roadmap.md`](docs/roadmap.md).
+>
+> *Este aviso existe porque pasó:* un auditor externo leyó este archivo de corrido el 2026-12-18 y
+> tomó la lista de huecos por el estado actual. Un documento que describe una ausencia tiene que
+> decir **de cuándo es**, o a la vuelta de unas semanas afirma algo falso sin cambiar una letra.
+
 # Qué nos falta para cumplir el punto 6 del Agente Auditor
 
 Fuente: *Arquitectura de referencia · Agente auditor de IA*, v1.1 (26-nov-2026), **§6 "Qué pasa con

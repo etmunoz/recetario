@@ -223,3 +223,45 @@ def test_lo_que_el_chat_le_DECLARA_al_usuario_tambien_esta_en_la_ficha():
         f"el chat le declara al usuario {faltan} y {_ficha().name} no lo dice. "
         "Un auditor lee el documento: un control que el sistema ejecuta y el documento calla "
         "se le lee como ausente.")
+
+
+# ── que la ficha se ENCUENTRE desde la puerta de entrada (2026-12-18) ───────────────────────────
+
+@pytest.mark.parametrize("puerta", ["README.md", "AGENTS.md"])
+def test_la_puerta_de_entrada_nombra_la_ficha_VIGENTE(puerta):
+    """**El defecto que esto cierra, y costó un NO APTO.**
+
+    El 2026-12-18 un auditor externo leyó el repositorio de corrido y concluyó que **trece controles
+    de gobierno no estaban documentados**. Están todos, en la ficha — pero la ficha vive en `work/`
+    con nombre de entrega de curso, y **ni el README ni AGENTS.md la nombraban**. El auditor leyó en
+    cambio `analisis.md` y `docs/revisiones/`, que enumeran lo que falta, y los tomó por el estado
+    actual. No se equivocó: leyó lo que el repositorio le puso delante.
+
+    Se exige el nombre de la ficha **vigente**, derivado de `work/`, y no una cadena fija: si mañana
+    sale una v0.3.0, los enlaces quedarían apuntando a la vieja y nadie se enteraría — que es la
+    misma forma de defecto, un paso más adelante."""
+    nombre = _ficha().name
+    texto = (RAIZ / puerta).read_text(encoding="utf-8")
+    assert nombre in texto, (
+        f"{puerta} no nombra la ficha vigente ({nombre}). Es el documento de diseño del sistema: "
+        "si la puerta de entrada no lo nombra, quien llegue a evaluar no lo va a encontrar.")
+
+
+def test_los_documentos_de_brecha_dicen_de_cuando_son():
+    """Un documento que describe una AUSENCIA y no dice de cuándo es, a la vuelta de unas semanas
+    afirma algo falso sin que nadie haya cambiado una letra. `analisis.md` enumera lo que faltaba el
+    2026-12-01 y casi todo se construyó después; leído de corrido, miente sobre el presente."""
+    cabeza = (RAIZ / "analisis.md").read_text(encoding="utf-8")[:1600].lower()
+    assert "brecha" in cabeza, "analisis.md no se declara como análisis de brecha arriba de todo"
+    assert "no el estado del sistema" in cabeza, "no advierte que no describe el presente"
+    assert _ficha().name.lower() in cabeza, "no apunta a dónde está el estado actual"
+
+
+def test_la_carpeta_de_revisiones_se_explica():
+    """Son fotos de un momento —auditorías, pentests, comparaciones— y varias enumeran defectos ya
+    corregidos. Sin un README que lo diga, se leen como el estado de hoy."""
+    guia = RAIZ / "docs/revisiones/README.md"
+    assert guia.is_file(), "docs/revisiones/ no tiene README que explique qué son esos documentos"
+    t = guia.read_text(encoding="utf-8").lower()
+    assert "no el estado del sistema" in t
+    assert _ficha().name.lower() in t, "no apunta a la ficha vigente"
