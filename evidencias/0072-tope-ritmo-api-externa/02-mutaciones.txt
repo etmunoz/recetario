@@ -1,0 +1,11 @@
+# 0072 · cada control, roto a proposito. Cuatro mutaciones, cuatro fallos.
+
+M1  el tope especial desaparece                  -> 2 failed  (rafaga, misma_clave)
+M2  la excepcion se aplica a TODOS               -> 1 failed  (escapa)
+M3  se renombra USUARIO en api_externa           -> 1 failed  (identidad_exenta)
+M4  el tope se busca con la clave sin normalizar -> 1 failed  (misma_clave)
+
+M3 es la que importa mas: el tope se busca por una cadena y quien la manda es
+otro modulo. Sin esa prueba, renombrar la identidad alla no rompe nada aca --
+el tope simplemente deja de aplicarse, el auditor vuelve a comer 429, y nadie
+entiende por que. Es *una lista mantenida a mano al lado de lo que enumera*.

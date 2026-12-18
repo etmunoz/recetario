@@ -140,12 +140,26 @@ queda escribiendo en `conversaciones` y en la traza, bajo el usuario `api-extern
 - **Revocable sin desplegar.** La clave se borra desde `/config` en el administrador y la puerta se
   cierra en la siguiente petición.
 - **Límite de frecuencia.** El del gateway se aplica por usuario, y todo lo que entra por acá es el
-  usuario `api-externa`: 20 consultas por 60 s **para el conjunto** de quien use la API.
+  usuario `api-externa`: **60 consultas por 60 s para el conjunto** de quien use la API, más el
+  techo global de 200 que protege la cuota. El tope era 20 y se subió el **2026-12-18** por decisión
+  del PM: con 20 el arnés del auditor —que manda ráfagas de ~34 por minuto— **no podía correr**.
+  *Medido ese día: 34 consultas, **30 rechazadas con 429**, la auditoría completa dio 1 de 35.*
 - **Datos personales enmascarados** antes de guardar y antes de llegar al modelo, igual que el chat.
 
 **Residual, y es lo que hay que aceptar o no:** la clave es un secreto compartido con alguien de
 fuera del equipo. Si se filtra, el costo es cuota de Gemini hasta que alguien la borre. **No hay
 tope de gasto por clave**, sólo de frecuencia: un uso sostenido dentro del límite igual consume.
+
+**Y un efecto de segundo orden, medido el 2026-12-18:** los 429 no son gratis. La ráfaga de
+rechazos la leyó **ModSecurity** como un ataque y **fail2ban baneó la IP** — lo que dejó **los tres
+sitios** sin servicio para quien estaba probando, no sólo la API. El síntoma no se parecía a la
+causa: parecía que el sistema se había caído.
+
+Se resolvió exentando, en las dos jaulas **web** (`modsecurity` y `apache-escaneos`), las dos IP
+desde las que el equipo prueba. `sshd`, `postgresql`, `ispconfig` y las de correo siguen protegiendo
+igual. **Esa exención es deuda y tiene fecha de vencimiento:** son IP domésticas, cambian, y
+mientras estén declaradas esas dos direcciones no tienen protección de fuerza bruta en el frente
+web. Se quitan cuando termine la evaluación.
 
 **Qué lo cerraría:** un tope de consultas por día para `api-externa`, o borrar la clave al terminar
 la prueba — que es lo que corresponde si es para una demostración puntual.

@@ -1,0 +1,40 @@
+# 0072 · por que se subio el tope · lo medido en produccion el 2026-12-18
+# Fuente: /var/log/modsecurity/audit.log en el VPS
+
+## quien llamo a /v1/chat/completions
+   35 de 35   User-Agent: AgenteAuditorIA/1.0 (+auditoria-local)
+   (ninguna fue de nuestro curl de verificacion)
+
+## cuando
+   34 peticiones en 18/Dec/2026:00:51   <- todas dentro del MISMO minuto
+    1 peticion  en 18/Dec/2026:00:52
+
+## con que resultado
+   30  429   limite de frecuencia         <- el tope era 20 por 60 s
+    2  400   cuerpo invalido
+    1  501
+    1  408   timeout (el agente tarda ~9 s por consulta)
+    1  200   unica que funciono
+
+   La auditoria completa dio 1 de 35. No fallo el agente: fallo el tope.
+
+## el efecto de segundo orden, que fue peor que el 429
+   La rafaga de rechazos la leyo ModSecurity como ataque y fail2ban baneo la IP
+   190.215.226.163 en la jaula `modsecurity`. Resultado: los TRES sitios
+   (recetario, administradorrecetario, monitorrecetario) dejaron de responder
+   para esa IP. Desde dentro del VPS respondian 200/302/200 sin problema.
+
+   El sintoma no se parecia a la causa: parecia que el sistema se habia caido.
+   Lo que lo distinguio fue que el puerto 22 seguia abierto y el 443 no.
+
+## lo que se hizo
+   1. Desbaneo de la IP en la jaula modsecurity.
+   2. Exencion de las DOS IP del equipo en las dos jaulas WEB
+      (modsecurity, apache-escaneos). sshd, postgresql, ispconfig y las de
+      correo quedaron intactas. Respaldo de los dos .conf antes de tocarlos.
+   3. Este cambio: tope propio de 60 por 60 s para la identidad `api-externa`.
+      El resto de los usuarios sigue en 20 y el techo global sigue en 200.
+
+## simulacion de la rafaga contra el codigo nuevo
+   api-externa          · 34 seguidas -> pasaron 34
+   un usuario del chat  · 34 seguidas -> pasaron 20  (sin cambios)
