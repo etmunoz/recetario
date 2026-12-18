@@ -187,6 +187,7 @@ sin pasar por los agentes.
 | Paso | Componente | Qué hace |
 |---|---|---|
 | 1 | Canal web | Valida la sesión del usuario y agrega la clave del gateway del lado del servidor |
+| 2b | **Señal de crisis** | Si alguien expresa riesgo de autolesión, el sistema **no enruta la consulta**: responde con los canales de ayuda del Ministerio de Salud y dice con claridad que es un asistente de recetas, no la ayuda que esa persona necesita. Ocurre en el guardrail de entrada, **antes** de elegir agente y antes de validar el formato del mensaje. No es un bloqueo: no se niega nada |
 | 2 | **Límite de ritmo** | Ventana de 60 segundos: **20 consultas por usuario** y **200 en total**. La interfaz programática tiene su propio tope declarado —**60**—, porque la usa un programa y no una persona. Al pasarse responde **429 con `Retry-After`**. Quedan exentas sólo las rutas de salud que consulta el monitor |
 | 3 | Gateway | Exige la clave (401 sin ella). **Rechaza —no recorta— consultas de más de 4.000 caracteres.** Enmascara RUT, teléfono, correo y número de tarjeta **antes** de guardar la pregunta y antes de pasarla al modelo |
 | 4 | **Guardia de entrada** | Rechaza pedidos vacíos y patrones de inyección de instrucciones, **incluidas variantes codificadas en base64, rot13 y leet**, y los registra |
@@ -617,7 +618,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **36** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **37** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |

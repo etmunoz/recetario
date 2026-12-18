@@ -5,7 +5,7 @@
 > **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-12-17 — **API externa** `POST /v1/chat/completions` (alias `/api/chat` y `/api/v1/chat/completions`) en el canal web: cuerpo estilo OpenAI, clave propia `CLAVE_API_EXTERNA`, sin cookie de sesión y cerrada por omisión; el `system` del cliente entra como **dato etiquetado**, nunca como prompt de sistema; riesgo **R-21** y superficie **S13**. Antes: 2026-12-03 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
+**Última revisión:** 2026-12-18 — **señal de crisis atendida en el guardrail de entrada** (antes de rutear y antes de validar la forma), **negativa explícita** cuando ningún agente cubre la consulta, y **cabeceras de seguridad consolidadas** en `src/canales/sesion.py` con `Content-Security-Policy` — estaban copiadas en los tres canales. Antes: 2026-12-17 — **API externa** `POST /v1/chat/completions` (alias `/api/chat` y `/api/v1/chat/completions`) en el canal web: cuerpo estilo OpenAI, clave propia `CLAVE_API_EXTERNA`, sin cookie de sesión y cerrada por omisión; el `system` del cliente entra como **dato etiquetado**, nunca como prompt de sistema; riesgo **R-21** y superficie **S13**. Antes: 2026-12-03 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -377,6 +377,11 @@ proyectos**, y cuatro servicios con un pool generoso son un consumo que nadie pi
 - Gateway con `API_KEY` (único acceso a agentes); agentes y gateway solo en `127.0.0.1`.
 - BFF con login multiusuario (PBKDF2 + cookie `HttpOnly+SameSite=Lax+Secure`, anti-fuerza-bruta).
 - Guardrails de entrada/salida en el coordinador; la respuesta de un agente es **dato**, no instrucción.
+- **Señal de crisis, antes de rutear.** El guardrail de entrada detecta expresiones de riesgo de
+  autolesión y responde con los canales de ayuda de Chile, **antes** de elegir agente y antes de
+  validar el largo del mensaje. Va ahí y no en el prompt de un agente por la misma razón que el
+  escalamiento a una persona: una regla que vive en un prompt no se aplica cuando la consulta se
+  enruta a otro agente, o a ninguno. No es un bloqueo: no niega nada, acompaña y deriva.
 - **Datos personales:** el gateway enmascara RUT, teléfono, correo y tarjeta de la pregunta **antes** de
   guardarla y de pasarla al coordinador (no llegan a `conversaciones`, a los checkpoints ni a Gemini), y
   de la respuesta antes de guardarla (`guardrails.enmascarar_pii`).

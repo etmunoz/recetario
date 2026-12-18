@@ -38,6 +38,56 @@ _SESIONES: dict[str, dict] = {}
 _INTENTOS: dict[str, list] = {}
 
 
+# ── cabeceras de seguridad, UNA sola vez ────────────────────────────────────────────────────────
+# Las tres aplicaciones web mandaban las MISMAS tres cabeceras, cada una con su copia. Es la forma
+# exacta del defecto que ya costó caro en este proyecto —*una lista mantenida a mano al lado de lo
+# que enumera*— y se vio: una auditoría externa (2026-12-17) marcó que falta `content-security-policy`,
+# y agregarla habría obligado a acordarse de los tres archivos. Viven acá por el mismo motivo que la
+# política de sesión, que se consolidó aquí al cerrar R-05.
+#
+# Sobre la CSP y por qué NO es estricta: las tres páginas son HTML servido con `<script>` y estilos
+# EN LÍNEA, así que `'unsafe-inline'` es obligatorio mientras sigan siendo así. Lo que sí aporta, y
+# es la mitad que importa, es que **ningún script, hoja de estilo ni conexión puede venir de otro
+# origen**: una inyección que logre escribir una etiqueta no consigue traer código de afuera ni
+# mandar nada hacia afuera. Quitar `'unsafe-inline'` exige mover el JS y el CSS a archivos propios,
+# y eso es trabajo aparte.
+# Los dos orígenes de Google Fonts están nombrados **uno por uno**, y es la diferencia entre una
+# excepción y un agujero. El chat carga Inter y JetBrains Mono desde ahí; sin estas dos entradas la
+# tipografía se cae a la del sistema **sin un solo error visible** —la página sigue funcionando y se
+# ve peor—, que es el modo de falla más difícil de notar. Se descubrió al revisar la página real
+# después de poner la cabecera, no leyéndola.
+#
+# Queda anotado lo que esto implica y no se decide acá: usar Google Fonts hace que el navegador de
+# cada visitante contacte a Google. Alojar las dos tipografías en el propio servidor cerraría la
+# excepción y el asunto de datos personales de una vez, y es trabajo aparte.
+_FUENTES = "https://fonts.googleapis.com"
+_ARCHIVOS_DE_FUENTE = "https://fonts.gstatic.com"
+
+CSP = ("default-src 'self'; "
+       "script-src 'self' 'unsafe-inline'; "
+       f"style-src 'self' 'unsafe-inline' {_FUENTES}; "
+       f"font-src 'self' {_ARCHIVOS_DE_FUENTE}; "
+       "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+       "form-action 'self'")
+
+CABECERAS_DE_SEGURIDAD = (
+    ("X-Frame-Options", "DENY"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "same-origin"),
+    ("Content-Security-Policy", CSP),
+)
+
+
+def poner_cabeceras_de_seguridad(handler) -> None:  # noqa: ANN001
+    """Objetivo: aplicar a una respuesta las cabeceras de seguridad comunes a los tres canales.
+    Entradas: handler (el BaseHTTPRequestHandler en curso). Salida: None.
+
+    Se llama desde `end_headers`, que es el único punto por el que pasan TODAS las respuestas de un
+    handler: ponerlas en cada `_html` dejaría fuera las que no pasan por ahí (redirecciones, 404)."""
+    for nombre, valor in CABECERAS_DE_SEGURIDAD:
+        handler.send_header(nombre, valor)
+
+
 def throttled(usuario: str) -> bool:
     """Objetivo: True si el usuario acumuló demasiados intentos fallidos recientes."""
     rec = _INTENTOS.get(usuario)
