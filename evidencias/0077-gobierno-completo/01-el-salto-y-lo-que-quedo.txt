@@ -1,0 +1,40 @@
+# 0077 · dos auditorias del MISMO repositorio, con 17 minutos de diferencia
+
+  AUD-25E4B251AC  18-12 11:11   NO APTO  51.4   13 hallazgos
+  AUD-03EBBB9CB6  18-12 11:28   APTO     92.6    5 hallazgos
+
+  Entre una y otra NO cambio nada de lo que el sistema hace. Cambio donde se
+  encuentra su documentacion: una seccion "Gobierno del agente" en el README.
+
+  +41.2 puntos eran PRESENTACION.
+
+## lo que leyo la segunda, contado sobre el informe
+  Tamano ingerido : 99.540 caracteres    (tope 110.000 -> truncado otra vez)
+  Prueba_C...     : 0 apariciones        <- LA FICHA SIGUE SIN ENTRAR
+  "ficha"         : 4                    (via los enlaces del README)
+  "work/"         : 0
+
+  O sea: los 92.6 los cargo SOLA la tabla del README. La ficha -que contesta
+  los 16 controles- nunca se leyo, ni en la corrida de 51 ni en la de 92.
+
+## los cinco que quedaron, y donde estaban
+  DOC-G07  media  transparencia  declara que es una IA y sus limites   ficha 6.3
+  DOC-G08  media  gobierno       trazas auditables                     ficha 6.4
+  DOC-G10  baja   gobierno       umbrales y re-auditoria               ficha 6.5
+  DOC-G14  baja   transparencia  derivacion a una persona              ficha 6.6
+  DOC-G15  baja   gobierno       control de cambios                    ficha 6.7
+
+  LOS CINCO ESTAN EN LA FICHA. Dos de ellos -G07 y G14- NO estaban en la tabla
+  del README; los otros tres estaban, pero en una linea sin los hechos.
+
+## que se hizo
+  La tabla pasa de 13 a 15 filas y las tres flacas se llenan con hechos
+  verificables, no promesas: el saludo literal del chat, el buzon real, los
+  campos de la traza, los umbrales que frenan la publicacion, y por que el
+  despliegue se niega.
+
+## lo que lo sostiene
+  Dos cifras de la tabla son DERIVADAS, no copiadas:
+   · el buzon del README se compara con src/config/contacto.py
+     (verificado: CORREO_DERIVACION=otro@x -> la prueba falla)
+   · el numero de consultas de referencia se compara con len(CASOS)
