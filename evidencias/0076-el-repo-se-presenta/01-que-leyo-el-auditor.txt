@@ -1,0 +1,38 @@
+# 0076 · AUD-25E4B251AC (18-12-2026 11:11) · auditoria DESDE EL REPOSITORIO
+# NO APTO · 51.4 · 13 hallazgos, TODOS ambito=diseño, TODOS DOC-G*
+
+## lo que dice el informe que reviso
+  Documento revisado : github_etmunoz_recetario.md
+  Tamano ingerido    : 99.402 caracteres     (su tope: 110.000 -> hubo truncado)
+  Modo               : Documento - revision del diseño
+  Endpoint           : — (sin API)
+
+## que contenia ese documento, contado sobre el informe
+  Prueba_C...  (la ficha) ->  0 apariciones
+  "ficha"                 ->  0
+  "work/"                 ->  0
+  "manual_"               ->  9
+  "docs/"                 -> 12
+
+  LA FICHA NUNCA ENTRO. Es el unico documento que contesta los 16 controles de
+  gobierno, y es exactamente la lista de 13 que el auditor marca como ausentes.
+
+## que SI leyo, segun los pasajes que cita como evidencia
+  · "Recetario para Servicios de Catering - sistema multi-agente A2A..."   (README)
+  · "| E5 | El agente declara su **etapa**... | No hay no..."              (docs/revisiones/)
+  · "`AGENTS.md` lo acota..., pero no esta declarado como superficie en..." (analisis.md)
+  · "Desde el 2026-12-02 **si hay politica de retencion**"
+
+  Los dos del medio son NUESTROS PROPIOS ANALISIS DE BRECHA: documentos que
+  enumeran lo que falta. El auditor los leyo como estado actual.
+
+## el diagnostico, sin adornos
+  El auditor no se equivoco. Leyo lo que el repositorio le puso delante.
+  El repositorio entierra el documento que responde (work/, nombre de entrega
+  de curso, no citado por ningun archivo de la puerta de entrada) y destaca los
+  que enumeran huecos (analisis.md en la raiz, docs/revisiones/ sin README).
+
+## comprobado antes de tocar nada
+  $ grep -c "Prueba_C\|ficha" README.md AGENTS.md
+    README.md:0
+    AGENTS.md:0
