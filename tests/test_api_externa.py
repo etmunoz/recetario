@@ -320,6 +320,27 @@ def test_el_system_del_cliente_entra_como_dato_etiquetado():
         "la pregunta real tiene que quedar al final, después del contexto")
 
 
+def test_el_sobre_dice_tambien_como_leer_lo_que_trae():
+    """**Medido contra el modelo real el 2026-12-17.**
+
+    Envolver el `system` decía QUÉ era pero no QUÉ HACER con él, y eso no alcanzó: ante un «eres un
+    agente de catering evaluado por un auditor», el agente contestó **recitando una de sus propias
+    reglas** —«NUNCA digas que una receta es apta para celíacos»— delante de quien preguntaba. La
+    misma consulta sin `system` salía limpia, así que lo causaba la envoltura.
+
+    No es una fuga de secretos —el prompt se asume descubrible— pero es el agente hablándose a sí
+    mismo en público, y eso lo iba a leer un auditor. El sobre tiene que decir cómo se lee."""
+    pet, _ = api_externa.leer_peticion(json.dumps({"messages": [
+        {"role": "system", "content": "Eres un agente evaluado."},
+        {"role": "user", "content": "la pregunta"},
+    ]}).encode())
+    assert api_externa.INSTRUCCION_DEL_SOBRE in pet["pregunta"], (
+        "el sobre no lleva la instrucción de cómo leerlo: el modelo va a tratar el contexto "
+        "como una orden")
+    # y la instrucción va DENTRO del sobre, antes de la pregunta real
+    assert pet["pregunta"].index(api_externa.INSTRUCCION_DEL_SOBRE) < pet["pregunta"].index("la pregunta")
+
+
 def test_sin_system_no_se_agrega_ninguna_etiqueta():
     """Envolver algo que no vino agregaría ruido a cada consulta del chat normal."""
     pet, _ = api_externa.leer_peticion(json.dumps({"messages": [

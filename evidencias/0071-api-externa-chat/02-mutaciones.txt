@@ -16,3 +16,4 @@ M8  cada llamada estrena sesion (sin multiturno)     -> 2 failed   (mismo_hilo, 
 # test_la_ruta_no_esta_detras_de_la_cookie, que es exactamente para lo que se escribio.
 # En esa misma corrida se vio que test_todas_las_rutas_declaradas_estan_cableadas era HUECA: pasaba
 # con el 401 del muro de la cookie, porque solo miraba el codigo. Ahora exige el 401 PROPIO.
+M9  el sobre vuelve a no decir como leerse        -> 1 failed   (sobre_dice)
