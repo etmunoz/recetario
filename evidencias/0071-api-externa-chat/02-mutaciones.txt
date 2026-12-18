@@ -1,0 +1,18 @@
+# 0071 · cada control, roto a proposito para comprobar que puede fallar
+# Un control que no puede fallar no es un control. Ocho mutaciones, ocho fallos.
+
+M1  la ruta sale de do_POST                          -> 2 failed   (cableadas, cookie)
+M2  autorizado() se abre cuando no hay clave         -> 1 failed   (sin_clave_configurada)
+M3  se agrega un usage en cero                       -> 1 failed   (no_trae_usage)
+M4  se lee el cuerpo ANTES de autorizar              -> 1 failed   (autoriza_antes)
+M5  el `system` se pasa SIN envolver                 -> 1 failed   (system_del_cliente)
+M6  el `system` se tira en silencio                  -> 1 failed   (system_del_cliente)
+M7  se saca /v1/chat/completions de RUTAS            -> 1 failed   (la_ruta_de_la_raiz)
+M8  cada llamada estrena sesion (sin multiturno)     -> 2 failed   (mismo_hilo, no_se_mezclan)
+
+# Y una mutacion que NO hizo falta inventar: ocurrio sola.
+# La primera corrida de la suite encontro que el bloque de ruteo habia caido en do_GET en vez de
+# do_POST —el ancla del reemplazo existia en las dos funciones y se tomo la primera—. Lo encontro
+# test_la_ruta_no_esta_detras_de_la_cookie, que es exactamente para lo que se escribio.
+# En esa misma corrida se vio que test_todas_las_rutas_declaradas_estan_cableadas era HUECA: pasaba
+# con el 401 del muro de la cookie, porque solo miraba el codigo. Ahora exige el 401 PROPIO.

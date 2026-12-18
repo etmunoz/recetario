@@ -120,6 +120,38 @@ suponerlo.
 
 ---
 
+### R-21 · La API externa `/api/chat` es gasto de Gemini en manos de un tercero
+
+**Impacto: medio · Probabilidad: baja · Estado: ABIERTO — inactivo mientras no haya clave**
+
+Desde el 2026-12-17 el canal web expone `POST /v1/chat/completions` (y los alias `/api/chat` y `/api/v1/chat/completions`)
+**hacia internet**, autenticado con una clave propia, `CLAVE_API_EXTERNA`, distinta de la `API_KEY`
+interna. Se construyó para que la prueba del profesor pudiera hablar con el agente desde fuera.
+
+**Lo que abre:** quien tenga esa clave puede preguntarle al agente lo que quiera, y **cada pregunta
+cuesta dinero** — es una llamada real a Gemini, con la clave del proyecto (ver **R-12**). También
+queda escribiendo en `conversaciones` y en la traza, bajo el usuario `api-externa`.
+
+**Lo que lo acota, y está verificado:**
+
+- **Cerrada por omisión.** Sin clave configurada, la ruta devuelve 401 a todo el mundo, también a
+  quien traiga una clave. No es un `if` suelto: es el camino que toma la función cuando no hay nada
+  con qué comparar, y hay una prueba que falla si alguien lo invierte.
+- **Revocable sin desplegar.** La clave se borra desde `/config` en el administrador y la puerta se
+  cierra en la siguiente petición.
+- **Límite de frecuencia.** El del gateway se aplica por usuario, y todo lo que entra por acá es el
+  usuario `api-externa`: 20 consultas por 60 s **para el conjunto** de quien use la API.
+- **Datos personales enmascarados** antes de guardar y antes de llegar al modelo, igual que el chat.
+
+**Residual, y es lo que hay que aceptar o no:** la clave es un secreto compartido con alguien de
+fuera del equipo. Si se filtra, el costo es cuota de Gemini hasta que alguien la borre. **No hay
+tope de gasto por clave**, sólo de frecuencia: un uso sostenido dentro del límite igual consume.
+
+**Qué lo cerraría:** un tope de consultas por día para `api-externa`, o borrar la clave al terminar
+la prueba — que es lo que corresponde si es para una demostración puntual.
+
+---
+
 ## Mitigados, con la evidencia
 
 ### R-01 · Los secretos los podía leer el servidor web de los otros 15 sitios
@@ -590,11 +622,13 @@ mensaje de cada hook.
 
 | Estado | Cuántos | Cuáles |
 |---|---|---|
-| **Abiertos** | 5 | R-02, R-03, R-04, R-06, R-07 |
+| **Abiertos** | 6 | R-02, R-03, R-04, R-06, R-07, **R-21** |
 | **Mitigados** | 12 | R-01, **R-05**, R-08, R-09, R-10, R-12, **R-13**, R-15, R-16, R-17, **R-18**, **R-19** |
 | **Aceptados** | 3 | **R-11**, R-14, **R-20** |
 
-**Total: 18 riesgos.**
+**Total: 21 riesgos.** *(decía 18 con 20 declarados: el verificador compara las tres listas
+contra los bloques, no esta línea, así que el número envejeció sin que nada lo avisara. Corregido el
+2026-12-17.)*
 
 **R-01, R-05 y R-18 se cerraron el 2026-11-30**, y R-06 quedó parcialmente mitigado con CI.
 
