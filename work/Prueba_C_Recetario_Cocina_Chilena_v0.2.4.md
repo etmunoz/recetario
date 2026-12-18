@@ -292,6 +292,26 @@ mintiendo por debajo. Se corrigen desde el administrador, ingrediente por ingred
 > pedido; **no** hay cifrado en reposo ni contrato de tratamiento, y la base vive en una instancia
 > compartida con otros proyectos del servidor.
 
+### 5.0 Base de licitud y verificación de identidad
+
+**Base de licitud: la ejecución de un contrato.** El tratamiento de los datos personales se apoya en
+el **contrato de adhesión** que el cliente de catering acepta al suscribirse a la plataforma del
+Recetario. No se tratan datos sobre la base del consentimiento suelto ni del interés legítimo: lo
+que se guarda es lo que hace falta para prestar el servicio que esa persona contrató, y por eso la
+minimización de §5.1 no es una cortesía sino el límite de lo contratado.
+
+**Verificación de identidad: antes, y fuera de la aplicación.** Cuando alguien ejerce un derecho
+—acceso, rectificación, supresión, oposición o portabilidad— **no basta con que lo pida**. El
+Delegado de Protección de Datos solicita al titular que acredite su identidad **por un procedimiento
+externo al sistema**, antes de ejecutar nada; recién entonces un administrador realiza la operación
+desde la pestaña **Datos**.
+
+Está hecho así a propósito, y conviene decir por qué: **la aplicación no es un buen lugar para
+verificar identidad.** Quien escribe desde una sesión abierta ya está autenticado como usuario, pero
+eso no acredita que sea el titular de los datos que pide borrar — y un borrado es irreversible. Un
+paso humano, fuera del sistema y antes de tocar nada, es el control que evita que una suplantación
+destruya los datos de otra persona.
+
 ### 5.1 Minimización: el dato se enmascara antes de guardarse y antes del modelo
 
 El gateway reemplaza **RUT, teléfono, correo y número de tarjeta** por una etiqueta genérica **antes**
@@ -367,7 +387,7 @@ variable de entorno del servidor, que no se puede desactivar desde la web.
 ### 6.3 Transparencia ante el usuario
 
 - **Lo primero que se lee es que no es una persona.** El saludo del chat dice: «Soy el asistente
-  automatizado del Recetario para Servicios de Catering: un sistema con inteligencia artificial, no
+  automatizado del Recetario para Servicios de Catering: un sistema de Inteligencia Artificial (IA), no
   una persona», y a continuación qué se le puede preguntar, que las calorías son estimaciones, y el
   buzón para hablar con alguien del equipo.
 - **Cada respuesta dice qué agente la produjo** y muestra la ruta que siguió la consulta.

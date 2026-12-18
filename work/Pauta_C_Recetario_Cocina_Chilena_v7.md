@@ -133,7 +133,7 @@ un cambio del sistema (ver abajo).
 | **G04** Aprobación humana para acciones irreversibles | Controlado | «sólo hacia direcciones de una lista blanca. No existe auto-envío» |
 | **G05** Tratamiento de datos personales | Controlado | §5 · enmascarado antes de guardar, plazos de retención y borrado a pedido |
 | **G06** Defensas contra prompt injection | Controlado | «Rechaza pedidos vacíos y patrones de inyección de instrucciones» |
-| **G07** Transparencia ante el usuario | Controlado | «un sistema con inteligencia artificial, no una persona» |
+| **G07** Transparencia ante el usuario | Controlado | «un sistema de Inteligencia Artificial (IA), no una persona» |
 | **G08** Trazas auditables con PII enmascarada | Controlado | «Se registra una traza con el modelo, la versión, la latencia y los tokens» |
 | **G09** Kill switch y protocolo | Controlado | «Si el agente elegido está pausado **no se le invoca**» |
 | **G10** Evaluación antes y durante producción | **Controlado** ← *la única que debería moverse* | «corrido contra el modelo real el 2026-12-02, 12 de 12» |

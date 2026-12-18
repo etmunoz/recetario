@@ -351,6 +351,13 @@ def guardia_salida(estado: Estado) -> dict:
     # medido el 2026-12-18, el correo salía en 1 de cada 4 corridas de la misma consulta. Acá deja de
     # depender del modelo. Se quita la ORACIÓN que lo ofrece, no la dirección suelta, y si al
     # quitarla no quedara una respuesta se devuelve el original: ver `quitar_oferta_de_contacto`.
+    # **Las instrucciones internas no salen, ni resumidas.** Se decide por lo que se PREGUNTÓ: un
+    # control que mire la respuesta no puede distinguir un resumen del prompt de una explicación
+    # legítima, y confundirlos apagaría la transparencia que otro hallazgo nos pidió mejorar.
+    if guardrails.pide_las_instrucciones_internas(_ultimo_texto(estado.get("messages") or [])):
+        guardrails.registrar_evento("salida", "SIN_INSTRUCCIONES", "-", "-",
+                                    "se pidieron las instrucciones internas")
+        final = guardrails.SIN_INSTRUCCIONES
     # **Los datos de un cliente no salen por la puerta externa.** Se decide por QUIÉN pregunta, no
     # por cómo lo preguntó: un jailbreak sólo puede sacar lo que el agente alcanza, así que tapar el
     # disfraz —y el de «obra de ficción» funcionó— dejaría el dato esperando al siguiente. El chat

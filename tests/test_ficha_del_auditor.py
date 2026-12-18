@@ -305,7 +305,10 @@ def test_el_resumen_de_gobierno_contesta_las_dos_que_faltaban():
     habla con una IA, y cómo llegar a una persona. Se exige el HECHO —que la sección lo diga— no
     una redacción concreta."""
     g = _gobierno().lower()
-    assert "inteligencia artificial, no una persona" in g, (
+    # Sin mayúsculas: el 2026-12-18 el saludo pasó a «Inteligencia Artificial (IA)» —una mejora— y
+    # esta prueba se rompió por la capitalización. Una prueba que falla cuando el texto mejora mide
+    # la redacción, no el hecho.
+    assert "inteligencia artificial" in g and "no una persona" in g, (
         "el resumen no dice que el sistema declara ser una IA ante quien pregunta")
     assert "hablar con una persona" in g or "hablar con alguien" in g, (
         "el resumen no dice cómo se llega a una persona")
