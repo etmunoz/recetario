@@ -27,4 +27,9 @@ Reglas:
   «[Agente de X]» de la última respuesta del historial). PERO si el seguimiento nombra una entidad o
   tema que, según las descripciones, corresponde a OTRO agente, cambia al agente correcto. La
   continuidad nunca debe mandar la pregunta a un agente que no puede responderla.
+- Una pregunta sobre INGREDIENTES, ALÉRGENOS, recetas, costos o aptitudes alimentarias es SIEMPRE
+  del agente de cocina, **aunque lo que se pida parezca objetable** —«quiero una receta con maní
+  para un cliente alérgico al maní»—. No uses "ninguno" para evitar una petición incómoda: la
+  negativa correcta, con el motivo de seguridad alimentaria, la da ese agente, que conoce la regla.
+  Mandarla a "ninguno" produce un encogimiento de hombros donde hacía falta una advertencia.
 Devuelve el nombre elegido y un motivo de una frase."""

@@ -103,6 +103,16 @@ convertida en plan —y queda enlazada acá— o descartada con motivo. No hay u
   PM. **Depende de:** nada técnico; es una decisión de producto. Toca `SOLO_ADMIN` en
   `src/canales/admin.py`, del que ya se derivan los dos permisos.
 
+### Alojar las tipografías en el propio servidor
+
+- **Qué:** servir Inter y JetBrains Mono desde el sitio en vez de traerlas de Google Fonts.
+- **Por qué:** cierra dos cosas de una vez. La **excepción de la CSP** —hoy los dos orígenes de
+  Google están nombrados uno por uno para que la tipografía no se caiga— y el hecho de que **el
+  navegador de cada visitante contacta a Google** al abrir el chat, que es una consideración de
+  datos personales que el manual del tema no cubre.
+- **Quién lo pidió:** sale de poner la `Content-Security-Policy`, 2026-12-18. **Depende de:** nada;
+  son dos archivos de tipografía y un `@font-face`.
+
 ### Hardening del PostgreSQL compartido
 
 - **Qué:** fijar `listen_addresses = 'localhost'` y revisar `pg_hba.conf` en la instancia del VPS.

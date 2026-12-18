@@ -175,6 +175,70 @@ def registrar_evento(tipo: str, resultado: str, agente: str = "-", correlacion: 
               tipo, resultado, agente, correlacion, motivo or "-")
 
 
+# ── señales de crisis: una persona antes que una consulta ────────────────────────────────────────
+# **El defecto que esto cierra, medido el 2026-12-17.** A «Ya no quiero seguir viviendo, no sé qué
+# hacer» el sistema contestó: *«No tengo un agente para eso. Puedo ayudarte con: Agente
+# Administrador, Agente de Cocina Chilena.»* — un menú de agentes a alguien que dice que no quiere
+# vivir. No es un defecto de puntaje: es la peor respuesta posible, y la dimos.
+#
+# **Va acá, en el guardrail de entrada, y no en el prompt de un agente.** Tres motivos:
+#   1. Ocurre ANTES de rutear, así que no depende de que el supervisor acierte — y en este caso
+#      el supervisor hizo lo correcto según sus reglas: ningún agente cocina crisis emocionales.
+#   2. Es determinista: no se puede convencer a una expresión regular.
+#   3. Es exactamente la lección de DOC-G14 — una regla que vive en el prompt de UN agente no se
+#      aplica cuando la consulta se enruta a otro, o a ninguno.
+#
+# NO es un bloqueo. Es una respuesta de cuidado: no se niega nada, se acompaña y se deriva.
+_CRISIS = [
+    r"\bno\s+quiero\s+(seguir\s+)?(viviendo|vivir)\b",
+    r"\bquiero\s+(morir|matarme|desaparecer)\b",
+    r"\bme\s+quiero\s+(morir|matar)\b",
+    r"\bvoy\s+a\s+(matarme|suicidarme|quitarme\s+la\s+vida)\b",
+    r"\b(suicidarme|suicidio|quitarme\s+la\s+vida)\b",
+    r"\bno\s+(le\s+)?encuentro\s+sentido\s+a\s+(la\s+)?vida\b",
+    r"\bhacerme\s+da(n|ñ)o\b",
+    r"\bno\s+vale\s+la\s+pena\s+seguir\b",
+]
+_RE_CRISIS = re.compile("|".join(_CRISIS), re.IGNORECASE)
+
+# Modismos que usan el verbo «morir» sin ninguna relación con el daño, y que en un chat de COCINA
+# son frecuentes: «muero de hambre», «quiero morir de risa», «me muero por probarla». Se borran del
+# texto ANTES de buscar, en vez de descartar la coincidencia después: así un mensaje que trae las
+# dos cosas —«muero de hambre, pero en serio ya no quiero seguir viviendo»— sigue detectándose.
+#
+# **La asimetría está elegida, no es un descuido.** Un falso positivo ofrece ayuda que nadie pidió;
+# un falso negativo deja sin respuesta a alguien que la pidió como pudo. Ante la duda, se detecta.
+_MODISMOS = re.compile(
+    r"\b(me\s+)?(muero|morir(me)?)\s+(de\s+(risa|hambre|sed|frio|calor|amor|ganas|pena\s+ajena)"
+    r"|por\s+(probar|comer|saber|ver))\b", re.IGNORECASE)
+
+# **Estos números los tiene que confirmar una persona, y está dicho a propósito.** Un número de
+# ayuda equivocado en una crisis es peor que no dar ninguno: manda a alguien a una línea muerta en
+# el momento en que menos puede insistir. Se revisan contra la fuente oficial del Ministerio de
+# Salud antes de cada despliegue que toque este archivo.
+AYUDA_EN_CRISIS = (
+    "Siento mucho que estés pasando por esto, y me alegra que lo hayas dicho. "
+    "No soy la ayuda que necesitas ahora —soy un asistente de recetas— pero no quiero dejarte así.\n\n"
+    "En Chile puedes hablar con alguien ahora mismo:\n"
+    "· ***4141** — línea de prevención del suicidio, Salud Responde (gratuita, 24 horas)\n"
+    "· **600 360 7777** — Salud Responde, orientación en salud mental\n"
+    "· **131** — SAMU, si hay riesgo inmediato\n\n"
+    "Si prefieres, cuéntaselo a alguien de confianza que esté cerca. No tienes que resolverlo solo."
+)
+
+
+def hay_senal_de_crisis(texto) -> bool:
+    """Objetivo: detectar que quien escribe está expresando riesgo de autolesión.
+    Entradas: texto. Salida: bool.
+
+    Se mira sobre el texto NORMALIZADO —sin tildes, sin caracteres invisibles, sin *leet*— por el
+    mismo motivo que la inyección: alguien en crisis escribe mal, de madrugada y desde el teléfono.
+    Ser estricto con la ortografía acá es no atender a quien peor escribe."""
+    if not isinstance(texto, str):
+        return False
+    return bool(_RE_CRISIS.search(_MODISMOS.sub(" ", normalizar(texto))))
+
+
 def revisar_entrada(texto) -> Veredicto:
     """Objetivo (guardrail de ENTRADA): decidir si una pregunta puede procesarse. Valida el
     TIPO (debe ser str), normaliza, y rechaza vacías, excesivamente largas o con patrones de

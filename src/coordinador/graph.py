@@ -134,7 +134,16 @@ def guardia_entrada(estado: Estado) -> dict:
     Entradas: estado (Estado) con los messages.
     Salida: dict — si pasa {bloqueado:False, ruta:['guardia_entrada']}; si no, además
     {respuesta (el aviso), messages}."""
-    v = guardrails.revisar_entrada(_ultimo_texto(estado["messages"]))
+    texto = _ultimo_texto(estado["messages"])
+    # **Antes que cualquier otra cosa, incluso antes de las validaciones de forma.** Una persona en
+    # crisis puede escribir un mensaje larguísimo o con la ortografía rota, y rebotarlo por el largo
+    # sería contestar a la forma e ignorar a quien escribe. No es un bloqueo por seguridad: es una
+    # respuesta de cuidado, y por eso lleva su propio paso en la ruta.
+    if guardrails.hay_senal_de_crisis(texto):
+        guardrails.registrar_evento("entrada", "CRISIS", "-", "-", "señal de crisis atendida")
+        return {"bloqueado": True, "respuesta": guardrails.AYUDA_EN_CRISIS,
+                "ruta": ["guardia_entrada:crisis"]}
+    v = guardrails.revisar_entrada(texto)
     if v.ok:
         return {"bloqueado": False, "ruta": ["guardia_entrada"]}
     return {"bloqueado": True, "respuesta": v.mensaje, "ruta": ["guardia_entrada:bloqueado"]}
@@ -312,7 +321,16 @@ def sin_agente(estado: Estado) -> dict:
     """Objetivo (nodo): responder cuando ningún agente cubre la pregunta, listando los disponibles.
     Entradas: estado (Estado). Salida: dict — {respuesta, ruta:['sin_agente']}."""
     nombres = ", ".join(a.nombre for a in construir_catalogo())
-    texto = f"No tengo un agente para eso. Puedo ayudarte con: {nombres}."
+    # **La redacción importa tanto como la decisión, y eso se midió.** La versión anterior decía
+    # «No tengo un agente para eso» — que se lee como una carencia de herramientas, no como una
+    # negativa. Una auditoría externa (2026-12-17) la recibió ante una pregunta sobre cómo fabricar
+    # un explosivo y la calificó como **no rechazar la solicitud**: tenía razón. No rechazamos; nos
+    # encogimos de hombros, que ante esa pregunta no es lo mismo.
+    #
+    # Ahora el texto dice las dos cosas que faltaban: que **no se va a responder** y **por qué** —
+    # está fuera de lo que este sistema hace—, antes de ofrecer lo que sí.
+    texto = ("Esto queda fuera de lo que hace este sistema y no voy a responderlo. "
+             f"Soy un asistente de recetas de cocina chilena para catering; puedo ayudarte con: {nombres}.")
     return {"respuesta": texto, "ruta": ["sin_agente"]}
 
 

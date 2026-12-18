@@ -176,9 +176,7 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
 
     def end_headers(self):
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "same-origin")
+        sesion.poner_cabeceras_de_seguridad(self)
         super().end_headers()
 
     def _html(self, code, body, cookie=None):
