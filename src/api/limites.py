@@ -105,6 +105,32 @@ MAX_POR_USUARIO = int(os.environ.get("RITMO_MAX_USUARIO", "20"))
 # espera atender a la vez, no por debajo. **Confirmado por el PM el 2026-12-02 (D6).**
 MAX_GLOBAL = int(os.environ.get("RITMO_MAX_GLOBAL", os.environ.get("RITMO_MAX_ORIGEN", "200")))
 
+# **Topes por identidad, cuando el general no sirve.** El de 20 está dimensionado para una persona
+# escribiendo en el chat; la API externa la usa un programa, y un arnés de evaluación manda ráfagas.
+#
+# Medido el 2026-12-18, y por eso existe esto: el auditor disparó **34 consultas en un minuto** y
+# **30 rebotaron con 429**. La auditoría completa dio 1 de 35. No falló el agente: falló el tope,
+# justo en el caso para el que se abrió la puerta. Y el reflejo de los 429 fue peor que el 429:
+# ModSecurity leyó la ráfaga como ataque y fail2ban baneó la IP, lo que dejó **los tres sitios**
+# sin servicio para esa IP hasta desbanearla a mano.
+#
+# Se sube SOLO para esa identidad: el chat y el resto siguen en 20, y el techo global de 200 —que
+# es el que protege la cuota de Gemini, o sea dinero— no se toca. Decidido por el PM el 2026-12-18.
+USUARIO_API_EXTERNA = "api-externa"
+MAX_POR_USUARIO_ESPECIAL = {
+    USUARIO_API_EXTERNA: int(os.environ.get("RITMO_MAX_API_EXTERNA", "60")),
+}
+
+
+def tope_de(usuario: str) -> int:
+    """Objetivo: el tope por ventana que le toca a esta identidad.
+    Entradas: usuario (ya normalizado: sin espacios y en minúsculas). Salida: int.
+
+    Una identidad sin excepción declarada cae en el tope general. La tabla se consulta con la
+    MISMA clave normalizada con la que se cuenta, para que no haya una identidad que aparezca
+    exenta en un lado y no en el otro."""
+    return MAX_POR_USUARIO_ESPECIAL.get(usuario, MAX_POR_USUARIO)
+
 RUTAS_SIN_RITMO = ("/salud", "/estado")
 
 _lock = threading.Lock()
@@ -166,7 +192,8 @@ def revisar_ritmo(usuario: str, origen: str = "", ruta: str = "") -> dict:
     if ruta in RUTAS_SIN_RITMO:
         return {"ok": True, "restantes": None, "motivo": "ruta exenta"}
     ahora = time.monotonic()
-    sujetos = [(f"u:{(usuario or 'anon').strip().lower()}", MAX_POR_USUARIO, "usuario"),
+    quien = (usuario or "anon").strip().lower()
+    sujetos = [(f"u:{quien}", tope_de(quien), "usuario"),
                 ("global", MAX_GLOBAL, "el sistema completo")]
     with _lock:
         # Primero se revisan TODOS sin contar: si el límite de uno frena, el golpe no se le anota a
@@ -199,6 +226,7 @@ def declarados() -> dict:
         "max_tokens_respuesta": MAX_TOKENS_RESPUESTA,
         "ritmo_ventana_s": VENTANA_S,
         "ritmo_max_usuario": MAX_POR_USUARIO,
+        "ritmo_max_por_identidad": dict(MAX_POR_USUARIO_ESPECIAL),
         "ritmo_max_global": MAX_GLOBAL,
         "rutas_sin_ritmo": list(RUTAS_SIN_RITMO),
         "tokens_de_entrada_contados": "no — se estiman desde los caracteres",

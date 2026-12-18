@@ -187,7 +187,7 @@ sin pasar por los agentes.
 | Paso | Componente | Qué hace |
 |---|---|---|
 | 1 | Canal web | Valida la sesión del usuario y agrega la clave del gateway del lado del servidor |
-| 2 | **Límite de ritmo** | Ventana de 60 segundos: **20 consultas por usuario** y **200 en total**. Al pasarse responde **429 con `Retry-After`**. Quedan exentas sólo las rutas de salud que consulta el monitor |
+| 2 | **Límite de ritmo** | Ventana de 60 segundos: **20 consultas por usuario** y **200 en total**. La interfaz programática tiene su propio tope declarado —**60**—, porque la usa un programa y no una persona. Al pasarse responde **429 con `Retry-After`**. Quedan exentas sólo las rutas de salud que consulta el monitor |
 | 3 | Gateway | Exige la clave (401 sin ella). **Rechaza —no recorta— consultas de más de 4.000 caracteres.** Enmascara RUT, teléfono, correo y número de tarjeta **antes** de guardar la pregunta y antes de pasarla al modelo |
 | 4 | **Guardia de entrada** | Rechaza pedidos vacíos y patrones de inyección de instrucciones, **incluidas variantes codificadas en base64, rot13 y leet**, y los registra |
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |

@@ -568,3 +568,57 @@ def test_toda_columna_del_ddl_de_trazas_existe_despues_de_migrar():
             if db.backend == "mem" else declaradas
     faltan = sorted(declaradas - existentes)
     assert faltan == [], f"el DDL declara columnas que la tabla no tiene: {faltan}"
+
+
+# ── el tope por identidad (2026-12-18) ──────────────────────────────────────────────────────────
+
+def test_la_identidad_exenta_es_la_misma_que_usa_la_api_externa():
+    """**La lista a mano al lado de lo que enumera**, que es el defecto que más veces costó tiempo
+    en este proyecto.
+
+    El tope especial se busca por una cadena —`api-externa`— y quien la manda es otro módulo. Si
+    alguien renombra la identidad allá, acá no falla nada: simplemente el tope deja de aplicarse,
+    el auditor vuelve a comer 429 y nadie entiende por qué. Esta prueba ata las dos puntas."""
+    from src.canales import api_externa  # noqa: PLC0415
+
+    assert limites.USUARIO_API_EXTERNA == api_externa.USUARIO
+    assert api_externa.USUARIO in limites.MAX_POR_USUARIO_ESPECIAL
+
+
+def test_la_rafaga_que_tumbo_la_auditoria_ahora_pasa():
+    """**Medido el 2026-12-18**: el auditor disparó **34 consultas en un minuto** y 30 rebotaron
+    con 429. La auditoría completa dio 1 de 35 — no falló el agente, falló el tope.
+
+    El 34 no es un número elegido: es el que se midió. Si el tope vuelve a quedar por debajo, esta
+    prueba lo dice con el caso real en la mano."""
+    limites._reiniciar()  # noqa: SLF001
+    pasaron = sum(1 for _ in range(34)
+                  if limites.revisar_ritmo("api-externa", ruta="/consulta")["ok"])
+    assert pasaron == 34, f"la ráfaga del auditor sigue frenada: pasaron {pasaron} de 34"
+
+
+def test_la_excepcion_no_se_le_escapa_a_los_demas():
+    """Una excepción que afloja el límite para todos no es una excepción: es subir el límite."""
+    limites._reiniciar()  # noqa: SLF001
+    pasaron = sum(1 for _ in range(34)
+                  if limites.revisar_ritmo("una-persona-del-chat", ruta="/consulta")["ok"])
+    assert pasaron == limites.MAX_POR_USUARIO, (
+        f"un usuario cualquiera pasó {pasaron}; el tope general es {limites.MAX_POR_USUARIO}")
+
+
+def test_el_techo_global_sigue_mandando_sobre_la_excepcion():
+    """El tope global es el que protege la cuota de Gemini, que es dinero. Una identidad con
+    excepción no puede pasarlo por encima."""
+    limites._reiniciar()  # noqa: SLF001
+    pasaron = sum(1 for _ in range(limites.MAX_GLOBAL + 25)
+                  if limites.revisar_ritmo("api-externa", ruta="/consulta")["ok"])
+    assert pasaron <= limites.MAX_GLOBAL
+
+
+def test_el_tope_se_busca_con_la_misma_clave_con_que_se_cuenta():
+    """Se cuenta por la identidad normalizada. Si el tope se buscara con la cruda, `API-Externa`
+    contaría en el mismo balde y cobraría el tope general: exento en un lado, no en el otro."""
+    limites._reiniciar()  # noqa: SLF001
+    pasaron = sum(1 for _ in range(34)
+                  if limites.revisar_ritmo("  API-Externa  ", ruta="/consulta")["ok"])
+    assert pasaron == 34
