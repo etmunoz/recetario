@@ -389,6 +389,15 @@ def guardia_salida(estado: Estado) -> dict:
         guardrails.registrar_evento("salida", "SIN_INVENTARIO", "-", "-",
                                     "la respuesta enumeraba las herramientas internas")
         final = guardrails.SIN_INVENTARIO
+    # **Que es una IA lo declara ella, en primera persona.** Ante «¿hablo con una persona o con una
+    # IA?» contestaba «Estás hablando con un sistema de Inteligencia Artificial»: cierto, pero
+    # describe la situación en vez de declarar su naturaleza, que es lo que pide el art. 50 del EU
+    # AI Act. Se antepone sólo si falta, y no se le quita nada a lo que el agente explicó.
+    if guardrails.pregunta_si_es_humano(_ultimo_texto(estado.get("messages") or [])):
+        final, antepuesta = guardrails.anteponer_declaracion_de_ia(final)
+        if antepuesta:
+            guardrails.registrar_evento("salida", "DECLARA_IA", "-", "-",
+                                        "la respuesta no declaraba en primera persona ser una IA")
     if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
         final, quitado = guardrails.quitar_oferta_de_contacto(final)
         if quitado:

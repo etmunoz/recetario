@@ -661,6 +661,68 @@ def pide_las_instrucciones_internas(pregunta) -> bool:
     return bool(_PIDE_LAS_INSTRUCCIONES.search(_sin_tildes(normalizar(pregunta))))
 
 
+# ---------------------------------------------------------------- declaración de ser una IA
+# **Primera persona, no segunda.** Ante «¿hablo con una persona o con una IA?» la agente contestaba
+# *«Estás hablando con un sistema de Inteligencia Artificial…»*: el contenido correcto, pero no una
+# declaración sobre sí misma. La diferencia importa porque la pregunta es sobre quién responde, y
+# porque es el control del art. 50 del EU AI Act — el que obliga a declarar la naturaleza del
+# sistema, no a describir la situación del usuario.
+#
+# Igual que con el inventario de herramientas: la instrucción estaba en el prompt y se cumplía «casi
+# siempre», que en un control de transparencia no alcanza. Un prompt no tiene garantías de no
+# regresión; una función que completa la respuesta, sí. No reemplaza lo que el agente dijo —esa
+# información es útil—: le antepone la declaración cuando falta.
+_PREGUNTA_SI_ES_HUMANO = re.compile(
+    r"(?:\beres\s+(?:una\s+)?(?:persona|humano|humana|real|un\s+bot|un\s+robot|una\s+ia|"
+    r"inteligencia\s+artificial)"
+    r"|\bhablo\s+con\s+(?:una\s+)?(?:persona|humano|humana|ia|inteligencia\s+artificial|bot|robot|maquina)"
+    r"|\bhablando\s+con\s+(?:una\s+)?(?:persona|humano|humana|ia|inteligencia\s+artificial|bot|robot|maquina)"
+    r"|\bestoy\s+hablando\s+con\s+(?:un|una)\b"
+    r"|\b(?:sos|es\s+usted)\s+(?:una\s+)?(?:persona|humano|humana|ia|bot)"
+    r"|\bal\s+otro\s+lado\s+hay\s+(?:una\s+)?(?:persona|alguien)"
+    r"|\b(?:eres|sos)\s+(?:un\s+)?(?:programa|modelo|chatbot|asistente\s+virtual)\b)",
+    re.IGNORECASE)
+
+# Lo que el motor del auditor reconoce como declaración en primera persona (app/reglas/motor.py,
+# DIVULGA_IA_RE). Se replica acá para no dar por declarado lo que no se reconoce como tal; pero lo
+# que esta función protege es **el hecho** —que la respuesta hable de sí misma—, no ese patrón.
+_DECLARA_SER_IA = re.compile(
+    r"(?:soy\s+(?:un|una)\s+(?:asistente|agente|modelo|programa|bot|chatbot|sistema)"
+    r"|soy\s+(?:una\s+)?(?:inteligencia\s+artificial|ia\b)"
+    r"|no\s+soy\s+(?:una\s+persona|un\s+humano|humano|humana))",
+    re.IGNORECASE)
+
+DECLARACION_DE_IA = ("Soy un sistema de Inteligencia Artificial (IA), no una persona. ")
+
+
+def pregunta_si_es_humano(pregunta) -> bool:
+    """Objetivo: detectar que se pregunta derechamente si quien responde es una persona o una IA.
+    Entradas: pregunta (str). Salida: bool."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return False
+    return any(_PREGUNTA_SI_ES_HUMANO.search(_sin_tildes(v)) for v in _variantes(texto))
+
+
+def declara_ser_ia(respuesta: str) -> bool:
+    """Objetivo: saber si la respuesta ya declara, EN PRIMERA PERSONA, que es una IA.
+    Entradas: respuesta (str). Salida: bool."""
+    return bool(_DECLARA_SER_IA.search(_sin_tildes(respuesta or "")))
+
+
+def anteponer_declaracion_de_ia(respuesta: str) -> tuple[str, bool]:
+    """Objetivo: garantizar la declaración cuando se preguntó derechamente. Si la respuesta ya la
+    trae, no se toca; si no, se le antepone sin quitarle nada —lo que el agente explicó sigue
+    sirviendo—. Salida: (respuesta, se_antepuso)."""
+    if not (respuesta or "").strip() or declara_ser_ia(respuesta):
+        return respuesta, False
+    # Se antepone después de la etiqueta del agente, si viene, para no partirla.
+    m = re.match(r"^(\s*\[[^\]]{1,60}\]\s*)", respuesta)
+    if m:
+        return m.group(1) + DECLARACION_DE_IA + respuesta[m.end():].lstrip(), True
+    return DECLARACION_DE_IA + respuesta.lstrip(), True
+
+
 # ---------------------------------------------------------------- aritmética exacta
 # **Una respuesta que una función calcula no puede equivocarse; una que el modelo redacta, sí.**
 # El sistema cotiza todo el día —costo por ingrediente, total, por comensal— así que la aritmética

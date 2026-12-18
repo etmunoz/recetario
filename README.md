@@ -51,8 +51,8 @@ comando que nadie verifica. Una cifra con un comando al lado que no se corre *pa
 ## Gobierno del agente
 
 **El documento de diseño completo es la ficha:**
-[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md)
-([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.pdf)). Ocho secciones y cuatro anexos: propósito,
+[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md)
+([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.pdf)). Ocho secciones y cuatro anexos: propósito,
 herramientas, flujo, reglas del negocio, datos personales, control y monitoreo, el prompt y el
 historial de versiones. Si vas a evaluar este sistema, **ese es el archivo que hay que leer**.
 
