@@ -120,3 +120,35 @@ def test_una_clave_real_no_queda_tapada_por_las_excepciones(tmp_path: pathlib.Pa
     tipos = [t for t, _ in hallazgos]
     assert "google_api_key" in tipos, hallazgos
     assert not any("rut" in t for t in tipos), "el RUT ficticio no debía reportarse"
+
+
+def test_lo_real_y_publicado_NO_vive_en_la_lista_de_ficticios():
+    """**El defecto que esto cierra es de nombres, y por eso es fácil de pasar por alto.**
+
+    El buzón del servicio y el correo del Delegado de Protección de Datos son **reales**, y estaban
+    declarados en una constante llamada `FICTICIOS`. Quien leyera esa constante concluiría que son
+    inventados — y actuaría en consecuencia: los borraría de un documento, los cambiaría en una
+    prueba, los daría por desechables. *Una constante que miente por cómo se llama es el mismo
+    defecto que un documento que afirma una cifra vieja.*
+
+    La diferencia es operativa: un valor inventado se toca sin consecuencia; uno publicado, no —
+    quitarlo de la ficha deja a una persona sin saber a quién escribir para ejercer un derecho."""
+    from src.config.contacto import CORREO_DERIVACION, CORREO_PROTECCION_DATOS  # noqa: PLC0415
+    from tools.revisar_secretos_en_documentos import FICTICIOS, PUBLICADOS  # noqa: PLC0415
+
+    for real in (CORREO_DERIVACION, CORREO_PROTECCION_DATOS):
+        assert real in PUBLICADOS, f"{real} es real y debe estar declarado como publicado"
+        assert real not in FICTICIOS, (
+            f"{real} es una dirección REAL y está declarada como ficticia")
+    # Y lo inventado sigue donde corresponde: la separación no es decorativa.
+    assert "4111 1111 1111 1111" in FICTICIOS
+
+
+def test_las_dos_listas_se_consultan_de_verdad():
+    """Separarlas en dos no sirve de nada si el revisor sólo mira una: lo publicado volvería a
+    frenar cada push."""
+    from src.config.contacto import CORREO_PROTECCION_DATOS  # noqa: PLC0415
+
+    assert _es_ficticio(CORREO_PROTECCION_DATOS), "lo publicado dejó de estar exento"
+    assert _es_ficticio("4111 1111 1111 1111"), "lo ficticio dejó de estar exento"
+    assert not _es_ficticio("un.tercero@gmail.com"), "exime lo que no debería"

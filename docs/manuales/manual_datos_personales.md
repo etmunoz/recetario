@@ -117,6 +117,24 @@ Para adelantarla a mano hay dos vías. La de la pantalla está más abajo; por l
 **Sin `--aplicar` no borra nada**, y lo dice en la salida. Una herramienta que borra por omisión no se
 puede usar para mirar.
 
+## Quién responde por esto: el Delegado de Protección de Datos
+
+**Ezequiel Muñoz** · `ezequiel@etmk.cl`
+
+Es la vía **formal** para ejercer los derechos que la ley reconoce sobre los datos personales:
+**acceso** (saber qué hay), **rectificación** (corregirlo), **supresión** (que se borre),
+**oposición** (que se deje de usar) y **portabilidad** (recibir una copia).
+
+Tres cosas que conviene tener claras:
+
+- **Va separado del buzón general** (`recetario@etmk.cl`). Un reclamo de datos personales no entra
+  por el mismo lugar que una duda sobre una receta, y la ley distingue.
+- **El agente lo entrega cuando se lo preguntan.** Está en el prompt de la recepción, leído de
+  `src/config/contacto.py` para que no pueda quedar desactualizado en dos lugares.
+- **Su dirección está exenta del enmascarado de correos**, igual que el buzón del proyecto. Si no lo
+  estuviera, el guardrail la convertiría en `[CORREO]` y la persona se quedaría sin poder ejercer su
+  derecho — que es exactamente lo que estuvo a punto de pasar con el buzón de derivación.
+
 ## Cómo se borra lo de una persona: a pedido
 
 En la pestaña **Datos** del administrador (`:8813`), que **exige rol admin**. Ahí se ve, por cada

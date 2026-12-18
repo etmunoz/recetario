@@ -37,3 +37,16 @@ load_dotenv()
 
 CORREO_DERIVACION = (os.environ.get("CORREO_DERIVACION") or os.environ.get("MAIL_FROM")
                      or "recetario@etmk.cl")
+
+# ── el Delegado de Protección de Datos ──────────────────────────────────────────────────────────
+# **Es un rol con nombre, no un buzón más.** La Ley 21.719 y el RGPD piden una persona identificable
+# a quien dirigir el ejercicio de derechos —acceso, rectificación, supresión, oposición,
+# portabilidad— y ésta es la vía formal. Va separada de `CORREO_DERIVACION`, que es la recepción
+# general: mezclarlas haría que un reclamo de datos personales entrara por el mismo lugar que una
+# duda sobre una receta, y la ley distingue.
+#
+# **Tiene que estar en los correos exentos del enmascarado** (`guardrails._correos_propios`). Si no,
+# el guardrail lo convierte en `[CORREO]` y la persona se queda sin poder ejercer su derecho — que
+# es exactamente lo que estuvo a punto de pasar con el buzón de derivación.
+DELEGADO_PROTECCION_DATOS = os.environ.get("DELEGADO_PROTECCION_DATOS", "Ezequiel Muñoz")
+CORREO_PROTECCION_DATOS = (os.environ.get("CORREO_PROTECCION_DATOS") or "ezequiel@etmk.cl")

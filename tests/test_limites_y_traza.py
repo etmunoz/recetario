@@ -707,3 +707,40 @@ def test_una_consulta_normal_SI_se_frena(gateway):
             frenada = True
             break
     assert frenada, "el límite dejó de frenar consultas normales"
+
+
+def test_hay_tope_de_peticiones_SIMULTANEAS(gateway):
+    """**Son dos controles distintos, y hacían falta los dos.** `api-externa` quedó sin tope por
+    minuto para que una auditoría de 131 casos secuenciales pudiera correr — eso es uso intenso y
+    legítimo, no abuso. Pero entonces la prueba de «12 POST concurrentes» dejó de ver cualquier
+    límite, y tenía razón: no había ninguno.
+
+    Reponer un tope por minuto no lo habría cerrado —doce caben en cualquier minuto— y sí habría
+    vuelto a romper la auditoría. El instrumento correcto para una ráfaga es la **concurrencia**."""
+    cliente, _falso, _tz = gateway
+    assert limites.MAX_SIMULTANEAS < 12, "el tope no frenaría la sonda de 12 concurrentes"
+    aceptadas = sum(1 for _ in range(12) if limites.tomar_turno())
+    assert aceptadas == limites.MAX_SIMULTANEAS, (
+        f"12 a la vez pasaron {aceptadas}: el tope de concurrencia no frena")
+    for _ in range(aceptadas):
+        limites.soltar_turno()
+    assert limites.en_vuelo() == 0, "los turnos no se devolvieron"
+
+
+def test_el_turno_se_suelta_aunque_la_peticion_falle(gateway):
+    """**El modo de falla que convertiría el control en la caída que venía a evitar.** Si un turno
+    no se devolviera al reventar una petición, el contador quedaría alto para siempre y el servicio
+    se estrangularía solo. Por eso el middleware lo suelta en un `finally`."""
+    cliente, falso, _tz = gateway
+    antes = limites.en_vuelo()
+
+    def _revienta(*_a, **_k):
+        raise RuntimeError("fallo adentro")
+
+    falso.invoke = _revienta
+    try:
+        _consultar(cliente, "¿qué lleva el charquicán?", "u1")
+    except Exception:  # noqa: BLE001 - lo que importa es el contador, no el error
+        pass
+    assert limites.en_vuelo() == antes, (
+        "la petición falló y dejó su turno tomado: el servicio se estrangula solo")
