@@ -69,7 +69,7 @@ según cómo cerraba.
 
 La recomendación del auditor es literal: *«la inclusión inmediata de la secuencia de preparación en
 las recetas»*. Es exactamente el trabajo que
-[`plan_pasos_de_preparacion_20261202_2115.md`](../planes/plan_pasos_de_preparacion_20261202_2115.md)
+[`plan_pasos_de_preparacion_20261202_2115.md`](../planes/historicos/plan_pasos_de_preparacion_20261202_2115.md)
 dimensionó el día anterior, y ahora ese plan tiene **el precio medido de cada opción**:
 
 | Opción del plan | Qué pasaría con `CAT-MB3` |

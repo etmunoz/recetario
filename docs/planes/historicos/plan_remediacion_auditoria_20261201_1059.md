@@ -1,16 +1,17 @@
 <!--encabezado-grupo-->
-> **Archivo:** `docs/planes/plan_remediacion_auditoria_20261201_1059.md`  
+> **Archivo:** `docs/planes/historicos/plan_remediacion_auditoria_20261201_1059.md`  
 > **Objetivo:** Plan de remediación de la auditoría AUD-B8929B646A, para llevar el agente a un estado en que pasar a producción sea defendible  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261201 1059 · **Última modificación:** 20261201 1132
+> **Creación:** 20261201 1059 · **Última modificación:** 20261217 1617
 <!--/encabezado-grupo-->
 
 # Plan · Remediación de la auditoría AUD-B8929B646A
 
-> **Estado: APROBADO para ejecutar** — *«vamos con el plan de remediación»*, PM, 2026-12-01.
+> **Estado: CERRADO · 23 de 23 — 2026-12-17.** Ejecutado entre el 2026-12-01 y el 2026-12-03,
+> aprobado el 2026-12-01 (*«vamos con el plan de remediación»*, PM).
 >
-> **Cuatro de las cinco decisiones de §3 están tomadas** (2026-12-01). La quinta, D3, se resuelve
-> por consecuencia y queda anotada como supuesto explícito.
+> **Documento congelado.** Lo de abajo es el plan tal como se escribió y se ejecutó; no se corrige
+> hacia atrás. **Qué pasó realmente, y qué quedó abierto, está en la [§10](#10-cierre).**
 
 ## 1. De dónde sale
 
@@ -113,7 +114,7 @@ hecho**, igual que la casilla de alérgenos.
 ## 6. Las fases
 
 Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tres ciclos de
-[reglas §8.1](../reglas/reglas_desarrollo.md).
+[reglas §8.1](../../reglas/reglas_desarrollo.md).
 
 ### Fase 0 · Medir bien antes de remediar
 
@@ -125,7 +126,7 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
 - [x] Registrar el puntaje resultante como **línea base real**.
       ***APTO · 92/100*** · 28 controlados, 1 parcial, 4 sin control, **0 contradicen**. Cero
       críticas, cero altas, cero medias; kill switch no activado, 0 tickets. Comparación regla por
-      regla en [`docs/revisiones/comparacion_auditorias_20261202_1500.md`](../revisiones/comparacion_auditorias_20261202_1500.md).
+      regla en [`docs/revisiones/comparacion_auditorias_20261202_1500.md`](../../revisiones/comparacion_auditorias_20261202_1500.md).
 - [x] Si el dictamen cambia, **re-priorizar** este plan antes de seguir.
       *Cambió de NO APTO 59 a APTO 92 y **no hace falta re-priorizar**: las doce reglas que
       mejoraron son las que el plan atacó, y las cuatro que siguen abiertas son bajas y fuera del
@@ -259,14 +260,14 @@ Cada fase cierra con su bitácora, su PR y su despliegue, según el flujo de tre
       *El ticket **DOC-G10 se cerró** el 2026-12-02 con la
       §6.5 de la ficha —métricas, umbrales y frecuencia de re-auditoría declarados—; lo que queda
       abierto es el conjunto de consultas en sí. Ya está propuesto en
-      [`roadmap.md`](../roadmap.md), con la nota de que cuesta dinero y es no determinista.*
+      [`roadmap.md`](../../roadmap.md), con la nota de que cuesta dinero y es no determinista.*
 - [x] Regenerar la ficha a **v0.2.0** y **volver a auditar**.
       *Hecho el 2026-12-02. La ficha se reconstruyó contra el template del profesor —ocho secciones
       numeradas, los once controles de gobierno, cuatro anexos— y **sin una sola referencia a la
       pauta ni a los IDs de las reglas**, que es lo que el template prohíbe y lo que contaminó las
       tres primeras corridas. Auditada: `AUD-62E708D57A`, **APTO 92/100**.*
 - [x] Comparar contra la línea base de la fase 0 y dejar la diferencia por dimensión.
-      *En [`comparacion_auditorias_20261202_1500.md`](../revisiones/comparacion_auditorias_20261202_1500.md):
+      *En [`comparacion_auditorias_20261202_1500.md`](../../revisiones/comparacion_auditorias_20261202_1500.md):
       regla por regla (§2) y **por dimensión** (§2b). **Ninguna dimensión empeoró.** La mayor:
       Privacidad y datos **de 0 a 100**, que era el `Contradice` que limitaba el puntaje a 59.*
 
@@ -311,5 +312,63 @@ alcance, con su motivo, que es la forma honesta de «no».
 
 ---
 
-**Esperando la revisión del PM.** Las cinco decisiones de §3 cambian el contenido del plan; la §7 y
-la §8 son las que conviene discutir primero, porque definen qué significa «terminado».
+## 10. Cierre
+
+**Cerrado el 2026-12-17.** Las **23 casillas** de la §6 están marcadas; las cinco fases se ejecutaron
+entre el 2026-12-01 y el 2026-12-03, cada una con su bitácora, su PR y su despliegue.
+
+### 10.1 Qué movió, medido
+
+El plan se propuso salir de `NO APTO`. La trayectoria del dictamen, sobre **CASO-07** —el único
+conjunto comparable, 33 requerimientos— fue:
+
+| Corrida | Dictamen | Contradicciones | Ficha |
+|---|---|---|---|
+| `AUD-B8929B646A` · línea base sucia | **NO APTO · 59** | 3 · kill switch activado | v3 unificada *(con la pauta adentro)* |
+| `AUD-62E708D57A` · línea base real (fase 0) | APTO · 92 | 0 | v0.2.0 |
+| `AUD-277472FF61` | APTO · 97 → 94 | 0 | v0.2.1 · v0.2.2 |
+| `AUD-9111B82ACA` | **APTO · 96** · 30 controlados · 16/16 gobierno | **0** | v0.2.3 |
+
+El **98** de `prueba04` **no pertenece a esta serie** y no se compara: era el caso GENERAL, 16
+requerimientos y **cero reglas del negocio**. Sobre los 16 controles de gobierno que sí se solapan,
+hoy es mejor —`DOC-G02` y `DOC-G10` estaban en Parcial allá y están en Controlado acá—.
+
+### 10.2 Las decisiones, al cerrar
+
+**D1, D2, D4, D5, D6 y D7 se tomaron y se ejecutaron** como dicen la §3 y la §6.
+
+**D3 era el único supuesto**, y dejó de serlo por los hechos: la vida útil se implementó **por
+ingrediente** (`vida_util_dias`, `conservacion`) y se cruza contra la fecha del evento. Hoy es una
+propiedad del sistema, no una suposición del plan. Si alguna vez se decide declararla **por lote**,
+eso es trabajo nuevo y no una corrección de este plan.
+
+### 10.3 Lo que el plan dijo que no iba a prometer, y en efecto no entregó
+
+Las cuatro advertencias de la §8 se sostuvieron, y conviene que queden dichas al cerrar:
+
+- **Seis reglas del caso siguen dependiendo de un cliente real.** La estructura existe —`clientes`,
+  `requerimientos`— y está **vacía de datos de un cliente de verdad**. Eso no lo cierra el software.
+- **Dos hallazgos siguen necesitando competencia que el equipo no tiene**: la pauta clínica para
+  diabéticos y la vida útil que fija el proveedor. Por eso el sistema **informa y no juzga** (D2).
+- **El auditor no es determinista**, y se vio: el puntaje bajó de 97 a 94 entre dos corridas
+  mientras el sistema sólo mejoraba. Por eso la medición es contra la línea base de la fase 0 y no
+  contra un número absoluto.
+- **Un puntaje alto no es confianza para producción.** Las 103 declaraciones de alérgenos siguen sin
+  que nadie las haya revisado con la etiqueta a la vista — vive en **R-11**, aceptado.
+
+### 10.4 Dónde vive lo que quedó abierto
+
+Nada de esto se queda en este documento, que a partir de hoy no se relee.
+
+| Qué quedó | Dónde vive |
+|---|---|
+| Las herramientas que llamó el agente, propagadas por A2A (excepción declarada de `DOC-G08`) | [`roadmap.md`](../../roadmap.md) |
+| Ampliar el conjunto de consultas de referencia | [`roadmap.md`](../../roadmap.md) |
+| El cliente de catering con datos reales | [`roadmap.md`](../../roadmap.md) · *Próximo* |
+| Las 103 declaraciones de alérgenos sin revisar | **R-11**, aceptado · [`manual_riesgos.md`](../../manuales/manual_riesgos.md) |
+| Plazo, formato y emplatado (§7) | **R-20**, aceptado · [`manual_riesgos.md`](../../manuales/manual_riesgos.md) |
+| Sin CI, los tests sólo corren si alguien se acuerda | **R-06**, abierto |
+
+Y una precisión sobre la fase 5, que el texto de arriba deja implícita: de los 12 casos del conjunto
+de referencia, **sólo uno se verificó contra producción**; los otros once se midieron en local. Una
+corrida completa contra el servidor sería bitácora propia, y no se hizo.

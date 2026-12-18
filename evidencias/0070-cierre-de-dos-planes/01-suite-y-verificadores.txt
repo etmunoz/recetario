@@ -1,0 +1,23 @@
+# 0070 · suite y verificadores, tras cerrar y archivar los dos planes
+# 2026-12-17 16:21
+
+$ uv run pytest -q
+........................................................................ [ 95%]
+..........ssssss......                                                   [100%]
+516 passed, 10 skipped in 28.85s
+
+$ uv run --no-sync python tools/verificar_cifras_vivas.py
+13 cifras en 34 documentos: 13 verificadas, 0 discrepan, 0 mal formadas, 0 no verificables.
+Todas las cifras declaradas coinciden con su comando.
+Cifras de los 34 documentos vivos (fuera: evidencias, historicos, prompts_ejecutados, resultados, work — registran un momento, no el presente)
+
+  -> salida 0
+
+$ uv run --no-sync python tools/verificar_herramientas_documentadas.py
+Las 13 herramientas que declara la documentación son las que existen (administrador: 5, cocinachilena: 8).
+  -> salida 0
+
+$ uv run --no-sync python tools/verificar_recuento_de_riesgos.py
+El recuento coincide con los 20 riesgos declarados Abiertos: 5 · Aceptados: 3 · Mitigados: 12.
+  -> salida 0
+

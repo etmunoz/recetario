@@ -88,6 +88,21 @@ convertida en plan —y queda enlazada acá— o descartada con motivo. No hay u
 - **Por qué:** la maquinaria A2A se conservó íntegra justamente para esto.
 - **Quién lo pidió:** Ezequiel, 2026-11-27. **Depende de:** nada; el adaptador MCP ya está.
 
+### Quién puede editar el catálogo: ¿rol admin para todo, o para nada?
+
+- **Qué:** decidir si editar el catálogo —ingredientes, recetas, **las declaraciones de alérgenos** y
+  la firma del paso a paso— debería exigir rol admin, como ya lo exigen `/usuarios`, `/pausas`,
+  `/datos` y `/config`. Hoy lo puede hacer **cualquier usuario con sesión**.
+- **Por qué:** la pregunta quedó escrita en la §5.4 del plan del paso a paso y **nunca se contestó**.
+  Ahí se resolvió lo consistente —dejar la firma al mismo nivel que el resto del catálogo— con esta
+  nota al margen: *«si prefieres que firmar exija rol admin, es una decisión aparte y más grande,
+  porque afectaría también a los alérgenos, que son más peligrosos»*. Firmar un paso de preparación
+  es menos delicado que cambiar la declaración de alérgenos de un ingrediente, y eso hoy no pide rol
+  admin. **Se decide sobre el catálogo entero, no sobre los pasos.**
+- **Quién lo pidió:** sale del cierre del plan del paso a paso, 2026-12-17 — no de una petición del
+  PM. **Depende de:** nada técnico; es una decisión de producto. Toca `SOLO_ADMIN` en
+  `src/canales/admin.py`, del que ya se derivan los dos permisos.
+
 ### Hardening del PostgreSQL compartido
 
 - **Qué:** fijar `listen_addresses = 'localhost'` y revisar `pg_hba.conf` en la instancia del VPS.

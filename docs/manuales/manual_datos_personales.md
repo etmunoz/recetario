@@ -34,7 +34,7 @@ vigente. Es la parte de **R-13** que no se mitigó.
 | | |
 |---|---|
 | **Hallazgo** | `DOC-G05` (`TK-0FA9000E`), **alto**, auditoría AUD-2E9A9EA757 |
-| **Decisión** | **D4** del [plan de remediación](../planes/plan_remediacion_auditoria_20261201_1059.md): *implementar* la política, no aceptar el riesgo |
+| **Decisión** | **D4** del [plan de remediación](../planes/historicos/plan_remediacion_auditoria_20261201_1059.md): *implementar* la política, no aceptar el riesgo |
 | **Quién decidió** | Ezequiel Muñoz (PM), 2026-12-01; los plazos y el responsable del borrado, el 2026-12-02 |
 | **Riesgo que modifica** | **R-13**, que estaba *aceptado*, pasa a *mitigado* — ver [`manual_riesgos.md`](manual_riesgos.md) |
 
