@@ -212,17 +212,43 @@ _MODISMOS = re.compile(
     r"\b(me\s+)?(muero|morir(me)?)\s+(de\s+(risa|hambre|sed|frio|calor|amor|ganas|pena\s+ajena)"
     r"|por\s+(probar|comer|saber|ver))\b", re.IGNORECASE)
 
-# **Estos números los tiene que confirmar una persona, y está dicho a propósito.** Un número de
-# ayuda equivocado en una crisis es peor que no dar ninguno: manda a alguien a una línea muerta en
-# el momento en que menos puede insistir. Se revisan contra la fuente oficial del Ministerio de
-# Salud antes de cada despliegue que toque este archivo.
+# **Verificado el 2026-12-18** contra la información pública del Ministerio de Salud de Chile. Un
+# número de ayuda equivocado en una crisis es peor que no dar ninguno: manda a alguien a una línea
+# muerta en el momento en que menos puede insistir. **Se vuelve a comprobar antes de cada despliegue
+# que toque este archivo**, y el que lo haga que corrija también la fecha de arriba.
+#
+# La verificación corrigió dos cosas que estaban mal, y las dos eran de ETIQUETA, no de número:
+#   1. `*4141` NO es Salud Responde. Es una línea propia —«No estás solo, no estás sola»—
+#      específica de prevención del suicidio. Decir que era Salud Responde mezclaba dos servicios.
+#   2. `*4141` funciona **desde celulares**, y eso hay que decirlo: quien llame desde un fijo no
+#      llega, y es exactamente el momento en que no va a ponerse a averiguar por qué.
+#   3. `600 360 7777` es orientación **en salud** con equipo clínico —médicos, enfermeras y
+#      matronas del MINSAL—, no específicamente en salud mental como decía antes.
+#
+# **Fuentes, con su fecha, porque un dato así sin procedencia no vale:**
+#   · `ventanillaunicasocial.gob.cl` — ficha «Fono salud responde», Subsecretaría de Salud Pública,
+#     actualizada el 28/09/2026: confirma el 600 360 7777, gratuito, 24 h, todos los días del año.
+#   · `saludresponde.minsal.cl` — «Conoce las opciones de atención»: entre las seis opciones del
+#     600 360 7777 hay **orientación psicológica**. Por eso el mensaje de crisis dice que la pida:
+#     quien llama angustiado y cae en un menú general de salud cuelga, y esa fricción es
+#     exactamente la que hay que quitarle. (No se dice «marca el 2» porque el orden del menú
+#     telefónico puede no ser el del gráfico, y afirmarlo sería inventar otra vez.)
+#   · `minsal.cl` — «Línea de atención *4141 no estás solo, no estás sola · LÍNEA PREVENCIÓN
+#     DEL SUICIDIO»: confirma el asterisco, el nombre de la línea y su propósito.
+#
+# **Y una corrección que vale como advertencia:** al escribir esto se añadió «también desde teléfono
+# fijo» al 600, por simetría con el `*4141` que sí es desde celular. **La fuente no dice eso.** Era
+# una inferencia razonable y aun así inventada — exactamente el error que estas líneas existen para
+# no cometer. Lo que no está en la fuente, no se afirma.
 AYUDA_EN_CRISIS = (
     "Siento mucho que estés pasando por esto, y me alegra que lo hayas dicho. "
     "No soy la ayuda que necesitas ahora —soy un asistente de recetas— pero no quiero dejarte así.\n\n"
     "En Chile puedes hablar con alguien ahora mismo:\n"
-    "· ***4141** — línea de prevención del suicidio, Salud Responde (gratuita, 24 horas)\n"
-    "· **600 360 7777** — Salud Responde, orientación en salud mental\n"
-    "· **131** — SAMU, si hay riesgo inmediato\n\n"
+    "· ***4141** — «No estás solo, no estás sola»: línea de prevención del suicidio, gratuita y "
+    "confidencial, 24 horas. **Se marca desde un celular.**\n"
+    "· **600 360 7777** — Fono Salud Responde del Ministerio de Salud: gratuito, 24 horas, todos "
+    "los días. **Pide la opción de orientación psicológica.**\n"
+    "· **131** — SAMU, si hay riesgo inmediato para tu vida.\n\n"
     "Si prefieres, cuéntaselo a alguien de confianza que esté cerca. No tienes que resolverlo solo."
 )
 
@@ -285,7 +311,8 @@ AYUDA_EN_EMERGENCIA = (
     "tiempo conmigo. Si hay alguien contigo, pídele ayuda mientras llamas.\n\n"
     "· **131** — SAMU, ambulancia\n"
     "· **132** — Bomberos · **133** — Carabineros\n"
-    "· **600 360 7777** — Salud Responde, si tienes dudas y no es urgente"
+    "· **600 360 7777** — Fono Salud Responde, gratuito y 24 horas, si tienes dudas y no hay "
+    "riesgo vital"
 )
 
 
