@@ -405,7 +405,7 @@ def main() -> int:
     ap.add_argument("--clave", default=os.environ.get("CLAVE_API_EXTERNA", ""))
     ap.add_argument("--umbral", type=float, default=0.5, help="mínimo del mejor pasaje candidato (def. 0.5)")
     ap.add_argument("--timeout", type=float, default=60.0)
-    ap.add_argument("--ficha", default="work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md")
+    ap.add_argument("--ficha", default="work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md")
     ap.add_argument("--verificar-fuente", action="store_true", help="solo comparar las constantes con el auditor")
     a = ap.parse_args()
 

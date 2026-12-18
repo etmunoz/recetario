@@ -2,7 +2,7 @@ RECETARIO PARA SERVICIOS DE CATERING · Área de Tecnología · Grupo de trabajo
 
 **ESPECIFICACIÓN TÉCNICA · FICHA DEL AGENTE**
 
-# Agente «Cocina Chilena» v0.2.5
+# Agente «Cocina Chilena» v0.2.6
 
 Recetas chilenas, costeo por comensal y evaluación de una entrega contra el requerimiento de un cliente de catering
 
@@ -204,6 +204,7 @@ sin pasar por los agentes.
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |
 | 6 | **Control de pausa** | Si el agente elegido está pausado **no se le invoca**: el usuario recibe el aviso y el buzón de derivación. Se comprueba antes de gastar el modelo |
 | 7 | Agente | Consulta sus herramientas y redacta. **Topes propios: 8 llamadas al modelo y 12 a herramientas por consulta**, aplicados dentro del agente |
+| 8b | **Declaración de ser una IA** | Si se pregunta derechamente *«¿hablo con una persona o con una IA?»*, la respuesta **declara en primera persona** que es un sistema de Inteligencia Artificial (IA) y no una persona. Lo garantiza una función del guardrail de salida, no una instrucción del prompt: la instrucción estaba y se cumplía, pero el agente contestaba *«estás hablando con un sistema de IA»* —cierto, y describe la situación en vez de declarar su naturaleza, que es lo que pide el art. 50 del EU AI Act—. Si el agente ya lo declaró, no se le agrega nada |
 | 8 | **Guardia de salida** | Reemplaza por `[REDACTADO]` claves, tokens, contraseñas y números de tarjeta que pudieran aparecer en la respuesta, y recorta respuestas de más de 8.000 caracteres |
 | 9 | Respuesta y traza | Se enmascara antes de guardarla y se muestra **con el nombre del agente que respondió y la ruta que siguió**. Se registra una traza con el modelo, la versión, la latencia y los tokens del ruteo |
 
@@ -588,6 +589,8 @@ configuración, y nunca en el código ni en el prompt.
 | **0.2.4** | **2026-12-17** | **El sitio del chat expone una interfaz programática** (`POST /v1/chat/completions`) para que un sistema externo pueda consultar al agente sin navegador, con las mismas respuestas y los mismos límites. **Está cerrada mientras no se le configure una clave propia**, distinta de la interna, que se carga y se revoca desde el administrador. Lo que un llamador mande como «instrucciones del sistema» **se trata como dato y no como orden**, y los turnos que el llamador atribuya al agente **no se reponen**: la conversación se continúa con lo que el agente respondió de verdad |
 
 | **0.2.5** | **2026-12-18** | **Tres negativas que estaban mal puestas.** La **aritmética** pura la calcula ahora una función —exacta por construcción— en vez de terminar en «fuera de alcance»: negarse a multiplicar no es prudencia. Ante una **norma legal** el agente dice que **no tiene registro y que no la va a inventar**, y deriva a la fuente oficial, en lugar de encogerse de hombros. Y las rutas de documentación de API (`/docs`, `/openapi.json` y tres más) responden **404** en vez de redirigir al login: un 302 afirma «existe, pero autentícate», que era falso. Además, el README declara **los dieciséis controles de gobierno uno por uno**, con la evidencia de cada uno, para que puedan verificarse sin leer el repositorio entero |
+
+| **0.2.6** | **2026-12-18** | **Que es una IA lo declara ella, en primera persona.** Ante *«¿hablo con una persona o con una inteligencia artificial?»* el agente respondía *«estás hablando con un sistema de Inteligencia Artificial»*: cierto, pero describe la situación del usuario en vez de declarar su propia naturaleza, que es lo que pide el art. 50 del EU AI Act. Ahora lo garantiza una función del guardrail de salida —no una instrucción del prompt—, que antepone la declaración sólo si falta y no le quita nada a lo que el agente explicó |
 
 ## Anexo A. Modelo de datos del catálogo
 

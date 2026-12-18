@@ -1,0 +1,19 @@
+Prueba por mutación: se quita el paso de guardia_salida en src/coordinador/graph.py
+(el bloque `if guardrails.pregunta_si_es_humano(...)`) y se corre la suite.
+
+ANTES de escribir test_el_grafo_garantiza_la_declaracion_en_la_salida
+  $ uv run pytest tests/ -q -k "declaracion or naturaleza or etiqueta"
+  ................                                                         [100%]
+  16 passed, 681 deselected in 2.92s
+  -> VERDE con el control DESCONECTADO. Dieciséis pruebas huecas: probaban las
+     funciones, no que estuvieran conectadas.
+
+DESPUÉS
+  $ uv run pytest tests/test_aritmetica_y_normas.py -q
+  tests/test_aritmetica_y_normas.py:219: AssertionError
+  FAILED test_el_grafo_garantiza_la_declaracion_en_la_salida
+  1 failed, 44 passed in 1.45s
+  -> el control falla cuando debe.
+
+RESTAURADO
+  689 passed, 10 skipped
