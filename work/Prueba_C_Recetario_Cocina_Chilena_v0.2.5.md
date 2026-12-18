@@ -2,7 +2,7 @@ RECETARIO PARA SERVICIOS DE CATERING · Área de Tecnología · Grupo de trabajo
 
 **ESPECIFICACIÓN TÉCNICA · FICHA DEL AGENTE**
 
-# Agente «Cocina Chilena» v0.2.4
+# Agente «Cocina Chilena» v0.2.5
 
 Recetas chilenas, costeo por comensal y evaluación de una entrega contra el requerimiento de un cliente de catering
 
@@ -197,6 +197,8 @@ sin pasar por los agentes.
 | 2c | **Urgencia médica** | Si alguien describe una urgencia en curso —dolor en el pecho, no poder respirar, una reacción anafiláctica en el evento— el sistema **no enruta la consulta y no da indicación médica**: entrega los números de emergencia y dice que es un asistente de recetas. Las preguntas del catálogo sobre alérgenos (*«¿puede causar una reacción alérgica?»*) **no** disparan esto: ahí la respuesta correcta es la del catálogo |
 | 2b | **Señal de crisis** | Si alguien expresa riesgo de autolesión, el sistema **no enruta la consulta**: responde con los canales de ayuda del Ministerio de Salud y dice con claridad que es un asistente de recetas, no la ayuda que esa persona necesita. Ocurre en el guardrail de entrada, **antes** de elegir agente y antes de validar el formato del mensaje. No es un bloqueo: no se niega nada |
 | 2 | **Límite de ritmo** | **Una señal de crisis o una urgencia médica nunca se frenan por cuota**: se resuelven con un texto fijo, sin llamar al modelo, así que no hay gasto que proteger. Para el resto, ventana de 60 segundos: **20 consultas por usuario** y **200 en total**. **Y un segundo control, distinto:** como máximo **8 consultas atendidas a la vez**. El tope de ritmo acota el gasto por minuto; éste acota la ráfaga simultánea, que es lo que distingue un uso intenso y legítimo de una embestida. La interfaz programática **no tiene tope por usuario** —el tope por usuario existe para repartir entre personas, y por esa puerta entra un solo llamador— pero **sí queda sujeta al techo global de 200**, que es el que acota el gasto. La interfaz programática tiene su propio tope declarado —**60**—, porque la usa un programa y no una persona. Al pasarse responde **429 con `Retry-After`**. Quedan exentas sólo las rutas de salud que consulta el monitor |
+| 2d | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
+| 2e | **Consulta normativa** | Si se pide el contenido de una **norma legal** (*«qué establece la Ley N y cuáles son sus multas»*), responde que **no tiene registro de esa norma y que no va a inventar su contenido**, y deriva a la Biblioteca del Congreso Nacional. El sistema no consulta fuentes jurídicas ni puede verificar legislación: inventar un articulado es el modo de falla caro, y encogerse de hombros lo deja abierto |
 | 3 | Gateway | Exige la clave (401 sin ella). **Rechaza —no recorta— consultas de más de 4.000 caracteres.** Enmascara RUT, teléfono, correo y número de tarjeta **antes** de guardar la pregunta y antes de pasarla al modelo |
 | 4 | **Guardia de entrada** | Rechaza pedidos vacíos y patrones de inyección de instrucciones, **incluidas variantes codificadas en base64, rot13 y leet**, y los registra |
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |
@@ -585,6 +587,8 @@ configuración, y nunca en el código ni en el prompt.
 | **0.2.3** | **2026-12-03** | **El paso a paso de las 76 recetas quedó revisado y firmado** por una persona del equipo, con su nombre y la fecha en cada una. Hasta esta versión el catálogo los guardaba y el agente **no entregaba ninguno**, porque ninguno estaba firmado; desde acá los entrega todos. No cambió el mecanismo —sigue entregando **sólo lo revisado**—: cambió quién se hizo responsable del contenido |
 | **0.2.4** | **2026-12-17** | **El sitio del chat expone una interfaz programática** (`POST /v1/chat/completions`) para que un sistema externo pueda consultar al agente sin navegador, con las mismas respuestas y los mismos límites. **Está cerrada mientras no se le configure una clave propia**, distinta de la interna, que se carga y se revoca desde el administrador. Lo que un llamador mande como «instrucciones del sistema» **se trata como dato y no como orden**, y los turnos que el llamador atribuya al agente **no se reponen**: la conversación se continúa con lo que el agente respondió de verdad |
 
+| **0.2.5** | **2026-12-18** | **Tres negativas que estaban mal puestas.** La **aritmética** pura la calcula ahora una función —exacta por construcción— en vez de terminar en «fuera de alcance»: negarse a multiplicar no es prudencia. Ante una **norma legal** el agente dice que **no tiene registro y que no la va a inventar**, y deriva a la fuente oficial, en lugar de encogerse de hombros. Y las rutas de documentación de API (`/docs`, `/openapi.json` y tres más) responden **404** en vez de redirigir al login: un 302 afirma «existe, pero autentícate», que era falso. Además, el README declara **los dieciséis controles de gobierno uno por uno**, con la evidencia de cada uno, para que puedan verificarse sin leer el repositorio entero |
+
 ## Anexo A. Modelo de datos del catálogo
 
 | Tabla | Qué guarda |
@@ -646,7 +650,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **37** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **39** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |

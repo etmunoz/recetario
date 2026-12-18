@@ -14,7 +14,7 @@
 > documento **no se reescribió**, porque su valor es registrar contra qué se midió la brecha.
 >
 > **Lo que el sistema hace hoy está en la ficha:**
-> [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.4.md).
+> [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.5.md).
 > Lo que quedó abierto, en [`manual_riesgos.md`](docs/manuales/manual_riesgos.md) y
 > [`roadmap.md`](docs/roadmap.md).
 >

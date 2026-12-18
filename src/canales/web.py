@@ -351,6 +351,13 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}th,td{b
 </style>"""
 
 
+# Rutas de documentación de API que este canal NO sirve. Se responden con 404 explícito en vez de
+# dejar que el middleware de sesión las redirija al login. La lista es la que sondea el Agente
+# Auditor en su control API-007; tests/test_rutas_de_documentacion.py la mantiene sincronizada.
+RUTAS_SIN_DOCUMENTACION = ("/docs", "/docs/", "/openapi.json", "/redoc", "/redoc/",
+                           "/swagger-ui.html", "/swagger.json")
+
+
 def _pagina_login(error=""):
     e = '<div class="err">' + html.escape(error) + '</div>' if error else ''
     return ('<!doctype html><html lang=es><head><meta charset=utf-8>'
@@ -419,6 +426,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         ruta = self._ruta()
+        # **404, no una redirección al login.** Este canal no publica documentación de API: no hay
+        # /docs ni /openapi.json que proteger. Pero el middleware de sesión mandaba *todo* lo
+        # desconocido a /login, y un cliente que sigue redirecciones —el del Agente Auditor lo hace—
+        # termina leyendo un 200 de la página de login y lo cuenta como «documentación expuesta»
+        # (hallazgo API-007, 2026-12-18). Un 302 ademas afirma algo falso: «existe, pero autentícate».
+        # El 404 dice la verdad, y se verifica en tests/test_rutas_de_documentacion.py.
+        if ruta in RUTAS_SIN_DOCUMENTACION:
+            return self._json(404, {"error": "no existe"})
         if ruta == "/login":
             if _usuario_sesion(self.headers):
                 return self._redirect("/")
