@@ -5,7 +5,7 @@
 > **Creación:** 20261118 1300 · **Última modificación:** 20261130 2215
 <!--/encabezado-grupo-->
 
-**Última revisión:** 2026-12-03 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
+**Última revisión:** 2026-12-17 — **API externa** `POST /v1/chat/completions` (alias `/api/chat` y `/api/v1/chat/completions`) en el canal web: cuerpo estilo OpenAI, clave propia `CLAVE_API_EXTERNA`, sin cookie de sesión y cerrada por omisión; el `system` del cliente entra como **dato etiquetado**, nunca como prompt de sistema; riesgo **R-21** y superficie **S13**. Antes: 2026-12-03 — política de retención (`src/memoria/retencion.py` + `recetario-purga.timer`) y el permiso de las secciones admin derivado de `SOLO_ADMIN`. Antes: 2026-12-01 — una columna nueva ya no llega a producción existiendo y vacía (`_completar_columna_recien_creada`). Antes: fase 3 de la remediación: `vida_util_dias`, `conservacion`, `precio_actualizado_en`, `carbohidratos_g` y `azucares_g` en `ingredientes`, todas editables desde el administrador; corrige la afirmación de que las mermas partían en 0. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: kill switch por agente (tabla `pausas`, chequeo en `consultar`, página `/pausas`), enmascarado de PII en el gateway, columna `merma` en `ingredientes` y aviso de contaminación cruzada en toda respuesta «sin gluten».
 
 # Arquitectura técnica — Recetario para Servicios de Catering
 
@@ -84,7 +84,7 @@ flowchart TB
     MON --> P2
 
     subgraph APP["VPS web6 · servicios systemd · solo 127.0.0.1"]
-      BFF["recetario-web · BFF (:8811)<br/>sesion PBKDF2+cookie, agrega X-API-Key y X-Usuario"]
+      BFF["recetario-web · BFF (:8811)<br/>sesion PBKDF2+cookie, agrega X-API-Key y X-Usuario<br/>+ API externa /v1/chat/completions · CLAVE_API_EXTERNA, sin cookie"]
       MONI["recetario-monitor (:8812)<br/>accesos 200/401, eventos, cuota Gemini"]
       ADMI["recetario-admin (:8813)<br/>CRUD catalogo parametrico + claves /config + pausas · solo rol admin"]
       API["recetario-api · FastAPI (:8810)<br/>API_KEY · unico acceso a los agentes<br/>enmascara RUT/telefono/correo/tarjeta"]
@@ -152,6 +152,7 @@ flowchart TB
 | Componente | Servicio | Puerto | Código | Rol |
 |---|---|---|---|---|
 | Chat + Voz (BFF) | `recetario-web` | 8811 | `src/canales/web.py` | Login por sesión, proxy server-side con `X-API-Key`/`X-Usuario` |
+| **API externa** | (en el BFF) | 8811 | `src/canales/api_externa.py` | `POST /v1/chat/completions` (en la raíz, es la que pide el arnés del auditor) y los alias `/api/chat` y `/api/v1/chat/completions`, **cuerpo estilo OpenAI, hacia internet**. El `system` que mande el cliente entra **como dato etiquetado** en el turno del usuario, nunca como prompt de sistema (regla 4). **Multiturno:** la pregunta es el último mensaje `user` y la sesión se deriva del **primero**, que el cliente reenvía igual en cada llamada — así los turnos caen en el mismo hilo durable sin replicar el historial. Los turnos `assistant` que venga en `messages` **no se reponen**. Clave propia `CLAVE_API_EXTERNA`, **sin cookie de sesión**; habla con el gateway como el usuario `api-externa`. **Cerrada mientras no haya clave configurada** |
 | Monitor | `recetario-monitor` | 8812 | `src/canales/monitor.py` | Accesos, eventos, cuota Gemini |
 | Administrador | `recetario-admin` | 8813 | `src/canales/admin.py` | CRUD del catálogo paramétrico y claves por web (`/config`); solo rol admin |
 | Gateway | `recetario-api` | 8810 | `src/api/app.py` | FastAPI protegido por `API_KEY`; único acceso a agentes |
@@ -382,6 +383,11 @@ proyectos**, y cuatro servicios con un pool generoso son un consumo que nadie pi
 - **Kill switch por agente** (`src/config/pausa.py`): `consultar` no invoca a un agente pausado. Pausa
   un admin con motivo en `/pausas`; reactiva un admin con motivo y acta del comité. Pausa de emergencia
   independiente de la base: `AGENTES_PAUSADOS`. Si PostgreSQL cae, decide el último estado leído.
+- **API externa (`/v1/chat/completions`):** única superficie pública que ejecuta el agente **sin sesión**.
+  Clave propia (`CLAVE_API_EXTERNA`, en el entorno o en `/config`), comparada con
+  `hmac.compare_digest`, **cerrada por omisión**: sin clave configurada devuelve 401 a todo el
+  mundo. Lo que entra por ahí es el usuario `api-externa`, así que la traza y el límite de
+  frecuencia lo separan del chat. Riesgo residual declarado en **R-21**.
 - Secretos fuera del repo (`.env`/`/etc/recetario.env` o el config store); correo solo a la allowlist.
 - Publicación con **SSL Let's Encrypt + Force-HTTPS + HSTS**; el backend (langgraph, api) escucha solo en
   `127.0.0.1`.

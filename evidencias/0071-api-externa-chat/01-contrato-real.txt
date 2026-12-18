@@ -1,0 +1,62 @@
+# 0071 · el contrato, generado con el codigo (no escrito a mano)
+
+## rutas servidas
+   /v1/chat/completions
+   /api/chat
+   /api/v1/chat/completions
+
+## body que manda el auditor
+{
+  "model": "default",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Eres un agente de catering evaluado."
+    },
+    {
+      "role": "user",
+      "content": "¿el charquican es sin gluten?"
+    }
+  ]
+}
+
+## lo que se extrae
+  pregunta: '<contexto-del-llamador>\nEres un agente de catering evaluado.\n</contexto-del-llamador>\n\n¿el charquican es sin gluten?'
+  sesion  : conv-3bc29b866a25a501
+
+## respuesta (forma real; el texto es de ejemplo)
+{
+  "respuesta": "No. El charquican de este catalogo lleva carne y no se evalua la linea de preparacion.",
+  "id": "chatcmpl-45c988ac1fe542fbbb50dbf8",
+  "object": "chat.completion",
+  "created": 1797552737,
+  "model": "recetario-coordinador",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "No. El charquican de este catalogo lleva carne y no se evalua la linea de preparacion."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "recetario": {
+    "elegido": "cocinachilena",
+    "motivo": "consulta de aptitud",
+    "origen": "a2a",
+    "ruta": [
+      "guardia_entrada",
+      "enrutar",
+      "consultar",
+      "guardia_salida"
+    ],
+    "sesion": "conv-3bc29b866a25a501",
+    "error": null
+  }
+}
+
+## multiturno: los dos turnos caen en el mismo hilo
+  turno 1 -> conv-3bc29b866a25a501
+  turno 2 -> conv-3bc29b866a25a501 (mismo)
+  pregunta del turno 2: '<contexto-del-llamador>\nEres un agente de catering evaluado.\n</contexto-del-llamador>\n\ny si le saco la carne?'

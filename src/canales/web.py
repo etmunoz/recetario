@@ -29,7 +29,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from src.canales import sesion  # noqa: E402
+from src.canales import api_externa, sesion  # noqa: E402
 from src.config import usuarios  # noqa: E402
 from src.memoria import bd as memoria  # noqa: E402
 
@@ -459,6 +459,38 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(*_proxy("GET", mapa[ruta], usuario=usuario), ctype="application/json")
         return self._json(404, {"error": "no encontrado"})
 
+    def _api_externa(self):
+        """Objetivo: atender POST /api/chat (y su alias OpenAI) con cuerpo estilo OpenAI.
+        Entradas: la peticion en curso. Salida: la respuesta ya escrita.
+
+        El orden de los pasos no es casual: **primero se autoriza y despues se lee el cuerpo**. Al
+        reves, un cuerpo mal formado contestaria 400 a quien no tiene la clave, y ese 400 le
+        confirma que la ruta existe y que su clave no es lo que falla."""
+        if not api_externa.autorizado(self.headers):
+            # El mismo 401 con o sin clave configurada: decir «todavia no hay clave» le cuenta a
+            # quien prueba que esta ruta se va a abrir, y cuando.
+            return self._json(401, api_externa.error(
+                "Clave ausente o invalida. Mandala como `Authorization: Bearer <clave>`.",
+                "invalid_request_error"))
+        peticion, err = api_externa.leer_peticion(self._cuerpo())
+        if err:
+            return self._json(400, err)
+        cuerpo = json.dumps({"pregunta": peticion["pregunta"],
+                             "sesion": peticion["sesion"] or None}).encode()
+        code, bruto = _proxy("POST", "/consulta", cuerpo, usuario=api_externa.USUARIO)
+        try:
+            res = json.loads(bruto)
+        except Exception:  # noqa: BLE001
+            return self._json(502, api_externa.error(
+                "El gateway no devolvio JSON.", "api_error"))
+        if code != 200:
+            # 429 del limite de frecuencia y 401 de la clave interna se pasan tal cual: el cliente
+            # tiene que poder distinguir «esperame» de «tu clave no sirve».
+            return self._json(code, api_externa.error(
+                str(res.get("detail") or res.get("error") or "Error del gateway."),
+                "rate_limit_error" if code == 429 else "api_error"))
+        return self._json(200, api_externa.a_formato_openai(res))
+
     def do_POST(self):  # noqa: N802
         ruta = self._ruta()
         if ruta == "/login":
@@ -479,6 +511,12 @@ class Handler(BaseHTTPRequestHandler):
             sesion.fallo(u)
             time.sleep(0.5)
             return self._html(401, _pagina_login("Usuario o clave incorrectos."))
+        # --- API externa: clave propia, NO cookie de sesion. Va ANTES del muro de la cookie
+        # porque quien la usa no tiene navegador ni login; y va DESPUES del /login para que la
+        # pagina de entrada siga siendo lo primero. Lo que la hace defendible —cerrada sin clave,
+        # comparacion de tiempo constante, identidad propia— vive en src/canales/api_externa.py.
+        if ruta in api_externa.RUTAS:
+            return self._api_externa()
         usuario = _usuario_sesion(self.headers)
         if not usuario:
             if ruta.startswith("/api/"):

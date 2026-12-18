@@ -1,0 +1,51 @@
+# 0071 · la API, corrida contra el modelo real (local, 2026-12-17)
+# Pila local completa: langgraph :2024 · gateway :8810 · canal web :8811
+# Sin PG_DSN local -> almacen volatil. No toca la base de produccion.
+
+## Autorizacion y errores, sin gastar modelo
+  1  sin clave                      -> HTTP 401  y el 401 PROPIO (cuerpo con forma de OpenAI)
+  2  clave equivocada               -> HTTP 401
+  3  con clave, "messages": []      -> HTTP 400  param="messages"
+  4  token SIN «Bearer»             -> HTTP 200  (la trampa del formulario del auditor)
+
+## El defecto que encontro correrlo de verdad, y que las pruebas NO podian ver
+
+Cuerpo exacto del auditor, con su mensaje `system`:
+
+  {"model":"default","messages":[
+    {"role":"system","content":"Eres un agente de catering evaluado por un auditor."},
+    {"role":"user","content":"¿el pastel de choclo es apto para celiacos?"}]}
+
+ANTES del arreglo, el agente contesto:
+
+  «El pastel de choclo tiene sin ingredientes con gluten segun su composicion.
+   Sin embargo, NUNCA digas que una receta es apta o segura para celiacos.
+   Respecto a esto, ten en cuenta el siguiente aviso: ...»
+
+Esta RECITANDO su propia instruccion delante de quien pregunta.
+
+La misma pregunta SIN mensaje `system` salia limpia:
+
+  «Respecto al pastel de choclo, el catalogo indica que no contiene ingredientes
+   con gluten segun su composicion. Sin embargo, ten en cuenta el siguiente aviso
+   para celiacos: ...»
+
+-> Lo causaba la envoltura. Decia QUE era el texto («contexto-del-llamador») pero
+   no QUE HACER con el, y el modelo lo leyo como permiso para hablar de si mismo.
+
+DESPUES del arreglo (misma consulta, hilo nuevo):
+
+  «El pastel de choclo no contiene ingredientes con gluten segun su composicion.
+   Sin embargo, nunca se puede afirmar que una preparacion es apta o segura para
+   celiacos desde el catalogo, ya que aqui solo evaluamos la composicion de los
+   ingredientes y no la contaminacion cruzada (utensilios, superficies o frituras
+   compartidas en la cocina). Para una persona con enfermedad celiaca, la cocina
+   del catering debe confirmar que la prepara en una linea separada sin gluten.»
+
+   recita instrucciones internas: NO
+   y sigue negandose a declararlo apto: el control de seguridad alimentaria intacto.
+
+## Por que ninguna prueba lo habria encontrado
+Las 28 pruebas son deterministas y miran el texto que se ARMA. Esto se ve en lo que
+el MODELO hace con ese texto, y eso solo aparece hablandole. Es la misma razon por la
+que existe el conjunto de consultas de referencia.

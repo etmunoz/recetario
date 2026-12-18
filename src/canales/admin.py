@@ -372,7 +372,8 @@ def _config(usuario: str, csrf: str, msg: str = "") -> bytes:
     campos = ""
     etiquetas = {"GOOGLE_API_KEY": "Clave de Gemini", "API_KEY": "API_KEY del gateway",
                  "SMTP_PASS": "Clave del buzón de correo", "REDIS_URL": "URL de Redis (RAG, futuro)",
-                 "RAG_BACKEND": "Backend del RAG (local|redis)", "REDIS_INDEX": "Índice del RAG"}
+                 "RAG_BACKEND": "Backend del RAG (local|redis)", "REDIS_INDEX": "Índice del RAG",
+                 "CLAVE_API_EXTERNA": "Clave de la API externa /api/chat (vacía = cerrada)"}
     for clave in ajustes.PERMITIDAS:
         en_entorno = bool(os.environ.get(clave))
         donde = ('<span class=chip>definida en el entorno (tiene prioridad)</span>' if en_entorno

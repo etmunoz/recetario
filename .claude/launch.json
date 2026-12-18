@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "recetario-langgraph",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "langgraph", "dev", "--no-browser", "--host", "127.0.0.1", "--port", "2024"],
+      "port": 2024
+    },
+    {
+      "name": "recetario-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "uvicorn", "src.api.app:app", "--host", "127.0.0.1", "--port", "8810"],
+      "port": 8810
+    },
+    {
+      "name": "recetario-web",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "src/canales/web.py"],
+      "port": 8811
+    },
+    {
+      "name": "recetario-monitor",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "src/canales/monitor.py"],
+      "port": 8812
+    },
+    {
+      "name": "recetario-admin",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "src/canales/admin.py"],
+      "port": 8813
+    }
+  ]
+}

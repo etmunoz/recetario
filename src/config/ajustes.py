@@ -28,7 +28,8 @@ load_dotenv()
 
 _TZ = ZoneInfo("America/Santiago")
 
-PERMITIDAS = ("GOOGLE_API_KEY", "API_KEY", "SMTP_PASS", "REDIS_URL", "RAG_BACKEND", "REDIS_INDEX")
+PERMITIDAS = ("GOOGLE_API_KEY", "API_KEY", "SMTP_PASS", "REDIS_URL", "RAG_BACKEND", "REDIS_INDEX",
+              "CLAVE_API_EXTERNA")
 
 
 def _ddl(idcol: str) -> list[str]:  # noqa: ARG001 - esta tabla no lleva id autoincremental
