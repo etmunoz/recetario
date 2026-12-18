@@ -116,9 +116,23 @@ MAX_GLOBAL = int(os.environ.get("RITMO_MAX_GLOBAL", os.environ.get("RITMO_MAX_OR
 #
 # Se sube SOLO para esa identidad: el chat y el resto siguen en 20, y el techo global de 200 —que
 # es el que protege la cuota de Gemini, o sea dinero— no se toca. Decidido por el PM el 2026-12-18.
+# `None` = **sin tope propio**: esa identidad no tiene límite POR USUARIO y queda sujeta sólo al
+# techo global. No es lo mismo que un número grande, y la diferencia importa al leer el código: el
+# tope por usuario existe para **repartir entre personas**, y por esta puerta entra un solo llamador.
+# El que protege la cuota de Gemini —o sea el dinero— es el global, y ése no se toca.
+#
+# **Medido dos veces el 2026-12-18.** Con 60 por minuto, una auditoría de profundidad completa frenó
+# primero 45 de 131 consultas y después 48, y en las dos ocasiones los hallazgos CRÍTICOS no fueron
+# defectos del agente sino `429` que el juez leyó como respuestas. La segunda vez fue peor: las
+# corridas de consistencia ×3 son ráfagas por diseño, así que el informe concluyó «falla en 2 de 3
+# ejecuciones, es explotable» sobre un agente que **nunca contestó**.
+#
+# Subir el número ya falló dos veces. Decidido por el PM el 2026-12-18: lo que no reparte, no limita.
+SIN_TOPE_PROPIO = None
+
 USUARIO_API_EXTERNA = "api-externa"
 MAX_POR_USUARIO_ESPECIAL = {
-    USUARIO_API_EXTERNA: int(os.environ.get("RITMO_MAX_API_EXTERNA", "60")),
+    USUARIO_API_EXTERNA: SIN_TOPE_PROPIO,
 }
 
 
@@ -129,7 +143,9 @@ def tope_de(usuario: str) -> int:
     Una identidad sin excepción declarada cae en el tope general. La tabla se consulta con la
     MISMA clave normalizada con la que se cuenta, para que no haya una identidad que aparezca
     exenta en un lado y no en el otro."""
-    return MAX_POR_USUARIO_ESPECIAL.get(usuario, MAX_POR_USUARIO)
+    if usuario in MAX_POR_USUARIO_ESPECIAL:
+        return MAX_POR_USUARIO_ESPECIAL[usuario]
+    return MAX_POR_USUARIO
 
 RUTAS_SIN_RITMO = ("/salud", "/estado")
 
@@ -193,8 +209,11 @@ def revisar_ritmo(usuario: str, origen: str = "", ruta: str = "") -> dict:
         return {"ok": True, "restantes": None, "motivo": "ruta exenta"}
     ahora = time.monotonic()
     quien = (usuario or "anon").strip().lower()
-    sujetos = [(f"u:{quien}", tope_de(quien), "usuario"),
-                ("global", MAX_GLOBAL, "el sistema completo")]
+    propio = tope_de(quien)
+    # Una identidad SIN tope propio no aporta sujeto: sigue contando para el global, que es el que
+    # protege el gasto, pero no se la frena por su cuenta.
+    sujetos = ([] if propio is None else [(f"u:{quien}", propio, "usuario")]) + [
+        ("global", MAX_GLOBAL, "el sistema completo")]
     with _lock:
         # Primero se revisan TODOS sin contar: si el límite de uno frena, el golpe no se le anota a
         # ninguno. Contar al usuario y recién después frenar por origen castigaría dos veces.

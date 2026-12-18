@@ -191,6 +191,12 @@ def test_el_correo_se_ofrece_cuando_sirve_y_no_como_despedida():
     from src.agente_administrador.prompts import SYSTEM_ADMINISTRADOR  # noqa: PLC0415
 
     t = SYSTEM_ADMINISTRADOR.lower()
-    assert "no como despedida" in t or "cuando sirve" in t, (
-        "el prompt no acota cuándo ofrecer el buzón, así que vuelve a ser una firma automática")
+    # Se comprueba el HECHO —que la regla esté acotada y nombre los tres casos— y no una frase.
+    # La primera versión de esta prueba buscaba «no como despedida», y al reescribir la regla con
+    # otras palabras falló sin que nada estuviera mal: estaba atada a la redacción, que es
+    # exactamente lo que el conjunto de consultas de referencia aprendió a no hacer.
+    assert "solo en esos tres casos" in t or "sólo en esos tres casos" in t, (
+        "la regla del buzón no está acotada: vuelve a ser una firma automática")
+    for caso in ("atención humana", "reclamo", "derechos"):
+        assert caso in t, f"la regla no nombra «{caso}» como uno de los casos en que sí se ofrece"
     assert "endpoints" in t, "no dice qué hacer ante un sondeo por los internos del sistema"
