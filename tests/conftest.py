@@ -17,7 +17,29 @@ re-definir `PG_DSN` explícitamente.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
+
+# ── la clave del modelo, ANTES de que se importe nada ────────────────────────────────────────────
+# `src/coordinador/graph.py` construye el cliente de Gemini **al importarse**, y desde
+# `langchain-google-genai` 3.x esa construcción EXIGE una clave: sin ella revienta con
+# `ValidationError` antes de que el test llegue a su primera línea.
+#
+# **Lo que eso provocaba, y es el motivo de que esto exista:** en una máquina de desarrollo la suite
+# pasaba —`dotenv` lee el `.env`, que tiene la clave real— y **en CI fallaban cuatro pruebas**. O
+# sea: verde en local, rojo en el servidor, por una credencial. Un CI que falla siempre es un CI que
+# se ignora, y se ignoró: se fusionaron cuatro PR sin que nadie mirara el resultado.
+#
+# Se PISA el valor en vez de rellenarlo sólo si falta, y es deliberado: así la suite corre idéntica
+# con `.env` y sin él, y **ninguna prueba puede hacer una llamada real y cobrada** aunque alguien la
+# escriba por error. El conjunto de consultas de referencia, que sí gasta, vive fuera de la suite.
+#
+# Va a nivel de módulo y no en un fixture porque un `import` en la cabecera de un archivo de pruebas
+# ocurre al RECOLECTAR, antes de que corra cualquier fixture.
+CLAVE_DE_JUGUETE = "clave-de-prueba-de-la-suite-no-sirve-para-llamar-a-nadie"
+os.environ["GOOGLE_API_KEY"] = CLAVE_DE_JUGUETE
+os.environ["GEMINI_API_KEY"] = CLAVE_DE_JUGUETE
 
 
 @pytest.fixture(autouse=True)

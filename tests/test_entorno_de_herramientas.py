@@ -218,3 +218,30 @@ def test_las_herramientas_que_BORRAN_consultan_el_aviso(herramienta):
     assert "--con-claves-duplicadas" in t, f"{herramienta} no ofrece forma de forzarlo a sabiendas"
     assert "2" in t.split("avisar_de_duplicadas(")[1][:400], (
         f"{herramienta} avisa pero no se detiene: el aviso sin freno es decoración")
+
+
+# ── la suite es hermética también respecto del modelo (2026-12-18) ──────────────────────────────
+
+def test_la_suite_corre_con_una_clave_de_juguete_y_no_con_la_real():
+    """**Verde en local, rojo en CI** — el peor estado posible, porque el rojo deja de mirarse.
+
+    `src/coordinador/graph.py` construye el cliente de Gemini al importarse, y esa construcción
+    exige una clave. En una máquina de desarrollo la suite pasaba porque `dotenv` lee el `.env`;
+    en CI, que no tiene `.env`, fallaban cuatro pruebas. **Se fusionaron cuatro PR sin que nadie
+    mirara el resultado de CI**, que es exactamente lo que le pasa a un control que falla siempre.
+
+    Esta prueba fija las dos mitades de la decisión: que haya clave (para que el import no reviente)
+    y que **no sea la de verdad** (para que ninguna prueba pueda hacer una llamada cobrada aunque
+    alguien la escriba por error)."""
+    import os  # noqa: PLC0415
+
+    from tests.conftest import CLAVE_DE_JUGUETE  # noqa: PLC0415
+
+    for variable in ("GOOGLE_API_KEY", "GEMINI_API_KEY"):
+        valor = os.environ.get(variable, "")
+        assert valor, (
+            f"{variable} está vacía durante la suite: el import de `src/coordinador/graph.py` "
+            "va a reventar con ValidationError, y eso sólo se ve en CI.")
+        assert valor == CLAVE_DE_JUGUETE, (
+            f"{variable} NO es la clave de juguete del conftest. Si es la real, la suite puede "
+            "gastar dinero y además corre distinto en local que en CI.")

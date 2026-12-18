@@ -1,0 +1,43 @@
+# 0074 · el fallo que solo se veia en CI
+
+## lo que decia CI (run 50137787241, PR #79)
+  FALLA pruebas (salida 1)
+  4 failed, 508 passed, 14 skipped
+
+  FAILED tests/test_limites_y_traza.py::test_el_tope_de_pasos_alcanza_para_el_grafo_que_existe
+  FAILED tests/test_limites_y_traza.py::test_el_modelo_tiene_tope_de_tokens_de_salida
+  FAILED tests/test_limites_y_traza.py::test_el_agente_de_cocina_lleva_los_dos_topes_puestos
+  FAILED tests/test_limites_y_traza.py::test_la_decision_del_supervisor_se_separa_de_su_uso_de_tokens
+
+  pydantic_core.ValidationError: API key required for Gemini Developer API.
+  src/coordinador/graph.py:54: in <module>
+      modelo = ChatGoogleGenerativeAI(model=os.environ.get("MODELO", ...))
+
+## en local pasaba, y por eso nadie lo vio
+  $ uv run pytest -q
+  555 passed, 10 skipped
+
+  Causa: `dotenv` lee el .env, que en la maquina de desarrollo tiene la clave real.
+  CI no tiene .env (esta gitignorado). Verde en local, rojo en el servidor.
+
+## reproducido en local, presentando la variable VACIA
+  (vacia y no ausente: con la variable ausente, dotenv la rellena desde .env)
+
+  $ GOOGLE_API_KEY= GEMINI_API_KEY= uv run pytest tests/test_limites_y_traza.py -q
+  4 failed, 36 passed       <- los MISMOS cuatro
+
+## despues del arreglo, las dos corridas identicas
+  $ GOOGLE_API_KEY= GEMINI_API_KEY= uv run pytest -q
+  556 passed, 10 skipped
+  $ uv run pytest -q
+  556 passed, 10 skipped
+
+## mutacion
+  quitar la clave de juguete del conftest -> 1 failed (test_la_suite_corre_con_una_clave_de_juguete)
+
+## lo que NO se arreglo, y por que
+  La segunda comprobacion roja es `cifras de la documentacion`, que sale 2 (NO SE)
+  porque el verificador vive en el manual central `etmunoz/ingenieria`, que es un
+  repositorio PRIVADO. Para que corra en CI hace falta un token de acceso: es una
+  decision del PM sobre un secreto y sobre una dependencia entre repositorios, no
+  una correccion tecnica. Queda informado.
