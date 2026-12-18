@@ -117,6 +117,23 @@ Para adelantarla a mano hay dos vías. La de la pantalla está más abajo; por l
 **Sin `--aplicar` no borra nada**, y lo dice en la salida. Una herramienta que borra por omisión no se
 puede usar para mirar.
 
+## Por qué es lícito tratar estos datos, y cómo se comprueba quién pide
+
+**Base de licitud: ejecución de un contrato.** El tratamiento se apoya en el **contrato de adhesión**
+que el cliente de catering acepta al suscribirse a la plataforma. No es consentimiento suelto ni
+interés legítimo: **lo que se guarda es lo necesario para prestar el servicio contratado**, y eso es
+lo que fija el límite de la minimización — no una preferencia de diseño.
+
+**Verificación de identidad: antes de ejecutar nada, y fuera de la aplicación.** Quien ejerce un
+derecho acredita su identidad ante el Delegado de Protección de Datos por un procedimiento **externo
+al sistema**; recién después un administrador ejecuta la operación desde la pestaña **Datos**.
+
+> **Por qué fuera y no dentro.** Una sesión abierta acredita que alguien es *un usuario*, no que sea
+> **el titular de los datos que pide borrar**. Y el borrado se lleva la traza de auditoría: es
+> irreversible. Un paso humano, antes de tocar nada, es lo que impide que una suplantación destruya
+> los datos de otra persona — y es más barato que cualquier mecanismo que pudiéramos construir
+> adentro.
+
 ## Quién responde por esto: el Delegado de Protección de Datos
 
 **Ezequiel Muñoz** · `ezequiel@etmk.cl`
