@@ -3,7 +3,7 @@
 # Objetivo: Sesiones de los canales web: mismo login (usuarios.py) y mismas reglas en chat, monitor y administrador.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261129 1810
-# Última modificación: 20261129 1810
+# Última modificación: 20261219 2305
 # --8<-- fin-encabezado-grupo
 
 """Sesiones compartidas por los canales web del recetario.
@@ -23,8 +23,13 @@ Cada canal usa su propia cookie (`COOKIE_*`) para que cerrar sesión en uno no c
 """
 from __future__ import annotations
 
+import os
 import secrets
 import time
+from urllib.parse import urlsplit
+
+from src.canales import portal
+from src.config import usuarios
 
 TTL = 8 * 3600          # caducidad de la sesión
 MAX_FALLOS = 6          # intentos fallidos...
@@ -69,6 +74,22 @@ CSP = ("default-src 'self'; "
        f"font-src 'self' {_ARCHIVOS_DE_FUENTE}; "
        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
        "form-action 'self'")
+
+
+def _destinos_de_formulario() -> str:
+    """`form-action 'self'` NO gobierna solo a dónde se envía un formulario: Chrome y Safari la aplican
+    también a la REDIRECCIÓN que sigue al envío. Salir manda al portal, que es otro sitio; sin su origen
+    aquí, el navegador bloquea esa vuelta en silencio y la página se queda con la sesión ya cerrada.
+    curl no aplica CSP: así se perdió una noche en presupuesto (20-12-2026). Solo el origen —esquema y
+    host— y solo si hay portal configurado: un clon sin portal no abre nada."""
+    destinos = "'self'"
+    trozos = urlsplit(portal.web())
+    if trozos.scheme and trozos.netloc:
+        destinos += f" {trozos.scheme}://{trozos.netloc}"
+    return destinos
+
+
+CSP = CSP.replace("form-action 'self'", f"form-action {_destinos_de_formulario()}")
 
 CABECERAS_DE_SEGURIDAD = (
     ("X-Frame-Options", "DENY"),
@@ -142,3 +163,46 @@ def cookie(nombre: str, token: str) -> str:
     HttpOnly (no la lee el JavaScript), SameSite=Lax (no viaja en peticiones de otros sitios)
     y Secure (solo por HTTPS; los tres sitios van tras el proxy con SSL)."""
     return f"{nombre}={token}; Path=/; HttpOnly; SameSite=Lax; Secure"
+
+
+# ── La segunda puerta: el portal de acceso ──────────────────────────────────────────────────────
+# El portal da fe de quién es; la sesión que se abre es SIEMPRE la de la cuenta de aquí con ese nombre.
+# Si no existe aquí, no se abre ninguna: el portal no reparte cuentas. Lo pidió Ezequiel el 19-12-2026.
+
+COOKIE_ORIGEN = "recorigen"
+
+
+def autenticar(canal: str, usuario: str, clave: str) -> bool:
+    """Objetivo: True si la clave sirve aquí o, si no, si el portal dice que sí para una cuenta que SÍ
+    existe aquí. Primero la puerta de siempre —al revés, una caída del portal le sumaría su espera a
+    todos los ingresos locales— y el portal solo para cuentas locales. Un fallo por esta vía cuenta
+    igual para el freno (lo cuenta quien llama, con `fallo()`)."""
+    if usuarios.verificar(usuario, clave):
+        return True
+    return bool(usuario) and usuarios.existe(usuario) and portal.preguntar(canal, usuario, clave) is not None
+
+
+def entrar_con_vale(canal: str, vale: str) -> str | None:
+    """Objetivo: canjear el vale del portal y devolver el usuario si tiene cuenta aquí. Salida: str|None."""
+    quien = portal.canjear(canal, vale)
+    if quien is None:
+        return None
+    return quien["usuario"] if usuarios.existe(quien["usuario"]) else None
+
+
+def cookie_origen() -> str:
+    """La marca de que esta sesión vino del portal. Misma protección que la de sesión."""
+    return f"{COOKIE_ORIGEN}=portal; Path=/; HttpOnly; SameSite=Lax; Secure"
+
+
+def borrar_origen() -> str:
+    return f"{COOKIE_ORIGEN}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"
+
+
+def vuelve_al_portal(cabecera: str | None) -> str | None:
+    """Objetivo: a dónde mandar al salir. La dirección del portal si se vino de allá y hay PORTAL_WEB;
+    None para que el canal use su destino de siempre. Sin PORTAL_WEB, salir es como siempre."""
+    for parte in (cabecera or "").split(";"):
+        if "=" in parte and parte.strip().split("=", 1)[0] == COOKIE_ORIGEN:
+            return portal.web() or None
+    return None

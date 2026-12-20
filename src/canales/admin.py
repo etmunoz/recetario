@@ -3,7 +3,7 @@
 # Objetivo: Sitio de administración (:8813): CRUD del catálogo paramétrico y claves por web, solo para admins.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261129 1700
-# Última modificación: 20261203 0330
+# Última modificación: 20261219 2305
 # --8<-- fin-encabezado-grupo
 
 """Sitio de administración — `administradorrecetario.etmk.cl` (proxy a 127.0.0.1:8813).
@@ -787,11 +787,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _redirect(self, destino: str, cookie: str | None = None):
+    def _redirect(self, destino: str, cookie=None):  # noqa: ANN001 - str o lista de str
         self.send_response(303)
         self.send_header("Location", destino)
-        if cookie:
-            self.send_header("Set-Cookie", cookie)
+        for galleta in ([cookie] if isinstance(cookie, str) else (cookie or [])):
+            self.send_header("Set-Cookie", galleta)
         self.end_headers()
 
     def _form(self) -> dict:
@@ -812,7 +812,9 @@ class Handler(BaseHTTPRequestHandler):
         if ruta == "/salud":
             return self._html(200, b'{"estado":"ok"}')
         if ruta == "/salir":
-            return self._redirect("/", cookie=sesion.cerrar(self.headers.get("Cookie"), sesion.COOKIE_ADMIN))
+            cab = self.headers.get("Cookie")
+            return self._redirect(sesion.vuelve_al_portal(cab) or "/",
+                                  cookie=[sesion.cerrar(cab, sesion.COOKIE_ADMIN), sesion.borrar_origen()])
         ses = sesion.de_cookie(self.headers.get("Cookie"), sesion.COOKIE_ADMIN)
         if not ses:
             return self._html(200, _login())
@@ -840,12 +842,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802, C901
         ruta = urlparse(self.path).path
+        if ruta == "/entrar-portal":
+            usuario = sesion.entrar_con_vale("admin", self._form().get("vale") or "")
+            if not usuario:
+                return self._html(401, _login("El enlace del portal ya no sirve. Vuelve a intentarlo desde el portal."))
+            if usuarios.debe_cambiar(usuario):
+                return self._html(200, _login(
+                    "Primero define tu clave definitiva en recetario.etmk.cl y vuelve a entrar aquí."))
+            es_admin = usuarios.es_admin(usuario)
+            tok = sesion.abrir(usuario, admin=es_admin)
+            self._evento(usuario, "admin: ingreso desde el portal" + ("" if es_admin else " (sin rol admin)"))
+            return self._redirect("/", cookie=[sesion.cookie(sesion.COOKIE_ADMIN, tok), sesion.cookie_origen()])
         if ruta == "/login":
             f = self._form()
             usuario, clave = (f.get("usuario") or "").strip(), f.get("clave") or ""
             if sesion.throttled(usuario):
                 return self._html(429, _login("Demasiados intentos. Espera unos minutos."))
-            if not usuarios.verificar(usuario, clave):
+            if not sesion.autenticar("admin", usuario, clave):
                 sesion.fallo(usuario)
                 self._evento(usuario or "?", "admin: ingreso rechazado")
                 return self._html(401, _login("Usuario o clave incorrectos."))

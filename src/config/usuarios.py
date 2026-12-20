@@ -3,7 +3,7 @@
 # Objetivo: Usuarios del frontend en PostgreSQL: claves PBKDF2, cambio obligatorio al primer ingreso y reset por admin.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 2055
-# Última modificación: 20261129 1609
+# Última modificación: 20261219 2305
 # --8<-- fin-encabezado-grupo
 
 """Almacén de usuarios del frontend web (login con sesión), en **PostgreSQL**.
@@ -148,6 +148,12 @@ def verificar(usuario: str, clave: str) -> bool:
     if not r:
         return False
     return hmac.compare_digest(_hash(clave, r["salt"]), r["hash"])
+
+
+def existe(usuario: str) -> bool:
+    """Objetivo: True si hay una cuenta con ese usuario aquí. Lo necesita el portal: da fe de quién es,
+    pero la sesión que se abre es la de ESTA cuenta, y si no existe no se abre ninguna."""
+    return _leer(usuario) is not None
 
 
 def debe_cambiar(usuario: str) -> bool:

@@ -3,7 +3,7 @@
 # Objetivo: Frontend web (BFF): chat de texto y chat por VOZ (Etapa A); añade la API_KEY server-side.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1552
-# Última modificación: 20261130 2130
+# Última modificación: 20261219 2305
 # --8<-- fin-encabezado-grupo
 
 """Frontend web como BFF (Backend for Frontend), con la biblioteca estándar.
@@ -407,8 +407,8 @@ class Handler(BaseHTTPRequestHandler):
     def _redirect(self, to, cookie=None):
         self.send_response(302)
         self.send_header("Location", to)
-        if cookie:
-            self.send_header("Set-Cookie", cookie)
+        for galleta in ([cookie] if isinstance(cookie, str) else (cookie or [])):
+            self.send_header("Set-Cookie", galleta)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -447,7 +447,9 @@ class Handler(BaseHTTPRequestHandler):
                     memoria.registrar_evento(_ses["usuario"], "logout")
                 except Exception:  # noqa: BLE001
                     pass
-            return self._redirect("/login", cookie=sesion.cerrar(cabecera, sesion.COOKIE_CHAT))
+            # Quien vino del portal vuelve al portal; quien entró con su cuenta vuelve al login de aquí.
+            return self._redirect(sesion.vuelve_al_portal(cabecera) or "/login",
+                                  cookie=[sesion.cerrar(cabecera, sesion.COOKIE_CHAT), sesion.borrar_origen()])
         usuario = _usuario_sesion(self.headers)
         if not usuario:
             if ruta.startswith("/api/"):
@@ -506,13 +508,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         ruta = self._ruta()
+        if ruta == "/entrar-portal":
+            # Llega desde portal.etmk.cl con un vale de un solo uso. La sesión es la de la cuenta de AQUÍ.
+            u = sesion.entrar_con_vale("chat", self._form().get("vale", [""])[0])
+            if not u:
+                return self._html(401, _pagina_login("El enlace del portal ya no sirve. Vuelve a intentarlo desde el portal."))
+            try:
+                memoria.registrar_evento(u, "login desde el portal")
+            except Exception:  # noqa: BLE001
+                pass
+            tok = sesion.abrir(u, admin=usuarios.es_admin(u))
+            destino = "/cambiar-clave" if usuarios.debe_cambiar(u) else "/"
+            return self._redirect(destino, cookie=[sesion.cookie(sesion.COOKIE_CHAT, tok), sesion.cookie_origen()])
         if ruta == "/login":
             f = self._form()
             u = (f.get("usuario", [""])[0]).strip()
             p = f.get("clave", [""])[0]
             if sesion.throttled(u):
                 return self._html(429, _pagina_login("Demasiados intentos. Espera unos minutos."))
-            if usuarios.verificar(u, p):
+            if sesion.autenticar("chat", u, p):
                 try:
                     memoria.registrar_evento(u, "login")
                 except Exception:  # noqa: BLE001
