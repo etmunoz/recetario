@@ -3,7 +3,7 @@
 # Objetivo: Monitor/backoffice de operacion: accesos, despachos, destinatarios, historial y estado Gemini.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1629
-# Última modificación: 20261219 2305
+# Última modificación: 20261219 2325
 # --8<-- fin-encabezado-grupo
 
 """Monitor/backoffice de operación (stdlib http.server, login Basic Auth).
@@ -45,6 +45,7 @@ _ESTILO = """<style>
  form.cfg button{margin-top:14px;padding:10px 16px;border:0;border-radius:8px;background:#0b5;color:#fff;cursor:pointer}
  .aviso{background:#dff3e6;color:#0a6;padding:10px 12px;border-radius:8px;margin:10px 0}
  .nota{background:#fff8e1;color:#8a6d00;padding:10px 12px;border-radius:8px;margin:10px 0;font-size:13px}
+.cabecera{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.cabecera h1{margin:0}.salir{font-size:14px;color:#555;text-decoration:none;border:1px solid #ccc;border-radius:8px;padding:7px 12px}.salir:hover{color:#111;border-color:#888}
 </style>"""
 
 
@@ -128,7 +129,7 @@ def _pagina_panel() -> bytes:
     dest = memoria.listar_destinatarios(solo_activos=False)
     html = f"""<!doctype html><html lang=es><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Monitor &middot; Recetario</title>{_ESTILO}</head><body>
-<h1>Monitor de operacion &mdash; Recetario para Catering</h1>
+<div class=cabecera><h1>Monitor de operacion &mdash; Recetario para Catering</h1><a class=salir href="/salir">Salir</a></div>
 <p>&#9881; Las claves por web se administran en <a href="https://administradorrecetario.etmk.cl/config">el Administrador</a> (acceso por usuario con rol admin).</p>
 {_banner_gemini()}
 <div class=cards>
