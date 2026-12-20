@@ -3,7 +3,7 @@
 # Objetivo: Monitor/backoffice de operacion: accesos, despachos, destinatarios, historial y estado Gemini.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # Creación: 20261117 1629
-# Última modificación: 20261117 1852
+# Última modificación: 20261219 2305
 # --8<-- fin-encabezado-grupo
 
 """Monitor/backoffice de operación (stdlib http.server, login Basic Auth).
@@ -188,8 +188,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _redirect(self, destino, cookie=None):
         self.send_response(303); self.send_header("Location", destino)
-        if cookie:
-            self.send_header("Set-Cookie", cookie)
+        for galleta in ([cookie] if isinstance(cookie, str) else (cookie or [])):
+            self.send_header("Set-Cookie", galleta)
         self.end_headers()
 
     def do_GET(self):  # noqa: N802
@@ -197,22 +197,37 @@ class Handler(BaseHTTPRequestHandler):
         if ruta == "/salud":
             return self._html(200, b'{"estado":"ok"}')
         if ruta == "/salir":
-            return self._redirect("/", cookie=sesion.cerrar(self.headers.get("Cookie"),
-                                                            sesion.COOKIE_MONITOR))
+            cab = self.headers.get("Cookie")
+            return self._redirect(sesion.vuelve_al_portal(cab) or "/",
+                                  cookie=[sesion.cerrar(cab, sesion.COOKIE_MONITOR), sesion.borrar_origen()])
         if not sesion.de_cookie(self.headers.get("Cookie"), sesion.COOKIE_MONITOR):
             return self._html(200, _pagina_login())
         return self._html(200, _pagina_panel())
 
     def do_POST(self):  # noqa: N802
-        if urllib.parse.urlparse(self.path).path != "/login":
+        ruta = urllib.parse.urlparse(self.path).path
+        if ruta not in ("/login", "/entrar-portal"):
             return self._html(404, b"<p>no encontrado</p>")
         n = int(self.headers.get("Content-Length", "0") or 0)
         datos = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace")) if n else {}
+        if ruta == "/entrar-portal":
+            usuario = sesion.entrar_con_vale("monitor", datos.get("vale", [""])[0] or "")
+            if not usuario:
+                return self._html(401, _pagina_login("El enlace del portal ya no sirve. Vuelve a intentarlo desde el portal."))
+            if usuarios.debe_cambiar(usuario):
+                return self._html(200, _pagina_login(
+                    "Primero define tu clave definitiva en recetario.etmk.cl y vuelve a entrar aquí."))
+            tok = sesion.abrir(usuario, admin=usuarios.es_admin(usuario))
+            try:
+                memoria.registrar_evento(usuario, "monitor: ingreso desde el portal")
+            except Exception:  # noqa: BLE001
+                pass
+            return self._redirect("/", cookie=[sesion.cookie(sesion.COOKIE_MONITOR, tok), sesion.cookie_origen()])
         usuario = (datos.get("usuario", [""])[0] or "").strip()
         clave = datos.get("clave", [""])[0] or ""
         if sesion.throttled(usuario):
             return self._html(429, _pagina_login("Demasiados intentos. Espera unos minutos."))
-        if not usuarios.verificar(usuario, clave):
+        if not sesion.autenticar("monitor", usuario, clave):
             sesion.fallo(usuario)
             try:
                 memoria.registrar_evento(usuario or "?", "monitor: ingreso rechazado")
