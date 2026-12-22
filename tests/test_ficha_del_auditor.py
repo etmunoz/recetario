@@ -312,3 +312,84 @@ def test_el_resumen_de_gobierno_contesta_las_dos_que_faltaban():
         "el resumen no dice que el sistema declara ser una IA ante quien pregunta")
     assert "hablar con una persona" in g or "hablar con alguien" in g, (
         "el resumen no dice cómo se llega a una persona")
+
+
+# ── las cifras que la ficha afirma EN PROSA, contra el código ───────────────────────────────────
+# El verificador de cifras del manual central sólo mira las que declaran su comando al lado (el
+# Anexo D), y su lista blanca de programas es `git grep wc cut cat head echo printf`: sin Python no
+# puede contar lo que hay que EJECUTAR para contar. Por eso las cifras del catálogo y de las tablas
+# viven en prosa — y por eso envejecen sin que nada avise.
+#
+# Medido el 2026-12-22, en una revisión documental: la ficha decía «Once tablas no se purgan» y el
+# código declaraba doce, y decía «doce preguntas» de referencia cuando son diecinueve. Las dos
+# pasaron el verificador en verde, porque no las mira. Esto las ata al hecho.
+
+def _cifra_en_prosa(texto: str, patron: str) -> int:
+    """La cifra que la ficha afirma, leída de su propio texto. Falla si la frase ya no está: una
+    prueba que no encuentra qué comparar no puede dar verde."""
+    import re  # noqa: PLC0415
+
+    m = re.search(patron, texto, re.IGNORECASE)
+    assert m, f"la ficha ya no dice «{patron}»: si la frase cambió, esta prueba hay que actualizarla"
+    crudo = m.group(1).replace(".", "").strip()
+    palabras = {"una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
+                "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13,
+                "catorce": 14, "quince": 15, "dieciséis": 16, "diecisiete": 17}
+    return int(crudo) if crudo.isdigit() else palabras[crudo.lower()]
+
+
+def test_las_cifras_del_catalogo_coinciden_con_el_catalogo():
+    """76 recetas, 103 ingredientes, 7 categorías, 82 sinónimos y 15 composiciones: contra el
+    catálogo, no contra otro documento."""
+    from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+    texto = _ficha().read_text(encoding="utf-8")
+    esperado = {
+        r"(\d+) recetas en \d+ categor": len(bd_recetas.RECETAS),
+        r"recetas en (\d+) categor": len(set(bd_recetas.CATEGORIA_RECETA.values())),
+        r"(\d+) ingredientes · ": len(bd_recetas.CATALOGO),
+        r"(\d+) sin[óo]nimos": len(bd_recetas.SINONIMOS),
+        r"(\d+) relaciones de composici": len(bd_recetas.COMPONENTES),
+    }
+    for patron, real in esperado.items():
+        assert _cifra_en_prosa(texto, patron) == real, (
+            f"la ficha afirma {_cifra_en_prosa(texto, patron)} y el catálogo tiene {real} "
+            f"(patrón: {patron})")
+
+
+def test_la_cifra_de_tablas_sin_purga_coincide_con_la_politica():
+    """**El hallazgo que motivó esta prueba.** La ficha decía «Once tablas no se purgan» y
+    `SIN_PLAZO` declaraba doce: se agregó una tabla y la cifra quedó atrás."""
+    from src.memoria import retencion  # noqa: PLC0415
+
+    texto = _ficha().read_text(encoding="utf-8")
+    afirmado = _cifra_en_prosa(texto, r"(\w+) tablas no se purgan por antig")
+    assert afirmado == len(retencion.SIN_PLAZO), (
+        f"la ficha afirma {afirmado} tablas sin purga y la política declara {len(retencion.SIN_PLAZO)}")
+
+
+def test_la_cifra_del_conjunto_de_referencia_coincide_con_el_codigo():
+    """La otra del mismo día: decía «doce preguntas» y son diecinueve."""
+    from src.evaluacion import golden  # noqa: PLC0415
+
+    texto = _ficha().read_text(encoding="utf-8")
+    afirmado = _cifra_en_prosa(texto, r"Son \*\*(\d+) preguntas\*\*")
+    assert afirmado == len(golden.CASOS), (
+        f"la ficha afirma {afirmado} consultas de referencia y hay {len(golden.CASOS)}")
+
+
+def test_la_version_de_la_cabecera_es_la_del_titulo():
+    """**El hallazgo más visible, y el más fácil de dejar atrás.** La tabla de resumen decía
+    «0.2.4 · 17 de diciembre» con el título en v0.2.7: tres versiones sin actualizar, en lo primero
+    que lee quien evalúa el sistema desde fuera."""
+    import re  # noqa: PLC0415
+
+    ficha = _ficha()
+    texto = ficha.read_text(encoding="utf-8")
+    del_nombre = re.search(r"_v(\d+\.\d+\.\d+)\.md$", ficha.name).group(1)
+    del_titulo = re.search(r"^# Agente «[^»]+» v(\d+\.\d+\.\d+)", texto, re.MULTILINE)
+    de_la_tabla = re.search(r"\|\s*\*\*Versión y fecha\*\*\s*\|\s*(\d+\.\d+\.\d+)", texto)
+    assert del_titulo and de_la_tabla, "falta la versión en el título o en la tabla de resumen"
+    assert del_nombre == del_titulo.group(1) == de_la_tabla.group(1), (
+        f"la versión no coincide: archivo {del_nombre}, título {del_titulo.group(1)}, "
+        f"tabla de resumen {de_la_tabla.group(1)}")
