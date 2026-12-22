@@ -1,0 +1,28 @@
+Prueba del candado, 2026-12-22. Se abrió el PR #104 con una prueba que falla a propósito.
+
+Estado de los checks:
+  [4] comprobaciones=FAILURE  instalador-en-windows=SUCCESS
+
+Intento 1 — fusión normal:
+  $ gh pr merge 104 --merge
+  X Pull request etmunoz/recetario#104 is not mergeable: the base branch policy prohibits the merge.
+  To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+  To use administrator privileges to immediately merge the pull request, add the `--admin` flag.
+
+Intento 2 — forzando con privilegios de administrador, que es lo que NO debe funcionar:
+  $ gh pr merge 104 --merge --admin
+  GraphQL: Required status check "comprobaciones" is failing. (mergePullRequest)
+
+main después de los dos intentos:
+  b8b3b8b Merge pull request #103 from etmunoz/instalar-hooks-en-windows   (intacta)
+
+El PR se cerró y la rama se borró.
+
+Configuración leída del servidor tras aplicarla:
+  pr_obligatorio      : true
+  aprobaciones        : 0
+  rama_al_dia         : true
+  checks_obligatorios : ["comprobaciones", "instalador-en-windows"]
+  alcanza_admins      : true
+  force_push          : false
+  conversaciones      : true
