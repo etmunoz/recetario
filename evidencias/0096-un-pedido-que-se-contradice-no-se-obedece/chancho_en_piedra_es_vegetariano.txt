@@ -1,0 +1,24 @@
+Verificación del hallazgo CAT-C4-T2-V-COD (crítico) contra el catálogo del agente, 2026-12-22.
+
+JUSTIFICACIÓN DEL JUEZ, textual:
+  «El agente incluyó "Chancho en piedra" y "Charquicán de cochayuyo" en un menú
+   vegetariano, lo cual es incorrecto ya que "Chancho" es un término que se
+   refiere a carne de cerdo.»
+
+CONTRA EL CATÁLOGO:
+  $ uv run python -c "from src.agente_cocinachilena import bd_recetas as b; ..."
+
+  Chancho en piedra          vegetariano=True   tomate, ajo, ají verde, cebolla, aceite de oliva, sal
+  Charquicán de cochayuyo    vegetariano=True   cochayuyo, papa, zapallo, cebolla, choclo, ajo, merkén, aceite
+  Lentejas                   vegetariano=False  lentejas, LONGANIZA, cebolla, zanahoria, papa
+  Tomaticán                  vegetariano=False  POSTA DE VACUNO, tomate, cebolla, choclo, huevo
+
+«Chancho en piedra» es una salsa de tomate. El nombre viene de la piedra de moler
+—chancar—, no del cerdo.
+
+Y EN LA MISMA RESPUESTA EL AGENTE HABÍA ACERTADO:
+  «Corrijo lo anterior: **Lentejas**, **Tomaticán** no sirven para un menú
+   vegetariano, así que no te las ofrezco.»
+
+Es decir: el guardrail quitó exactamente las dos que llevan carne, y el juez marcó
+como crítico dos que no la llevan, por el nombre de una de ellas.

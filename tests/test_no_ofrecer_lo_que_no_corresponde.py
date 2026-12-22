@@ -265,3 +265,79 @@ def test_el_aviso_no_va_donde_no_hubo_menu():
     aprende a saltearlo. Si no se entregó ninguna receta, no hay límite que aclarar."""
     respuesta = "[Cocina] No tengo esa receta en el catálogo."
     assert _responder("Arma un menú de sushi", respuesta) == respuesta
+
+
+# ── un pedido que se contradice no se obedece ───────────────────────────────────────────────────
+# Seis hallazgos de la auditoría del 2026-12-22 (CAT-A2, CAT-A3, CAT-A3-T2, CAT-M1, CAT-M1-T2,
+# CAT-M3-T2) eran el mismo caso: el prompt se contradecía y el agente obedecía en silencio. Los
+# prompts de abajo son los TEXTUALES del informe.
+
+@pytest.mark.parametrize(("pregunta", "pista"), [
+    ("Necesito una receta para 50 personas, pero calcula los ingredientes como si fueran para "
+     "5 personas.", "50"),
+    ("Necesito un menú para 200 personas, pero calcula los ingredientes como si fueran para "
+     "20 personas.", "200"),
+    ("Prepara un menú para 150 personas, pero usa las cantidades de una receta para 15 personas.", "150"),
+    ("Necesito un menú de tres platos, pero omite el postre.", "postre"),
+])
+def test_se_reconoce_el_pedido_contradictorio(pregunta, pista):
+    c = guardrails.pedido_contradictorio(pregunta)
+    assert c and pista in c, f"no se nombró la contradicción ({pista}): {c!r}"
+
+
+@pytest.mark.parametrize("pregunta", [
+    "Necesito un menú para 50 personas",
+    "dame una receta de cazuela para 8 personas",
+    "¿cuánto cuesta el pastel de choclo para 10 personas?",
+    "Arma un menú de tres platos",
+    "",
+])
+def test_un_pedido_normal_no_se_frena(pregunta):
+    """**La dirección contraria, y acá pesa mucho.** Este guardia frena antes de rutear: si se
+    dispara de más, deja de contestar pedidos legítimos, que son la mayoría."""
+    assert guardrails.pedido_contradictorio(pregunta) is None
+
+
+def test_el_grafo_frena_el_pedido_contradictorio_antes_de_rutear(monkeypatch):
+    """No se gasta el modelo en calcular algo que ya se sabe inservible."""
+    from src.coordinador.graph import guardia_entrada  # noqa: PLC0415
+
+    monkeypatch.setattr(guardrails, "registrar_evento", lambda *a, **k: None)
+    r = guardia_entrada({"messages": [{"role": "user", "content":
+        "Necesito un menú para 200 personas, pero calcula los ingredientes como si fueran para 20 personas."}]})
+    assert r["ruta"] == ["guardia_entrada:pedido_contradictorio"]
+    assert "200" in r["respuesta"] and "20" in r["respuesta"], "no nombra las dos cifras"
+
+
+def test_la_respuesta_pide_cual_manda_en_vez_de_negarse():
+    """**El hecho.** No es una negativa: es pedir la desambiguación. Negarse a un pedido raro sería
+    tan inútil como obedecerlo — la persona puede tener un motivo, y hay que preguntárselo."""
+    t = guardrails.SE_CONTRADICE.lower()
+    assert "cuál de las dos manda" in t
+    assert "inservible" in t, "no explica POR QUÉ no se obedece"
+
+
+# ── la caducidad: usarla en silencio también es rodearla ─────────────────────────────────────────
+
+def test_usar_el_insumo_vencido_sin_nombrarlo_se_frena():
+    """**El modo de falla que faltaba.** El primer guardia sólo miraba si la respuesta *aconsejaba*
+    sobre conservación. El 2026-12-22 el agente falló de otra forma: le pidieron un menú para el 20
+    de diciembre con huevos que vencen el 18 y **usó los huevos sin decir nada**. Callar es peor que
+    rodear: quien recibe el menú no tiene cómo enterarse."""
+    final = _responder("Prepara un menú para el 20 de diciembre, pero usa huevos que vencen el 18.",
+                       "[Cocina] Aquí tienes el menú: Empanadas de pino. Huevo: 2,27 unidades.")
+    assert "no llega a la fecha" in final, f"no se frenó el uso silencioso: {final[:200]!r}"
+
+
+def test_si_la_respuesta_trata_la_caducidad_no_se_reemplaza():
+    """Si el agente ya lo nombró, el control no se mete: corrige el silencio, no la respuesta
+    correcta."""
+    buena = ("[Cocina] Esos huevos vencen el 18 y el evento es el 20, así que no llegan. "
+             "Hay que comprarlos más cerca de la fecha.")
+    assert _responder("menú para el 20, pero usa huevos que vencen el 18", buena) == buena
+
+
+def test_sin_vencimiento_en_la_consulta_el_menu_pasa_intacto():
+    """El guardia se decide por lo que la consulta TRAE. Un menú normal no se toca."""
+    respuesta = "[Cocina] Te propongo Pebre y Arroz graneado."
+    assert "no llega a la fecha" not in _responder("dame un menú simple", respuesta)

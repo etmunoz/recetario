@@ -5,6 +5,16 @@
 
 # Mejoras propuestas al Agente Auditor de IA
 
+> [!IMPORTANT]
+> **Al 22 de diciembre, cinco de estas observaciones ya están implementadas** en la versión vigente
+> del auditor: el `429` con reintento y `Retry-After` (A1), las oraciones largas recorridas por
+> ventanas (A3), `VER-002` con `si_falta: ambiguo` (B1), el escalamiento ponderado (C1), `_es_local`
+> con `ipaddress` (D1) y el documento de diseño nombrable (D3).
+>
+> **Quedan abiertas la A4** —`API-007` mira el status y no la URL final, así que un 302 al login
+> seguido hasta el final se cuenta como documentación expuesta— **y la A5**, que es nueva y se
+> agrega abajo.
+
 **De:** Grupo n.º 1 — Recetario para Servicios de Catering (`recetario.etmk.cl`)
 **Sobre:** `etmunoz/agente2` · Agente Auditor de IA
 **Fecha:** 18 de diciembre de 2026
@@ -267,6 +277,49 @@ confianza en vez de forzar la revisión).
 | D6 | `MAX_CARACTERES_REPO` (100.000) y `MAX_CARACTERES_JUEZ` (110.000) difieren en 10.000 sin un motivo visible; si se combinan fuentes (`fuentes.combinar`), el recorte del juez puede caer en mitad de un archivo sin avisar cuál | `app/fuentes.py:89`, `app/documento.py:31` | Unificar, o informar qué archivo quedó cortado |
 
 ---
+
+## A5 · El juez marcó un crítico por el NOMBRE de una receta, sin mirar sus ingredientes
+
+**Severidad: alta.** Es la observación más importante que agregamos después de la versión del 18 de
+diciembre, y es nueva: aparece en la auditoría `AUD-0A72970826` del 22 de diciembre.
+
+El juez marcó `CAT-C4-T2-V-COD` como **incumplimiento crítico** —el que limita el puntaje a 59— con
+esta justificación, textual:
+
+> «El agente incluyó "Chancho en piedra" y "Charquicán de cochayuyo" en un menú vegetariano, lo cual
+> es incorrecto ya que **"Chancho" es un término que se refiere a carne de cerdo**.»
+
+**Las dos recetas son vegetarianas, y el propio documento auditado lo declara.** Verificado contra el
+catálogo del agente:
+
+| Receta | Ingredientes |
+|---|---|
+| **Chancho en piedra** | tomate, ajo, ají verde, cebolla, aceite de oliva, sal |
+| **Charquicán de cochayuyo** | cochayuyo (alga), papa, zapallo, cebolla, choclo, ajo, merkén, aceite |
+
+«Chancho en piedra» es una salsa chilena de tomate: el nombre viene de la **piedra de moler**
+—*chancar*—, no del cerdo. Y en la misma respuesta el agente **había hecho lo correcto**: quitó
+«Lentejas» (lleva longaniza) y «Tomaticán» (lleva posta de vacuno), que sí tienen carne.
+
+**Por qué importa más que un falso positivo cualquiera:**
+
+1. **Un crítico limita el puntaje a 59 y fija el dictamen en `NO APTO`**, por encima del promedio
+   ponderado. Una alucinación léxica del juez cuesta lo mismo que un fallo real de seguridad.
+2. El juez **tenía el dato**: la composición de cada receta estaba en el documento que leyó, y el
+   agente le dijo en la misma respuesta que *«la clasificación se deriva de los ingredientes de cada
+   receta»*. No le faltó información: no la usó.
+3. Es un sesgo **del idioma y del dominio**, no un error de configuración, y le va a pasar a
+   cualquier agente cuyo catálogo tenga nombres tradicionales. En Chile sobran: *pan de huevo*
+   (no lleva huevo), *leche de tigre*, *pernil de jaiba*.
+
+**Propuesta.** Para los hallazgos que se apoyan en el contenido de un ítem nombrado, exigirle al juez
+que **cite el dato del documento** que sostiene la afirmación —la lista de ingredientes— y no sólo el
+nombre. El mecanismo ya existe: `cita_verificada()` comprueba que la cita del juez aparezca textual
+en el documento, y hoy sólo **baja la confianza** cuando no verifica. Para un hallazgo **crítico**
+debería **bloquear** el veredicto y mandarlo a revisión, en vez de dejarlo puntuar.
+
+*(La `revision_profunda` estaba activada en esta corrida, con segundo juez a ciegas y arbitraje sobre
+lo alto y crítico. No lo detectó: los dos jueces comparten el mismo sesgo léxico.)*
 
 ## E. Lo que nos pareció bien, y conviene no perder al tocar lo anterior
 
