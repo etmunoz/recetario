@@ -15,7 +15,8 @@
 # No hay forma de automatizarlo. Lo que si se puede es que la falta NO pase inadvertida:
 # deploy/deploy_local_a_vps.sh se niega a desplegar si los hooks no estan instalados.
 #
-# Uso:  bash tools/instalar_hooks.sh
+# Uso:  bash tools/instalar_hooks.sh          (Linux, macOS, o Git Bash en Windows)
+#       powershell -File tools\\instalar_hooks.ps1   (Windows, desde PowerShell)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 echo "Instalando los hooks en este clon ($(pwd))"
@@ -24,12 +25,24 @@ git config core.hooksPath .githooks
 echo "  ok  core.hooksPath = .githooks"
 
 # Python: el revisor de secretos necesita >=3.10. En este proyecto es el del venv.
-if [ -x .venv/bin/python ]; then
-    git config ingenieria.python "$(pwd)/.venv/bin/python"
-    echo "  ok  ingenieria.python = .venv/bin/python ($(.venv/bin/python -V 2>&1))"
+#
+# SE BUSCAN LAS DOS DISPOSICIONES, y no es cosmetico. En Linux y macOS el interprete del
+# entorno es .venv/bin/python; en Windows es .venv/Scripts/python.exe. Hasta el 2026-12-21
+# este script solo miraba la primera, asi que en Windows imprimia el aviso y dejaba
+# `ingenieria.python` SIN DECLARAR -- y ahi los alias de Python de la Microsoft Store estan
+# antes en el PATH y FALLAN al ejecutarse: las comprobaciones devuelven NO SE, no frenan, y
+# un push sin comprobar no se distingue de uno comprobado si nadie lee el aviso.
+PY=""
+for candidato in .venv/bin/python .venv/Scripts/python.exe; do
+    if [ -x "$candidato" ]; then PY="$candidato"; break; fi
+done
+if [ -n "$PY" ]; then
+    git config ingenieria.python "$(pwd)/$PY"
+    echo "  ok  ingenieria.python = $PY ($("$PY" -V 2>&1))"
 else
-    echo "  !!  no hay .venv/bin/python todavia. Crea el entorno y vuelve a correr esto,"
-    echo "      o el revisor de secretos quedara en NO SE y el commit se detendra."
+    echo "  !!  no encontre el interprete del entorno: ni .venv/bin/python (Linux/macOS) ni"
+    echo "      .venv/Scripts/python.exe (Windows). Crea el entorno con 'uv sync' y vuelve a"
+    echo "      correr esto, o el revisor de secretos quedara en NO SE y el commit se detendra."
 fi
 
 # Segundo motor del revisor de secretos: el del manual central (ruta de ESTA maquina).

@@ -159,3 +159,65 @@ jobs:
           if [ "$fallos" -ne 0 ]; then
             exit 1
           fi
+
+  # Windows es la unica plataforma donde no podemos probar el instalador a mano: nadie del grupo
+  # desarrolla ahi, y el agente tampoco tiene PowerShell. Asi que se ejecuta aqui, de verdad.
+  # ESTE TRABAJO HABRIA CAZADO EL BUG QUE LO MOTIVA: hasta el 2026-12-21 el instalador solo
+  # buscaba .venv/bin/python, que en Windows no existe --- el interprete esta en
+  # .venv/Scripts/python.exe --- asi que dejaba `ingenieria.python` sin declarar, y ahi los alias
+  # de Python de la Microsoft Store (que estan antes en el PATH y FALLAN al ejecutarse) dejaban las
+  # comprobaciones en NO SE: no frenaban, y un push sin comprobar no se distinguia de uno
+  # comprobado. Lo documentado como seguro se ejecuta igual.
+  instalador-en-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv y Python 3.13
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - name: Crear el entorno
+        run: uv sync --frozen
+
+      - name: Correr el instalador DESDE PowerShell, como lo correria una persona
+        shell: pwsh
+        run: ./tools/instalar_hooks.ps1
+
+      - name: Que haya declarado lo que tiene que declarar
+        shell: pwsh
+        run: |
+          $fallos = 0
+          function Comprobar($clave, $esperado) {
+            $valor = (& git config --get $clave)
+            if ([string]::IsNullOrWhiteSpace($valor)) {
+              Write-Host "::error::$clave quedo SIN DECLARAR"; $script:fallos++; return
+            }
+            if ($esperado -and $valor -ne $esperado) {
+              Write-Host "::error::$clave = '$valor', se esperaba '$esperado'"; $script:fallos++; return
+            }
+            Write-Host "ok  $clave = $valor"
+          }
+          Comprobar 'core.hooksPath' '.githooks'
+          Comprobar 'ingenieria.rutas-prohibidas' 'credenciales, logs, data'
+          Comprobar 'ingenieria.python' $null
+
+          # La clave del interprete no alcanza con existir: tiene que apuntar a un Python que
+          # CORRA. Un valor que no ejecuta deja las comprobaciones en NO SE, que es el modo de
+          # falla silencioso que este trabajo existe para impedir.
+          $py = (& git config --get 'ingenieria.python')
+          if (-not [string]::IsNullOrWhiteSpace($py)) {
+            if ($py -notmatch 'Scripts') {
+              Write-Host "::error::en Windows ingenieria.python deberia apuntar a .venv/Scripts/python.exe, y apunta a '$py'"
+              $fallos++
+            }
+            $version = (& $py -V 2>&1)
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::ingenieria.python ('$py') no se puede ejecutar: $version"; $fallos++
+            } else {
+              Write-Host "ok  el interprete declarado corre: $version"
+            }
+          }
+          if ($fallos -ne 0) { exit 1 }
+          Write-Host "El instalador de Windows dejo el clon configurado."

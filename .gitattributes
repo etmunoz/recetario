@@ -13,3 +13,6 @@
 *.xlsx binary
 *.png binary
 *.jpg binary
+
+# PowerShell en Windows: CRLF, que es la convencion de la plataforma a la que apunta.
+*.ps1 text eol=crlf
