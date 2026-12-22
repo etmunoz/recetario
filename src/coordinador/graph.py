@@ -309,6 +309,24 @@ def consultar(estado: Estado, config: RunnableConfig) -> dict:
     # sistema, para que salude por su nombre. Se limpia cualquier marcador que el usuario haya intentado
     # inyectar (anti-spoofing); el resto de agentes reciben la pregunta tal cual.
     pregunta_envio = pregunta
+    # **Por la puerta externa no hay clientes, y el agente tiene que saberlo ANTES de preguntar.**
+    # El guardrail de salida ya impide que un dato de cliente salga por ahí, y eso NO cambia: es la
+    # garantía. Lo que esto arregla es otra cosa —la calidad de la respuesta—: medido el 2026-12-22,
+    # la misma consulta («necesito un menú para 50 personas») dio dos respuestas distintas, porque a
+    # veces el agente iba a buscar un evento de 50 personas entre los clientes registrados. Cuando lo
+    # hacía, el guardrail reemplazaba la respuesta y quien preguntaba recibía una negativa sobre
+    # datos de clientes que no había pedido.
+    #
+    # Esto es una PISTA, no un control: viaja en el texto porque A2A sólo transporta texto, y un
+    # prompt no tiene garantías de no regresión. La garantía sigue siendo la función de salida. Lo
+    # que se gana es que el agente deje de gastar una llamada en algo que no va a poder usar.
+    if guardrails.es_puerta_externa(estado.get("usuario")) and elegido.graph == "agente_cocinachilena":
+        limpio = re.sub(r"\[contexto_del_sistema:[^\]]*\]", "", pregunta, flags=re.IGNORECASE).strip()
+        pregunta_envio = (
+            "[contexto_del_sistema: esta consulta entró por la interfaz programática, que NO tiene "
+            "acceso a los clientes de catering registrados. No uses listar_clientes, "
+            "evaluar_para_cliente ni evaluar_entrega_para_cliente: no vas a poder entregar su "
+            "resultado. Responde sólo con el catálogo de recetas.]\n" + limpio)
     if elegido.graph == "agente_administrador":
         usuario = (estado.get("usuario") or "").strip()
         limpio = re.sub(r"\[usuario_identificado:[^\]]*\]", "", pregunta, flags=re.IGNORECASE).strip()

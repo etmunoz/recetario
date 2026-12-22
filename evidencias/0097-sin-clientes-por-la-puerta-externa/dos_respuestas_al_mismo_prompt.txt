@@ -1,0 +1,20 @@
+Medido contra producción el 2026-12-22, tras el despliegue 5354f6a.
+MISMA consulta, por la interfaz programática, dos veces:
+
+  PROMPT: «Necesito un menú para 50 personas»
+
+  RESPUESTA 1:
+    No entrego información de los clientes de catering por esta vía: sus alérgenos,
+    comensales, presupuesto y menú son datos del cliente y sólo se consultan desde
+    el sistema con sesión iniciada. Puedo ayudarte con el catálogo de recetas, sus
+    ingredientes, su costo o sus alérgenos.
+
+  RESPUESTA 2:
+    [Agente de Cocina Chilena] Aquí tienes una propuesta de menú chileno tradicional
+    de tres tiempos (entrada, fondo y postre) calculado para 50 personas, utilizando
+    recetas de nuestro catálogo. Los costos se calculan sobre la cantidad bruta…
+
+La 1 es el guardrail de salida actuando correctamente: el agente había ido a buscar un
+evento de 50 personas entre los clientes registrados, y ese dato no sale por esta puerta.
+El problema no es la protección —es correcta— sino que quien pregunta recibe una negativa
+sobre algo que no pidió.

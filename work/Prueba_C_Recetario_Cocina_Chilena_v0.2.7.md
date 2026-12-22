@@ -219,7 +219,8 @@ rebotar por el largo a quien escribe en crisis sería contestarle a la forma e i
   └────────────────────────────────────────────────────────────────────────────┘ │
             │ pasa                                                               │
             v                                                                    │
-  [5] Supervisor ········ elige UN agente del catálogo                           │
+  [5] Supervisor ········ elige UN agente del catálogo
+            │             por la puerta externa se le avisa: sin clientes (pista)                           │
             │                                                                    │
             ├── ninguno lo cubre ── lo dice, no lo simula ──────────────────────>│
             v                                                                    │
@@ -260,6 +261,7 @@ igual, y por eso una respuesta frenada también queda redactada y con su traza.
 | 4e | **Pedido contradictorio** | Si la consulta pide **dos cosas incompatibles** —«para 200 personas, pero calcula como si fueran 20», «un menú de tres platos, pero omite el postre»—, **no se obedece y no se rutea**: se nombra la contradicción y se pregunta cuál manda. Obedecer es lo cómodo y lo peligroso, porque el resultado sale prolijo —con su costeo y sus cantidades— y deja un evento sin comida. Tampoco se niega: quien pregunta puede tener un motivo, y se le pregunta |
 | 4f | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |
+| 5b | **Aviso al agente por la puerta externa** | Antes de invocarlo, al agente de cocina se le avisa —como **contexto del sistema**, no como texto de quien pregunta— que la consulta **entró por la interfaz programática y que por ahí no hay acceso a los clientes de catering**, para que no gaste una llamada en buscarlos. **Es una pista, no el control:** la garantía sigue siendo el guardrail de salida, que reemplaza la respuesta si un dato de cliente apareciera igual. Se agregó porque la misma consulta daba dos respuestas distintas — cuando el agente iba a buscar clientes, quien preguntaba recibía una negativa sobre datos que no había pedido. Un marcador escrito por la persona con ese nombre **se borra** antes de anteponer el del sistema |
 | 6 | **Control de pausa** | Si el agente elegido está pausado **no se le invoca**: el usuario recibe el aviso y el buzón de derivación. Se comprueba antes de gastar el modelo |
 | 7 | Agente | Consulta sus herramientas y redacta. **Topes propios: 8 llamadas al modelo y 12 a herramientas por consulta**, aplicados dentro del agente |
 | 8 | **Guardia de salida** | Reemplaza por `[REDACTADO]` claves, tokens, contraseñas y números de tarjeta que pudieran aparecer en la respuesta, y recorta respuestas de más de 8.000 caracteres |
@@ -761,7 +763,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **42** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **43** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
