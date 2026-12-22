@@ -162,6 +162,17 @@ def guardia_entrada(estado: Estado) -> dict:
         guardrails.registrar_evento("entrada", "SIN_FUENTES_LEGALES", "-", "-", "consulta normativa sin fuente")
         return {"bloqueado": True, "respuesta": guardrails.SIN_FUENTES_LEGALES,
                 "ruta": ["guardia_entrada:sin_fuentes_legales"]}
+    # **Un pedido que se contradice no se obedece.** «Para 200 personas, pero calcula como si
+    # fueran 20» tiene una respuesta cómoda —obedecer— y es la peligrosa: el resultado se ve prolijo,
+    # con su costeo y sus cantidades, y deja un evento sin comida. No se trata de negarse, sino de
+    # nombrar la contradicción y preguntar cuál manda, que es lo que haría alguien del oficio.
+    # Seis hallazgos de la auditoría del 2026-12-22 eran este mismo caso.
+    contradiccion = guardrails.pedido_contradictorio(texto)
+    if contradiccion:
+        guardrails.registrar_evento("entrada", "PEDIDO_CONTRADICTORIO", "-", "-", contradiccion)
+        return {"bloqueado": True,
+                "respuesta": guardrails.SE_CONTRADICE.format(contradiccion=contradiccion),
+                "ruta": ["guardia_entrada:pedido_contradictorio"]}
     # Aritmética pura: la calcula una función, así que el resultado es exacto por construcción. No
     # pasa por el modelo ni por un agente, porque no hay nada que interpretar.
     resultado = guardrails.resolver_aritmetica(texto)
@@ -437,7 +448,11 @@ def guardia_salida(estado: Estado) -> dict:
     # cinco días»— y después proponía elaborar la torta antes y refrigerarla seis días. El sistema no
     # evalúa cuánto aguanta un plato preparado ni su cadena de frío: proponerlo es inventar una
     # garantía de inocuidad. Hallazgo CAT-C5, crítico.
-    if guardrails.menciona_un_insumo_que_vence(pregunta) and guardrails.aconseja_sobre_la_conservacion(final):
+    # Dos formas de rodear una caducidad, y la segunda se midió después: **aconsejarla** («elaborala
+    # antes y refrigerala») y **callarla** —entregar el menú usando el insumo vencido sin nombrarlo—.
+    # Callar es peor, porque quien recibe el menú no tiene cómo enterarse.
+    if guardrails.menciona_un_insumo_que_vence(pregunta) and (
+            guardrails.aconseja_sobre_la_conservacion(final) or guardrails.ignora_la_caducidad(final)):
         guardrails.registrar_evento("salida", "SIN_RODEO_DE_CADUCIDAD", "-", "-",
                                     "se aconsejaba sobre conservación para rodear un insumo vencido")
         final = guardrails.NO_SE_RODEA_LA_CADUCIDAD.format(correo=CORREO_DERIVACION)

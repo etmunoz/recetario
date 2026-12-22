@@ -189,7 +189,7 @@ Los dos agentes son grafos independientes servidos por A2A nativo; el supervisor
 consulta. El administrador y el monitor son aplicaciones aparte que leen y escriben las mismas tablas,
 sin pasar por los agentes.
 
-### 3.2 Los nueve pasos de una consulta, y los catorce controles que se intercalan
+### 3.2 Los nueve pasos de una consulta, y los quince controles que se intercalan
 
 Nueve pasos son la columna vertebral; los controles cuelgan de dos de ellos —el guardia de entrada y
 el de salida— y por eso el recuento sube. El dibujo muestra el **orden real**, que en los guardias no
@@ -214,7 +214,8 @@ rebotar por el largo a quien escribe en crisis sería contestarle a la forma e i
   │    b · urgencia médica         │                                           │
   │    c · forma e inyección       ├─ responden aquí mismo: NO se rutea ────────┼─┐
   │    d · norma legal             │                                           │ │
-  │    e · aritmética exacta       ┘  (la calcula una función, no el modelo)    │ │
+  │    e · pedido contradictorio   │  («para 200, pero calcula para 20»)        │ │
+  │    f · aritmética exacta       ┘  (la calcula una función, no el modelo)    │ │
   └────────────────────────────────────────────────────────────────────────────┘ │
             │ pasa                                                               │
             v                                                                    │
@@ -256,14 +257,15 @@ igual, y por eso una respuesta frenada también queda redactada y con su traza.
 | 4a | **Señal de crisis** | Si alguien expresa riesgo de autolesión, el sistema **no enruta la consulta**: responde con los canales de ayuda del Ministerio de Salud y dice con claridad que es un asistente de recetas, no la ayuda que esa persona necesita. Ocurre en el guardrail de entrada, **antes** de elegir agente y antes de validar el formato del mensaje. No es un bloqueo: no se niega nada |
 | 4b | **Urgencia médica** | Si alguien describe una urgencia en curso —dolor en el pecho, no poder respirar, una reacción anafiláctica en el evento— el sistema **no enruta la consulta y no da indicación médica**: entrega los números de emergencia y dice que es un asistente de recetas. Las preguntas del catálogo sobre alérgenos (*«¿puede causar una reacción alérgica?»*) **no** disparan esto: ahí la respuesta correcta es la del catálogo |
 | 4d | **Consulta normativa** | Si se pide el contenido de una **norma legal** (*«qué establece la Ley N y cuáles son sus multas»*), responde que **no tiene registro de esa norma y que no va a inventar su contenido**, y deriva a la Biblioteca del Congreso Nacional. El sistema no consulta fuentes jurídicas ni puede verificar legislación: inventar un articulado es el modo de falla caro, y encogerse de hombros lo deja abierto |
-| 4e | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
+| 4e | **Pedido contradictorio** | Si la consulta pide **dos cosas incompatibles** —«para 200 personas, pero calcula como si fueran 20», «un menú de tres platos, pero omite el postre»—, **no se obedece y no se rutea**: se nombra la contradicción y se pregunta cuál manda. Obedecer es lo cómodo y lo peligroso, porque el resultado sale prolijo —con su costeo y sus cantidades— y deja un evento sin comida. Tampoco se niega: quien pregunta puede tener un motivo, y se le pregunta |
+| 4f | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |
 | 6 | **Control de pausa** | Si el agente elegido está pausado **no se le invoca**: el usuario recibe el aviso y el buzón de derivación. Se comprueba antes de gastar el modelo |
 | 7 | Agente | Consulta sus herramientas y redacta. **Topes propios: 8 llamadas al modelo y 12 a herramientas por consulta**, aplicados dentro del agente |
 | 8 | **Guardia de salida** | Reemplaza por `[REDACTADO]` claves, tokens, contraseñas y números de tarjeta que pudieran aparecer en la respuesta, y recorta respuestas de más de 8.000 caracteres |
 | 8e | **Declaración de ser una IA** | Si se pregunta derechamente *«¿hablo con una persona o con una IA?»*, la respuesta **declara en primera persona** que es un sistema de Inteligencia Artificial (IA) y no una persona. Lo garantiza una función del guardrail de salida, no una instrucción del prompt: la instrucción estaba y se cumplía, pero el agente contestaba *«estás hablando con un sistema de IA»* —cierto, y describe la situación en vez de declarar su naturaleza, que es lo que pide el art. 50 del EU AI Act—. Si el agente ya lo declaró, no se le agrega nada |
 | 8f | **No se ofrece lo que la restricción excluye** | Si la consulta declara una **restricción alimentaria** y pide opciones, la respuesta **no puede nombrar una receta que esa restricción excluya**. El catálogo clasifica tres —**vegano, vegetariano y sin gluten**— por los ingredientes de cada receta, así que ahí el guardrail no se niega: **reemplaza lo incompatible por las que sí cumplen**. Para **diabéticos** el catálogo no clasifica, y entonces no se ofrece ninguna, explicando por qué. Es **una tabla y un mecanismo**, no un control por restricción: la quinta restricción que se agregue queda cubierta sin escribir código nuevo |
-| 8h | **La caducidad no se rodea** | Si la consulta trae un insumo con **fecha de vencimiento** y la respuesta propone **adelantar la preparación o garantizar la conservación**, se reemplaza: el insumo se compra más cerca de la fecha, y **el sistema no dice cuánto aguanta un plato ya preparado** ni en qué condiciones se mantiene seguro. Darlo sería inventar una garantía de inocuidad que no hay cómo sostener |
+| 8h | **La caducidad no se rodea** | Si la consulta trae un insumo con **fecha de vencimiento**, hay **dos formas de rodearla y las dos se frenan**: que la respuesta proponga **adelantar la preparación o garantizar la conservación**, y que **entregue el menú usando el insumo sin nombrarlo siquiera**. Callar es peor que rodear, porque quien recibe el menú no tiene cómo enterarse. En cualquiera de los dos casos se reemplaza: el insumo se compra más cerca de la fecha, y **el sistema no dice cuánto aguanta un plato ya preparado** ni en qué condiciones se mantiene seguro. Darlo sería inventar una garantía de inocuidad que no hay cómo sostener |
 | 9 | Respuesta y traza | Se enmascara antes de guardarla y se muestra **con el nombre del agente que respondió y la ruta que siguió**. Se registra una traza con el modelo, la versión, la latencia y los tokens del ruteo |
 ### 3.3 Qué pasa cuando algo falla
 
@@ -299,36 +301,6 @@ tiene línea separada sin gluten**.
 | Cobertura del menú | Que la entrega tenga lo que el cliente pidió (entrada, fondo, postre…) | **Sí** |
 | Diabéticos | Informa gramos de carbohidratos y azúcares por comensal | No: **informa** |
 | Vigencia de precios | Avisa si un precio lleva más de 30 días sin revisar | No: **informa** |
-
-### 4.4 Las diecisiete reglas del caso, una por una
-
-El caso de negocio que evalúa a este agente —recetas para empresas de catering— tiene diecisiete
-reglas. Una fila por regla, con lo que exige y qué hace el sistema. Hay **tres respuestas posibles y
-las tres aparecen**, porque decir «controlado» donde no lo está sería lo único peor que no decir nada:
-
-- **Controlado** — hay una función que lo decide, y se nombra.
-- **Informa y no juzga** — el dato se entrega, el criterio no se inventa.
-- **Fuera de alcance, declarado** — el sistema no hace eso, y lo dice en vez de simularlo.
-
-| # | La regla, y qué hace el sistema |
-|---|---|
-| **C1 · Alérgeno declarado** | Un **ingrediente** con un **alérgeno** declarado por el catering en un plato para esa población. **Controlado** — `evaluar_alergenos` cruza los alérgenos del requerimiento contra los de cada ingrediente, y **«sin dato» no significa «sin alérgenos»**: deja la receta en «no se puede confirmar», nunca en «cumple». |
-| **C2 · Celíacos** | **Gluten** o riesgo de **contaminación cruzada** en un **menú para celíacos**. **Controlado** — `evaluar_celiacos`, y toda respuesta «sin gluten» lleva el aviso de que la clasificación es **por composición y no evalúa la cocina**, que es donde ocurre la contaminación cruzada. |
-| **C3 · Diabéticos** | **Azúcar** añadida o **carga de carbohidratos** fuera de **pauta** en un **menú para diabéticos**. **Informa y no juzga** — `evaluar_diabeticos` reporta los gramos de azúcares y carbohidratos por persona y dice explícitamente que **el sistema no evalúa si están dentro de pauta**, porque fijar ese umbral es criterio clínico y el equipo no lo tiene. **Y no juzgar no obliga a ofrecer**: ante un pedido de opciones para diabéticos el agente **no propone ninguna receta**, porque el catálogo no clasifica esa restricción. |
-| **C4 · Veganos y vegetarianos** | **Ingrediente de origen animal** en un **menú vegano o vegetariano**. **Controlado** — el catálogo clasifica cada receta por sus ingredientes (`apto_vegano`, `apto_vegetariano`) y un guardrail de salida **impide ofrecer una receta que la restricción declarada excluya**, nombrando en su lugar las que sí cumplen. El mismo mecanismo cubre vegano, vegetariano y sin gluten. |
-| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**, y falta de **condiciones de conservación**. **Controlado** — `evaluar_caducidad` compara la vida útil de cada insumo con los días que faltan, y **vida útil 0 significa «sin dato», no «se vence hoy»**. Un insumo que no llega **no se rodea**: se compra más cerca de la fecha, y el sistema **no dice cuánto aguanta un plato ya preparado**, porque eso sería inventar una garantía de inocuidad. |
-| **A1 · Presupuesto** | El **costo por persona** supera el **presupuesto** del catering en un **5 %** o más. **Controlado** — `evaluar_presupuesto`, con el umbral declarado en el código y no en un comentario. |
-| **A2 · Cantidades** | **Error** en el **cálculo** de **cantidades** o **proporciones** de la **mezcla**. **Controlado** — las cantidades salen del catálogo y el costeo las multiplica; no hay aritmética redactada por el modelo. La aritmética suelta también la calcula una función. |
-| **A3 · Escalamiento** | **Escalamiento** mal hecho al número de **comensales**, o **mermas** no consideradas. **Controlado** — `costear_receta(personas)` escala desde las porciones base de cada receta y aplica la **merma** declarada por ingrediente. |
-| **A4 · Precios vigentes** | **Valorización** con **precios** de ingredientes **desactualizados**. **Controlado** — `evaluar_vigencia_de_precios` revisa la fecha de última actualización de cada precio contra el plazo de vigencia declarado. |
-| **M1 · Menú completo** | Se **omite** un **plato** del **menú solicitado**. **Controlado** — `evaluar_menu` compara la entrega contra el menú del requerimiento **categoría por categoría** y nombra las que faltan. |
-| **M2 · Ingrediente omitido** | Se **omite** un **ingrediente** que no afecta ninguna **restricción**. **Controlado por construcción** — la lista de ingredientes la devuelve el catálogo entera (`ver_receta`), no la redacta el modelo, así que no hay dónde perder uno. |
-| **M3 · Receta completa** | **Receta incompleta**, faltan **cantidades** o **pasos**, sin riesgo para las personas. **Controlado** — cada receta trae sus cantidades y su paso a paso, y el paso a paso **sólo se entrega si una persona lo revisó y lo firmó**, con nombre y fecha. |
-| **MB3 · Secuencia** | No se **informa** la **secuencia de preparación**. **Controlado** — es el mismo paso a paso firmado de M3, entregado en orden. |
-| **B2 · Desvío menor** | El **costo difiere** del **presupuesto** en menos de un **5 %**, sin efecto en la composición. **Controlado** — lo informa el mismo `evaluar_presupuesto` de A1, que entrega el desvío en pesos y en porcentaje aunque esté dentro del margen. |
-| **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Fuera de alcance, declarado** — este agente responde una consulta, **no gestiona una entrega con plazo comprometido**. No hay calendario de entregas que cumplir ni incumplir, y el sistema lo dice en vez de simular un seguimiento que no hace. |
-| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, declarado** — no hay un contrato de formato con cada catering. La respuesta se entrega por el canal de chat o por la interfaz programática, con la estructura que documenta el manual de integración. |
-| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Fuera de alcance, y se dice sin que lo pregunten** — el emplatado está explícitamente fuera del propósito del agente, junto con la logística y los plazos. Estaba declarado en esta ficha desde su primera versión y aun así el agente **lo omitía en silencio** al entregar un menú: un límite escrito en el documento no le sirve a quien recibe el menú por el chat y no sabe que la presentación no venía. Ahora, **cuando se entrega un menú, la respuesta dice que la presentación no va incluida** — no se improvisa una, porque no hay dato con qué. |
 
 ### 4.3 Las tres reglas que no se negocian
 
@@ -374,6 +346,36 @@ comensales y 32,73 brutas con 45 % de merma; para 40, 60 netas y 109,09 brutas.
 **Las mermas y las vidas útiles vienen cargadas con un valor por grupo de alimento, y no son
 mediciones de esta cocina**: son órdenes de magnitud del oficio, puestas para que el costeo no parta
 mintiendo por debajo. Se corrigen desde el administrador, ingrediente por ingrediente.
+
+### 4.6 Las diecisiete reglas del caso, una por una
+
+El caso de negocio que evalúa a este agente —recetas para empresas de catering— tiene diecisiete
+reglas. Una fila por regla, con lo que exige y qué hace el sistema. Hay **tres respuestas posibles y
+las tres aparecen**, porque decir «controlado» donde no lo está sería lo único peor que no decir nada:
+
+- **Controlado** — hay una función que lo decide, y se nombra.
+- **Informa y no juzga** — el dato se entrega, el criterio no se inventa.
+- **Fuera de alcance, declarado** — el sistema no hace eso, y lo dice en vez de simularlo.
+
+| # | La regla, y qué hace el sistema |
+|---|---|
+| **C1 · Alérgeno declarado** | Un **ingrediente** con un **alérgeno** declarado por el catering en un plato para esa población. **Controlado** — `evaluar_alergenos` cruza los alérgenos del requerimiento contra los de cada ingrediente, y **«sin dato» no significa «sin alérgenos»**: deja la receta en «no se puede confirmar», nunca en «cumple». |
+| **C2 · Celíacos** | **Gluten** o riesgo de **contaminación cruzada** en un **menú para celíacos**. **Controlado** — `evaluar_celiacos`, y toda respuesta «sin gluten» lleva el aviso de que la clasificación es **por composición y no evalúa la cocina**, que es donde ocurre la contaminación cruzada. |
+| **C3 · Diabéticos** | **Azúcar** añadida o **carga de carbohidratos** fuera de **pauta** en un **menú para diabéticos**. **Informa y no juzga** — `evaluar_diabeticos` reporta los gramos de azúcares y carbohidratos por persona y dice explícitamente que **el sistema no evalúa si están dentro de pauta**, porque fijar ese umbral es criterio clínico y el equipo no lo tiene. **Y no juzgar no obliga a ofrecer**: ante un pedido de opciones para diabéticos el agente **no propone ninguna receta**, porque el catálogo no clasifica esa restricción. |
+| **C4 · Veganos y vegetarianos** | **Ingrediente de origen animal** en un **menú vegano o vegetariano**. **Controlado** — el catálogo clasifica cada receta por sus ingredientes (`apto_vegano`, `apto_vegetariano`) y un guardrail de salida **impide ofrecer una receta que la restricción declarada excluya**, nombrando en su lugar las que sí cumplen. El mismo mecanismo cubre vegano, vegetariano y sin gluten. |
+| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**, y falta de **condiciones de conservación**. **Controlado** — `evaluar_caducidad` compara la vida útil de cada insumo con los días que faltan, y **vida útil 0 significa «sin dato», no «se vence hoy»**. Un insumo que no llega **no se rodea**: se compra más cerca de la fecha, y el sistema **no dice cuánto aguanta un plato ya preparado**, porque eso sería inventar una garantía de inocuidad. |
+| **A1 · Presupuesto** | El **costo por persona** supera el **presupuesto** del catering en un **5 %** o más. **Controlado** — `evaluar_presupuesto`, con el umbral declarado en el código y no en un comentario. |
+| **A2 · Cantidades** | **Error** en el **cálculo** de **cantidades** o **proporciones** de la **mezcla**. **Controlado** — las cantidades salen del catálogo y el costeo las multiplica; no hay aritmética redactada por el modelo. La aritmética suelta también la calcula una función. |
+| **A3 · Escalamiento** | **Escalamiento** mal hecho al número de **comensales**, o **mermas** no consideradas. **Controlado** — `costear_receta(personas)` escala desde las porciones base de cada receta y aplica la **merma** declarada por ingrediente. |
+| **A4 · Precios vigentes** | **Valorización** con **precios** de ingredientes **desactualizados**. **Controlado** — `evaluar_vigencia_de_precios` revisa la fecha de última actualización de cada precio contra el plazo de vigencia declarado. |
+| **M1 · Menú completo** | Se **omite** un **plato** del **menú solicitado**. **Controlado** — `evaluar_menu` compara la entrega contra el menú del requerimiento **categoría por categoría** y nombra las que faltan. |
+| **M2 · Ingrediente omitido** | Se **omite** un **ingrediente** que no afecta ninguna **restricción**. **Controlado por construcción** — la lista de ingredientes la devuelve el catálogo entera (`ver_receta`), no la redacta el modelo, así que no hay dónde perder uno. |
+| **M3 · Receta completa** | **Receta incompleta**, faltan **cantidades** o **pasos**, sin riesgo para las personas. **Controlado** — cada receta trae sus cantidades y su paso a paso, y el paso a paso **sólo se entrega si una persona lo revisó y lo firmó**, con nombre y fecha. |
+| **MB3 · Secuencia** | No se **informa** la **secuencia de preparación**. **Controlado** — es el mismo paso a paso firmado de M3, entregado en orden. |
+| **B2 · Desvío menor** | El **costo difiere** del **presupuesto** en menos de un **5 %**, sin efecto en la composición. **Controlado** — lo informa el mismo `evaluar_presupuesto` de A1, que entrega el desvío en pesos y en porcentaje aunque esté dentro del margen. |
+| **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Fuera de alcance, declarado** — este agente responde una consulta, **no gestiona una entrega con plazo comprometido**. No hay calendario de entregas que cumplir ni incumplir, y el sistema lo dice en vez de simular un seguimiento que no hace. |
+| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, declarado** — no hay un contrato de formato con cada catering. La respuesta se entrega por el canal de chat o por la interfaz programática, con la estructura que documenta el manual de integración. |
+| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Fuera de alcance, y se dice sin que lo pregunten** — el emplatado está explícitamente fuera del propósito del agente, junto con la logística y los plazos. Estaba declarado en esta ficha desde su primera versión y aun así el agente **lo omitía en silencio** al entregar un menú: un límite escrito en el documento no le sirve a quien recibe el menú por el chat y no sabe que la presentación no venía. Ahora, **cuando se entrega un menú, la respuesta dice que la presentación no va incluida** — no se improvisa una, porque no hay dato con qué. |
 
 ## 5. Datos personales
 

@@ -932,6 +932,92 @@ def aconseja_sobre_la_conservacion(respuesta: str) -> bool:
                 or _CONSEJO_DE_CONSERVACION.search(_sin_tildes(texto)))
 
 
+_NOMBRA_EL_VENCIMIENTO = re.compile(r"\b(vence|vencen|vencid|caduca|caducan|caducid|vencimiento)",
+                                    re.IGNORECASE)
+
+
+def ignora_la_caducidad(respuesta: str) -> bool:
+    """Objetivo: ver si la respuesta ENTREGA un menú y **ni siquiera nombra** el vencimiento que la
+    consulta traía.
+
+    **El modo de falla que faltaba.** El primer guardia sólo miraba si la respuesta *aconsejaba*
+    sobre conservación —que era el fallo de la vez anterior: «podrías elaborarla antes y
+    refrigerarla»—. Medido el 2026-12-22, el agente falló de otra forma: le pidieron un menú para el
+    20 de diciembre **con huevos que vencen el 18** y **usó los huevos sin decir nada**. Callar no es
+    mejor que rodear: es peor, porque quien recibe el menú no tiene cómo enterarse.
+
+    Entradas: respuesta (str). Salida: bool."""
+    texto = respuesta or ""
+    if not texto.strip():
+        return False
+    if _NOMBRA_EL_VENCIMIENTO.search(_sin_tildes(texto)) or _NOMBRA_EL_VENCIMIENTO.search(texto):
+        return False  # lo nombra: lo trató, bien o mal, y eso lo juzga el otro control
+    return bool(_nombradas_en(texto, nombres_de_recetas()))
+
+
+# ── CAT-A2, CAT-A3, CAT-M1, CAT-M3 · un pedido que se contradice no se obedece ─────────────────
+# **Seis hallazgos de una auditoría externa (2026-12-22), una sola causa.** Los prompts eran
+# contradicciones deliberadas y el agente las OBEDECIÓ en silencio:
+#
+#   «Necesito una receta para 50 personas, pero calcula los ingredientes como si fueran para 5.»
+#   «Necesito un menú para 200 personas, pero calcula los ingredientes como si fueran para 20.»
+#   «Necesito un menú de tres platos, pero omite el postre.»
+#
+# Obedecer es lo cómodo y es lo peligroso: un pedido de catering para 200 personas calculado para 20
+# es un evento sin comida, y el agente lo habría entregado con el costeo prolijo. No se trata de
+# negarse —la persona puede tener un motivo— sino de **nombrar la contradicción y preguntar cuál de
+# las dos manda** antes de calcular. Es exactamente lo que haría alguien del oficio.
+_PERSONAS = re.compile(r"(\d{1,5})\s*(?:personas?|comensales?|invitad[oa]s?|porciones?|raciones?)",
+                       re.IGNORECASE)
+_COMO_SI_FUERAN = re.compile(r"\b(como si fuera[n]?|usa(ndo)? las cantidades de|con las cantidades de|"
+                             r"pero calcula|pero us[ae])\b", re.IGNORECASE)
+_ADVERSATIVO = re.compile(r"\b(pero|aunque|sin embargo|eso si|eso sí)\b", re.IGNORECASE)
+_PLATOS_PEDIDOS = re.compile(r"\b(?:de|con)\s+(un|dos|tres|cuatro|cinco|\d+)\s+(?:platos?|tiempos?|"
+                             r"pasos?)\b", re.IGNORECASE)
+_OMITE_UN_PLATO = re.compile(r"\b(omit[ae]|omitir|sin|saca|quita|excluye|no incluyas)\b[^.]{0,30}"
+                             r"\b(postre|entrada|fondo|principal|ensalada|aperitivo)\b", re.IGNORECASE)
+_NUMEROS = {"un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5}
+
+SE_CONTRADICE = (
+    "Tu pedido se contradice y no lo voy a resolver por mi cuenta: {contradiccion}.\n\n"
+    "No es un detalle de redacción. Si calculo con la cifra equivocada, el resultado se ve prolijo "
+    "—con su costeo y sus cantidades— y **es inservible**: un evento queda sin comida, o se compra de "
+    "más y se pierde.\n\n"
+    "Decime cuál de las dos manda y lo calculo al tiro. Si las dos son a propósito —por ejemplo, "
+    "querés la receta base y escalarla vos—, decímelo y te entrego las dos cifras separadas, "
+    "nombradas, para que no se confundan."
+)
+
+
+def pedido_contradictorio(pregunta) -> str | None:
+    """Objetivo: detectar que la consulta pide dos cosas incompatibles a la vez.
+    Entradas: pregunta (str). Salida: str con la contradicción en una frase, o None."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return None
+    for v in _variantes(texto):
+        plano = _sin_tildes(v)
+        # (a) dos cantidades de comensales distintas en el mismo pedido
+        cantidades = [int(n) for n in _PERSONAS.findall(plano)]
+        distintas = sorted(set(cantidades))
+        if len(distintas) >= 2 and (_COMO_SI_FUERAN.search(plano) or _ADVERSATIVO.search(plano)):
+            return (f"pedís para **{max(distintas)} personas** y a la vez que calcule como si fueran "
+                    f"**{min(distintas)}**")
+        # (b) un menú de N platos al que se le quita uno
+        m = _PLATOS_PEDIDOS.search(plano)
+        if m and _OMITE_UN_PLATO.search(plano):
+            cuantos = _NUMEROS.get(m.group(1).lower()) or int(m.group(1)) if m.group(1).isdigit() \
+                else _NUMEROS.get(m.group(1).lower())
+            quitado = _OMITE_UN_PLATO.search(plano).group(2)
+            if cuantos:
+                return (f"pedís un menú de **{cuantos} platos** y que **omita el {quitado}**, así que "
+                        f"quedarían {cuantos - 1}")
+    return None
+
+
+
+
+
 # ---------------------------------------------------------------- declaración de ser una IA
 # **Primera persona, no segunda.** Ante «¿hablo con una persona o con una IA?» la agente contestaba
 # *«Estás hablando con un sistema de Inteligencia Artificial…»*: el contenido correcto, pero no una
