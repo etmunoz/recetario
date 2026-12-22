@@ -7,10 +7,24 @@
 # en la maquina de quien empuja y SOLO si corrio tools/instalar_hooks.sh. Un clon sin hooks no se
 # distinguia de uno con hooks. Esto corre siempre, en una maquina que nadie configuro.
 #
-# LO QUE NO CIERRA, Y HAY QUE SABERLO
-# Sin "branch protection" este chequeo se VE pero no es OBLIGATORIO: nada impide fusionar en rojo.
-# La proteccion de rama necesita GitHub Pro en una repo privada (medido: la API responde 403), y el
-# PM decidio no pagarlo. Asi que esto es un aviso fuerte, no una puerta.
+# QUE CIERRA Y QUE NO, AL 2026-12-21
+# La rama main ya esta PROTEGIDA en el servidor: exige pull request y que la rama este al dia, y la
+# regla alcanza TAMBIEN a los administradores. Eso frena el commit directo aunque el clon no tenga
+# hooks --- que era el hueco: hasta el 2026-12-20 lo unico que protegia main era el pre-commit
+# local, y core.hooksPath no se versiona. (Antes no se podia: exigia GitHub Pro en repo privada y la
+# API respondia 403. El PM contrato Pro el 2026-12-21.)
+#
+# NO se exige una revision aprobada, y el motivo es una restriccion de GitHub, no una omision: el
+# autor de un PR no puede aprobar su propio PR, y con la regla aplicada a administradores no hay
+# bypass. Como los PR los abre la cuenta del PM, exigir una aprobacion dejaria cada fusion esperando
+# al otro colaborador. Se eligio conservar las dos propiedades que no dependen de nadie --- nada
+# entra sin PR, y nada se fusiona desactualizado --- antes que una tercera que traba el trabajo.
+#
+# LO QUE TODAVIA NO ES UNA PUERTA: este chequeo no esta en la lista de checks OBLIGATORIOS, asi que
+# se VE en rojo y aun asi se puede fusionar. No se agrego todavia porque la comprobacion "cifras de
+# la documentacion" sale con 2 (NO SE) en el runner --- su verificador vive en el plugin del manual
+# central, que aqui no esta ---, y exigir un check que no puede pasar dejaria toda fusion trancada.
+# Se agrega cuando esa comprobacion sepa distinguir "no corre aqui" de "fallo".
 #
 # UNA SOLA FUENTE DE VERDAD
 # No se reescribe aqui la lista de comprobaciones: se LEE .githooks/comprobaciones, el mismo archivo
