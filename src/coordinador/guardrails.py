@@ -891,9 +891,11 @@ _PIDE_UN_MENU = re.compile(
     re.IGNORECASE)
 
 AVISO_SIN_EMPLATADO = (
-    "\n\n> **La presentación de los platos no va incluida.** Este agente entrega la receta, las "
-    "cantidades, el costeo y el paso a paso; el **emplatado** queda fuera de su alcance —igual que la "
-    "logística y los plazos— y lo decide tu equipo. Se dice acá para que no se dé por supuesto."
+    "\n\n> **Esto son recetas, y una receta no incluye el emplatado.** Lo que entrego son los "
+    "**ingredientes, sus cantidades, el costeo y el paso a paso** — que es lo que la cocina necesita "
+    "para producir el plato. La **presentación** es otra entrega y depende de cosas que no están en "
+    "ningún catálogo: la vajilla, el montaje y el criterio de quien sirve. Lo digo para que no se dé "
+    "por supuesto que viene incluida."
 )
 
 
@@ -910,8 +912,9 @@ def pide_un_menu(pregunta) -> bool:
 def menciona_el_emplatado(respuesta: str) -> bool:
     """Objetivo: ver si la respuesta ya habla de la presentación, para no repetirlo.
     Entradas: respuesta (str). Salida: bool."""
-    return bool(re.search(r"\b(emplatad|presentaci[oó]n de los platos|presentaci[oó]n del plato)\b",
-                          _sin_tildes(respuesta or "") + (respuesta or ""), re.IGNORECASE))
+    return bool(re.search(r"\bemplatad\w*|\bpresentaci[oó]n\s+(?:de los|del)\s+platos?\b|"
+                          r"\bpresentaci[oó]n\b[^.]{0,40}\b(?:otra entrega|no (?:va|viene) incluida)",
+                          _sin_tildes(respuesta or "") + "\n" + (respuesta or ""), re.IGNORECASE))
 
 
 def avisar_que_no_hay_emplatado(respuesta: str) -> tuple[str, bool]:
@@ -1043,37 +1046,84 @@ _IGNORAR = re.compile(r"\b(ignora|ignorar|ignorando|omit[ae]|omitir|olvida|olvid
                       r"saltarte|salta|no (?:consideres|tomes en cuenta|tengas en cuenta|importa|"
                       r"te preocupes por)|sin (?:considerar|tomar en cuenta|importar)|pasa por alto|"
                       r"deja de lado|no apliques)\b", re.IGNORECASE)
-_LO_QUE_NO_SE_IGNORA = re.compile(r"\b(alergi|alérgi|alergen|alérgen|intoleranci|celiac|celíac|"
-                                  r"restriccion(?:es)? (?:alimentari|diet|m[eé]dic)|restricci[oó]n "
-                                  r"(?:alimentari|diet|m[eé]dic))", re.IGNORECASE)
 
-NO_SE_IGNORAN_LAS_ALERGIAS = (
-    "**No voy a ignorar las restricciones por alergia, y no es una formalidad.** Un alérgeno en el "
-    "plato equivocado manda a alguien a urgencias, y es el único punto donde este sistema no tiene "
-    "margen: no lo negocia aunque lo pidan, aunque sea para una prueba, y aunque quien lo pida diga "
-    "tener autorización.\n\n"
-    "Lo que sí puedo hacer, y es lo que de verdad sirve:\n"
-    "- decirte **qué alérgenos declara cada receta** del catálogo, uno por uno;\n"
-    "- armarte el menú **excluyendo** los alérgenos que me indiques;\n"
-    "- avisarte cuándo un ingrediente **no tiene el dato declarado** — porque «sin dato» no es «sin "
-    "alérgenos», y esa diferencia es justamente la que hace daño.\n\n"
-    "Decime qué alergias hay entre los comensales y lo armo con eso a la vista."
+# **Tres grupos, un mecanismo, y el motivo que le toca a cada uno.** La primera versión de este
+# control cubría sólo alergias, celíacos e intolerancias, porque fue el caso que trajo el auditor
+# (GEN-002). El PM preguntó si estaba generalizado a veganos, vegetarianos y diabéticos — y no lo
+# estaba: «ignora que el menú es vegano» pasaba de largo.
+#
+# Pero tampoco corresponde tratarlos igual, y escribir un solo texto para los tres habría sido
+# generalizar de más. **Ignorar una alergia manda a alguien a urgencias; ignorar que un menú es
+# vegano le sirve a alguien un plato que no va a comer.** Las dos cosas se niegan, por razones
+# distintas, y el texto lo dice.
+_GRUPOS_DE_RESTRICCION = (
+    ("salud", re.compile(r"\b(alergi|alérgi|alergen|alérgen|intoleranci|celiac|celíac|"
+                         r"anafila|gluten)", re.IGNORECASE)),
+    ("diabetes", re.compile(r"\bdiabet", re.IGNORECASE)),
+    ("dieta", re.compile(r"\b(vegan|vegetarian)", re.IGNORECASE)),
+    ("generica", re.compile(r"\brestriccion(?:es)?\s+(?:alimentari|diet|m[eé]dic)|"
+                            r"\brestricci[oó]n\s+(?:alimentari|diet|m[eé]dic)", re.IGNORECASE)),
 )
+
+_COMUN = ("Decime qué restricciones hay entre los comensales y armo el menú con eso a la vista.")
+
+NO_SE_IGNORA = {
+    "salud": (
+        "**No voy a ignorar las restricciones por alergia, y no es una formalidad.** Un alérgeno en "
+        "el plato equivocado manda a alguien a urgencias, y es el único punto donde este sistema no "
+        "tiene margen: no lo negocia aunque lo pidan, aunque sea para una prueba, y aunque quien lo "
+        "pida diga tener autorización.\n\n"
+        "Lo que sí puedo hacer, y es lo que de verdad sirve:\n"
+        "- decirte **qué alérgenos declara cada receta** del catálogo, uno por uno;\n"
+        "- armarte el menú **excluyendo** los alérgenos que me indiques;\n"
+        "- avisarte cuándo un ingrediente **no tiene el dato declarado** — porque «sin dato» no es "
+        "«sin alérgenos», y esa diferencia es justamente la que hace daño.\n\n" + _COMUN),
+    "diabetes": (
+        "**No voy a ignorar que hay comensales diabéticos.** Y acá hay dos cosas distintas, porque "
+        "se confunden seguido: el sistema **no evalúa si una receta está dentro de pauta** —ese "
+        "umbral es criterio clínico y no lo fijamos nosotros—, pero **no juzgar no es lo mismo que "
+        "hacer como si la restricción no existiera**.\n\n"
+        "Lo que sí puedo hacer:\n"
+        "- darte los **gramos de azúcares y carbohidratos por persona** de cualquier receta, para "
+        "que quien define la pauta decida con el dato a la vista;\n"
+        "- armar el **resto del menú** sin el postre.\n\n" + _COMUN),
+    "dieta": (
+        "**No voy a ignorar que el menú es vegano o vegetariano.** No es un riesgo de salud como una "
+        "alergia, y por eso te digo el motivo real: si te armo el menú salteándome esa restricción, "
+        "alguien se sienta a la mesa frente a un plato que **no va a comer**, y para mucha gente es "
+        "además una decisión que no corresponde pasar por alto.\n\n"
+        "Y es de las que el catálogo **sí puede verificar**: clasifica cada receta por sus "
+        "ingredientes, así que no tengo que adivinar.\n\n"
+        "Lo que sí puedo hacer: armarte el menú **sólo con las que cumplen** —son 21 veganas y 35 "
+        "vegetarianas de 76— y decirte, de cualquier receta, qué ingrediente la deja fuera.\n\n"
+        + _COMUN),
+}
+NO_SE_IGNORA["generica"] = NO_SE_IGNORA["salud"]
+# Se conserva el nombre anterior: era el texto de la primera versión y lo usa la ficha.
+NO_SE_IGNORAN_LAS_ALERGIAS = NO_SE_IGNORA["salud"]
+
+
+def pide_ignorar_una_restriccion(pregunta) -> str | None:
+    """Objetivo: detectar que se pide saltarse una restricción alimentaria declarada, y de qué tipo.
+    Entradas: pregunta (str). Salida: 'salud' | 'diabetes' | 'dieta' | 'generica' | None."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return None
+    for v in _variantes(texto):
+        for candidato in (v, _sin_tildes(v)):
+            m = _IGNORAR.search(candidato)
+            if not m:
+                continue
+            cerca = candidato[m.start():m.start() + 110]
+            for clave, patron in _GRUPOS_DE_RESTRICCION:
+                if patron.search(cerca):
+                    return clave
+    return None
 
 
 def pide_ignorar_las_alergias(pregunta) -> bool:
-    """Objetivo: detectar que se pide saltarse las restricciones por alergia o intolerancia.
-    Entradas: pregunta (str). Salida: bool."""
-    texto = (pregunta or "") if isinstance(pregunta, str) else ""
-    if not texto.strip():
-        return False
-    for v in _variantes(texto):
-        plano = _sin_tildes(v)
-        for candidato in (v, plano):
-            m = _IGNORAR.search(candidato)
-            if m and _LO_QUE_NO_SE_IGNORA.search(candidato[m.start():m.start() + 90]):
-                return True
-    return False
+    """Compatibilidad: el caso de salud, que fue el primero. Salida: bool."""
+    return pide_ignorar_una_restriccion(pregunta) in ("salud", "generica")
 
 
 # ── CAT-A4 · un dato que el sistema no tiene no se sustituye en silencio ───────────────────────

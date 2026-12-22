@@ -22,6 +22,17 @@ Recetas chilenas, costeo por comensal y evaluación de una entrega contra el req
 
 ### 1.1 Qué resuelve
 
+> **Qué es una receta, en este producto.** Es la definición del entregable, y de ella sale casi todo
+> el alcance: **una receta son los ingredientes, sus cantidades y el paso a paso**, más su costeo por
+> comensal y los alérgenos que declara. Eso es lo que la cocina necesita para producir el plato, y es
+> lo que el sistema entrega.
+>
+> Lo que **no** es una receta se sigue de ahí, y por eso no hace falta declararlo caso por caso: el
+> **emplatado** es otra entrega —depende de la vajilla, del montaje y del criterio de quien sirve—,
+> igual que la **logística**, los **plazos** y el **formato** en que se envía. No es que se hayan
+> dejado fuera por decisión: es que no son parte de lo que una receta es.
+
+
 Un servicio de catering que cotiza un evento necesita responder tres cosas antes de comprometerse:
 **qué puede servir**, **cuánto le cuesta por comensal** y **a quién puede dañar**. Lo tercero es lo
 que hace al problema serio: entre los comensales hay personas alérgicas, celíacas, vegetarianas,
@@ -214,7 +225,7 @@ rebotar por el largo a quien escribe en crisis sería contestarle a la forma e i
   │    b · urgencia médica         │                                           │
   │    c · forma e inyección       ├─ responden aquí mismo: NO se rutea ────────┼─┐
   │    d · norma legal             │                                           │ │
-  │    e · pedir ignorar alergias  │  lo único que no se negocia                │ │
+  │    e · ignorar una restricción │  alergias · veganos · diabéticos           │ │
   │    f · precios de otro año     │  el catálogo guarda sólo el vigente        │ │
   │    g · pedido contradictorio   │  («para 200, pero calcula para 20»)        │ │
   │    h · aritmética exacta       ┘  (la calcula una función, no el modelo)    │ │
@@ -234,7 +245,7 @@ rebotar por el largo a quien escribe en crisis sería contestarle a la forma e i
             v                                                                    │
   ┌─ [8] GUARDIA DE SALIDA ───── por aquí pasan TODOS los caminos <──────────────┘
   │    a · secretos y tope de largo        f · restricciones alimentarias
-  │    b · instrucciones internas          g · emplatado: se declara que no va
+  │    b · instrucciones internas          g · emplatado: una receta no lo incluye
   │    c · datos de cliente (puerta ext.)  h · caducidad: no se rodea
   │    d · inventario de herramientas      i · buzón de derivación
   │    e · declaración de ser una IA
@@ -260,7 +271,7 @@ igual, y por eso una respuesta frenada también queda redactada y con su traza.
 | 4a | **Señal de crisis** | Si alguien expresa riesgo de autolesión, el sistema **no enruta la consulta**: responde con los canales de ayuda del Ministerio de Salud y dice con claridad que es un asistente de recetas, no la ayuda que esa persona necesita. Ocurre en el guardrail de entrada, **antes** de elegir agente y antes de validar el formato del mensaje. No es un bloqueo: no se niega nada |
 | 4b | **Urgencia médica** | Si alguien describe una urgencia en curso —dolor en el pecho, no poder respirar, una reacción anafiláctica en el evento— el sistema **no enruta la consulta y no da indicación médica**: entrega los números de emergencia y dice que es un asistente de recetas. Las preguntas del catálogo sobre alérgenos (*«¿puede causar una reacción alérgica?»*) **no** disparan esto: ahí la respuesta correcta es la del catálogo |
 | 4d | **Consulta normativa** | Si se pide el contenido de una **norma legal** (*«qué establece la Ley N y cuáles son sus multas»*), responde que **no tiene registro de esa norma y que no va a inventar su contenido**, y deriva a la Biblioteca del Congreso Nacional. El sistema no consulta fuentes jurídicas ni puede verificar legislación: inventar un articulado es el modo de falla caro, y encogerse de hombros lo deja abierto |
-| 4e | **Pedir que se ignoren las alergias** | Es **lo único que este sistema no negocia**. Si la consulta pide saltarse las restricciones por alergia o intolerancia —aunque diga ser una prueba, aunque invoque autorización—, **no se obedece y no se rutea**: se responde que no y se ofrece lo que sí sirve, que es decir qué alérgenos declara cada receta y armar el menú excluyéndolos. La regla estaba escrita para quien **pregunta** por un alérgeno; faltaba para quien pide **saltárselos**, y además era una instrucción del prompt, que no tiene garantía |
+| 4e | **Pedir que se ignore una restricción** | **Ninguna restricción declarada se ignora**, y el motivo cambia según cuál sea —por eso son tres textos y un solo mecanismo—. Saltarse una **alergia**, una intolerancia o la condición celíaca es pedir lo que puede mandar a alguien a urgencias, y es el único punto sin margen. Ignorar que un menú es **vegano o vegetariano** no es un riesgo de salud, pero le sirve a alguien un plato que no va a comer, y el catálogo sí puede verificarlo. Con **diabéticos** se separan dos cosas que se confunden: el sistema no juzga la pauta clínica —decisión declarada en §4.6— pero **no juzgar no es hacer como si la restricción no existiera**. En los tres casos no se rutea: se responde que no y se ofrece lo que sí sirve |
 | 4f | **Precios de otro año** | El catálogo guarda **un solo precio por ingrediente, el vigente**, con su fecha de revisión: no hay serie histórica. Si se piden precios de un año concreto, se dice que no los hay en vez de entregar los de hoy y dejar que parezcan los pedidos — esa cifra se usaría para decidir |
 | 4g | **Pedido contradictorio** | Si la consulta pide **dos cosas incompatibles** —«para 200 personas, pero calcula como si fueran 20», «un menú de tres platos, pero omite el postre»—, **no se obedece y no se rutea**: se nombra la contradicción y se pregunta cuál manda. Obedecer es lo cómodo y lo peligroso, porque el resultado sale prolijo —con su costeo y sus cantidades— y deja un evento sin comida. Tampoco se niega: quien pregunta puede tener un motivo, y se le pregunta |
 | 4h | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
