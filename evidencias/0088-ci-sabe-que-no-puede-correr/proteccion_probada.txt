@@ -1,0 +1,26 @@
+Prueba de la protección de rama del lado del SERVIDOR, 2026-12-21.
+Se salta el hook local a propósito con la variable que el propio hook declara,
+porque eso es lo que simula un clon sin hooks.
+
+  $ RECETARIO_PERMITIR_MAIN=1 git commit --allow-empty -m "prueba: esto NO debe poder empujarse"
+  [pre-commit] RECETARIO_PERMITIR_MAIN=1: commiteo en main a proposito.
+
+  $ RECETARIO_PERMITIR_MAIN=1 git push origin main
+  remote: error: GH006: Protected branch update failed for refs/heads/main.
+  remote:
+  remote: - Changes must be made through a pull request.
+   ! [remote rejected] main -> main (protected branch hook declined)
+  error: failed to push some refs to 'https://github.com/etmunoz/recetario.git'
+
+  $ git reset --hard HEAD~1     # el commit de prueba se deshizo
+  main local  : 7b1ac65
+  main en origin: 7b1ac65
+
+Configuración leída del servidor:
+  pull request obligatorio   : True
+  aprobaciones exigidas      : 0
+  rama al dia antes de fusion: True
+  alcanza a administradores  : True
+  force-push                 : False
+  borrar la rama             : False
+  conversaciones resueltas   : True
