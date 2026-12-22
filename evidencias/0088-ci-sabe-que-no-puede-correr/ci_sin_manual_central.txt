@@ -1,0 +1,59 @@
+
+::group::compila
+ok    compila
+::endgroup::
+
+::group::pruebas
+........................................................................ [ 10%]
+........................................................................ [ 20%]
+........................................................................ [ 30%]
+........................................................................ [ 40%]
+........................................................................ [ 50%]
+.......................................................................s [ 60%]
+sss..................................................................... [ 71%]
+........................................................................ [ 81%]
+........................................................................ [ 91%]
+.................................................ssssss......            [100%]
+699 passed, 10 skipped in 49.03s
+ok    pruebas
+::endgroup::
+
+::group::modos de los hooks
+ok    modos de los hooks
+::endgroup::
+
+::group::bitacora completa
+ok    bitacora completa
+::endgroup::
+
+::group::hooks de proyecto
+ok    hooks de proyecto
+::endgroup::
+
+::group::rutas borrables
+ok    rutas borrables
+::endgroup::
+
+::group::documentos sin secretos
+Archivos versionados: 661 · documentos a revisar: 35
+
+✓ 35 documentos revisados, sin secretos ni datos personales reales.
+ok    documentos sin secretos
+::endgroup::
+
+::group::herramientas documentadas
+Las 13 herramientas que declara la documentación son las que existen (administrador: 5, cocinachilena: 8).
+ok    herramientas documentadas
+::endgroup::
+
+::group::recuento de riesgos
+El recuento coincide con los 21 riesgos declarados Abiertos: 6 · Aceptados: 3 · Mitigados: 12.
+ok    recuento de riesgos
+::endgroup::
+
+::group::cifras de la documentacion (omitida)
+OMITIDA cifras de la documentacion — su verificador vive en el manual central (repositorio privado, no autocontenido); la frena el post-commit, que es bloqueante
+::endgroup::
+
+9 comprobacion(es) pasaron · 1 omitida(s) con motivo · 0 fallaron.
+::warning::1 comprobacion(es) no corrieron aqui. Para que corran, crear el secreto TOKEN_MANUAL_CENTRAL (PAT de alcance fino, contents:read sobre etmunoz/ingenieria).
