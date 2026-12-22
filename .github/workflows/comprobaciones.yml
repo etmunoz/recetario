@@ -37,8 +37,19 @@
 # nombrar ahi una comprobacion que ya no existe hace fallar el trabajo, porque una lista mantenida a
 # mano al lado de lo que enumera se desincroniza en silencio.
 #
-# LO QUE NO CIERRA MIENTRAS NO EXISTA EL SECRETO: un clon sin hooks podria publicar una cifra falsa.
-# El post-commit la frena --- y es bloqueante --- pero solo para quien instalo los hooks.
+# EL SECRETO EXISTE DESDE EL 2026-12-22, asi que la comprobacion CORRE: las diez en verde. Y desde
+# ese momento este trabajo es una PUERTA, no un aviso: `comprobaciones` e `instalador-en-windows`
+# son checks OBLIGATORIOS de la rama main, asi que un PR en rojo NO se puede fusionar --- tampoco
+# por un administrador, porque la regla alcanza tambien a quien administra el repositorio.
+#
+# Eso cierra el hueco que este archivo venia describiendo desde el 2026-11-30: hasta hoy el chequeo
+# se VEIA en rojo y se fusionaba igual.
+#
+# SI EL TOKEN CADUCA --- son de alcance fino y vencen --- la comprobacion vuelve a OMITIRSE con su
+# motivo y el trabajo sigue en VERDE sobre las otras nueve. Es deliberado: un PAT vencido no es una
+# regresion del codigo, y trancar cada fusion por eso convertiria la renovacion de una credencial en
+# una emergencia. Lo que se pierde queda dicho en el log, con un ::warning:: y el paso para
+# renovarlo; el post-commit local sigue frenando la cifra falsa para quien instalo los hooks.
 #
 # UNA SOLA FUENTE DE VERDAD
 # No se reescribe aqui la lista de comprobaciones: se LEE .githooks/comprobaciones, el mismo archivo
