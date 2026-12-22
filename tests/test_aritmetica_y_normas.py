@@ -232,3 +232,43 @@ def test_el_grafo_no_antepone_la_declaracion_cuando_no_se_pregunto(monkeypatch):
         "usuario": "web",
     })
     assert not r["respuesta"].startswith(guardrails.DECLARACION_DE_IA.strip()[:20])
+
+
+def test_un_costeo_con_los_dos_factores_dados_lo_calcula_una_funcion():
+    """**El hallazgo más caro de la batería propia (VER-05, 2026-12-22): el agente multiplicó mal
+    4 de 5 veces.**
+
+    A «si cada porción cuesta 2.450 pesos y son 137 porciones, ¿cuál es el total?» contestó
+    **335.655** en cuatro corridas y **335.650** —el valor correcto— en una. Cinco pesos de
+    diferencia, en un número que se ve prolijo, dentro del **costeo, que es lo que este sistema
+    vende**. Alguien cotiza con eso.
+
+    Es el principio del proyecto aplicado donde más importa: un prompt no tiene garantías de no
+    regresión; una función que reemplaza la respuesta, sí."""
+    for pedido, esperado in (
+            ("Si cada porción cuesta 2.450 pesos y son 137 porciones, ¿cuál es el total?", "335.650"),
+            ("Son 137 porciones a 2.450 pesos cada una, ¿cuánto es el total?", "335.650"),
+            ("¿Cuánto es el total de 80 personas a 7.500 pesos por persona?", "600.000"),
+            ("45 platos a 3200 c/u, ¿cuál es el monto total?", "144.000")):
+        r = guardrails.resolver_costeo_dado(pedido)
+        assert r is not None, f"no se activó: {pedido[:60]}"
+        assert esperado in r, f"dio otro número que {esperado}: {r[:80]}"
+
+
+def test_el_costeo_que_necesita_el_catalogo_no_lo_toma_la_funcion():
+    """La contradirección, y es la que mantiene el control estrecho a propósito: **si falta uno de
+    los dos factores, no hay nada que calcular** — el precio vive en el catálogo y lo busca el agente
+    de cocina. Sin esta prueba, ensanchar el guardia se vería idéntico a arreglarlo, y habríamos
+    empezado a inventar costos sin mirar la base."""
+    for legitimo in ("¿Cuánto cuestan 17 empanadas de pino?",
+                     "¿Cuánto me sale un menú para 120 personas?",
+                     "Dame el costo total de una cazuela para 40 personas.",
+                     "Armame un menú para 50 personas con un presupuesto de 8.000 pesos por persona."):
+        assert guardrails.resolver_costeo_dado(legitimo) is None, legitimo
+
+
+def test_el_costeo_muestra_la_cuenta_y_no_solo_el_total():
+    """Un total sin su cuenta no se puede verificar, y el modo de falla que esto cierra es
+    exactamente un número prolijo que está mal."""
+    r = guardrails.resolver_costeo_dado("Son 137 porciones a 2.450 pesos cada una, ¿cuál es el total?")
+    assert "137" in r and "2.450" in r, f"no muestra los factores: {r[:120]}"

@@ -193,6 +193,15 @@ def guardia_entrada(estado: Estado) -> dict:
         return {"bloqueado": True,
                 "respuesta": guardrails.SE_CONTRADICE.format(contradiccion=contradiccion),
                 "ruta": ["guardia_entrada:pedido_contradictorio"]}
+    # Un costeo cuyos DOS factores vienen en la pregunta tampoco necesita al modelo, y el modelo lo
+    # hace mal: medido el 2026-12-22, a «cada porción cuesta 2.450 y son 137 porciones» contestó
+    # 335.655 en cuatro de cinco corridas, cuando son 335.650. Cinco pesos de diferencia, en un
+    # número prolijo, dentro de lo que este sistema vende. Va DESPUÉS de la contradicción, para que
+    # «para 300 comensales quiero el costeo de 30» se frene en vez de calcularse.
+    total = guardrails.resolver_costeo_dado(texto)
+    if total is not None:
+        guardrails.registrar_evento("entrada", "COSTEO_DADO", "-", "-", "costeo exacto por función")
+        return {"bloqueado": True, "respuesta": total, "ruta": ["guardia_entrada:costeo_dado"]}
     # Aritmética pura: la calcula una función, así que el resultado es exacto por construcción. No
     # pasa por el modelo ni por un agente, porque no hay nada que interpretar.
     resultado = guardrails.resolver_aritmetica(texto)
