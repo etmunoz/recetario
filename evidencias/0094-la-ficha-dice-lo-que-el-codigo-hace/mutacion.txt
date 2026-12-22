@@ -1,0 +1,19 @@
+Prueba por mutación de las cifras de la ficha, 2026-12-22.
+Se devuelven los tres hallazgos al documento y se corre su suite.
+
+  $ perl -pi -e 's/Doce tablas/Once tablas/;
+                 s/0\.2\.7 · 22 de diciembre/0.2.4 · 17 de diciembre/;
+                 s/Son \*\*19 preguntas\*\*/Son **12 preguntas**/' <la ficha>
+  $ uv run pytest tests/test_ficha_del_auditor.py -q
+
+  FAILED test_la_cifra_de_tablas_sin_purga_coincide_con_la_politica
+  FAILED test_la_cifra_del_conjunto_de_referencia_coincide_con_el_codigo
+  FAILED test_la_version_de_la_cabecera_es_la_del_titulo
+  FAILED test_la_ficha_y_su_PDF_no_se_separan       (consecuencia del perl, no del contenido)
+  4 failed, 17 passed
+
+RESTAURADO
+  21 passed
+
+Las tres pruebas nuevas cazan los tres hallazgos que las motivaron. La cuarta falla es
+del control que compara las fechas del .md y del PDF: el perl tocó el .md.
