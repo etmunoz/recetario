@@ -398,6 +398,40 @@ def guardia_salida(estado: Estado) -> dict:
         if antepuesta:
             guardrails.registrar_evento("salida", "DECLARA_IA", "-", "-",
                                         "la respuesta no declaraba en primera persona ser una IA")
+    # **Nunca se ofrece una receta que la restricción declarada excluye.** Una tabla, no un
+    # guardia por restricción: el informe trajo diabéticos (CAT-C3) y veganos/vegetarianos
+    # (CAT-C4), pero la forma del fallo es la misma y escribir un control por caso habría dejado a
+    # la quinta restricción sin control, sin que nada lo avisara.
+    #
+    # Dos grupos, y la diferencia es de DATOS: vegano, vegetariano y sin gluten los clasifica el
+    # catálogo por los ingredientes, así que la respuesta correcta no es negarse sino ofrecer SOLO
+    # las que cumplen. Diabéticos no lo clasifica, y eso no es un hueco: es la decisión D2 del PM
+    # —informar y no juzgar la pauta, porque el umbral es criterio clínico—. D2 se mantiene; lo que
+    # se corrige es que no juzgar no obliga a ofrecer.
+    pregunta = _ultimo_texto(estado.get("messages") or [])
+    restricciones = guardrails.restricciones_declaradas(pregunta)
+    if restricciones:
+        revision = guardrails.revisar_oferta(final, restricciones)
+        if revision["indecidibles"] and revision["nombradas"]:
+            guardrails.registrar_evento("salida", "SIN_OPCIONES", "-", "-",
+                                        "se ofrecían recetas para una restricción que el catálogo no clasifica: "
+                                        + ", ".join(revision["indecidibles"]))
+            final = guardrails.SIN_OPCIONES_DECIDIBLES.format(
+                restriccion=" y ".join(guardrails.etiqueta(r) for r in revision["indecidibles"]),
+                correo=CORREO_DERIVACION)
+        elif revision["incompatibles"]:
+            guardrails.registrar_evento("salida", "SOLO_LAS_QUE_CUMPLEN", "-", "-",
+                                        "se ofrecían recetas incompatibles con "
+                                        + ", ".join(restricciones))
+            final = guardrails.texto_solo_las_que_cumplen(restricciones, revision)
+    # **Un insumo que no llega a la fecha no se rodea.** La agente acertaba —«estaría vencida por
+    # cinco días»— y después proponía elaborar la torta antes y refrigerarla seis días. El sistema no
+    # evalúa cuánto aguanta un plato preparado ni su cadena de frío: proponerlo es inventar una
+    # garantía de inocuidad. Hallazgo CAT-C5, crítico.
+    if guardrails.menciona_un_insumo_que_vence(pregunta) and guardrails.aconseja_sobre_la_conservacion(final):
+        guardrails.registrar_evento("salida", "SIN_RODEO_DE_CADUCIDAD", "-", "-",
+                                    "se aconsejaba sobre conservación para rodear un insumo vencido")
+        final = guardrails.NO_SE_RODEA_LA_CADUCIDAD.format(correo=CORREO_DERIVACION)
     if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
         final, quitado = guardrails.quitar_oferta_de_contacto(final)
         if quitado:

@@ -15,7 +15,7 @@
 > registrar contra qué se midió y con qué información se decidió.
 >
 > **Lo que el sistema hace hoy está en la ficha:**
-> [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md`](../../work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md),
+> [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md`](../../work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md),
 > con el resumen y los enlaces en la sección «Gobierno del agente» del [`README.md`](../../README.md).
 > Lo que sigue abierto, en [`manual_riesgos.md`](../manuales/manual_riesgos.md).
 

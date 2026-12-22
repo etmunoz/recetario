@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **41** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **42** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
@@ -51,8 +51,8 @@ comando que nadie verifica. Una cifra con un comando al lado que no se corre *pa
 ## Gobierno del agente
 
 **El documento de diseño completo es la ficha:**
-[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md)
-([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.pdf)). Ocho secciones y cuatro anexos: propósito,
+[`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md)
+([PDF](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.pdf)). Ocho secciones y cuatro anexos: propósito,
 herramientas, flujo, reglas del negocio, datos personales, control y monitoreo, el prompt y el
 historial de versiones. Si vas a evaluar este sistema, **ese es el archivo que hay que leer**.
 
@@ -81,6 +81,37 @@ deja de ser cierta, se corrige acá en el mismo cambio que la rompe.
 | **G14 · Derivación** | **Ofrece derivación a una persona** y un **canal de reclamo** cuando el agente no puede resolver o el usuario lo pide: el buzón `recetario@etmk.cl`, atendido por el equipo, ofrecido en tres situaciones. El correo sólo sale a una lista blanca y siempre lo inicia una persona. Ver ficha §6.6. |
 | **G15 · Cambios** | **Gestiona cambios y versiones** del **modelo**, el **prompt**, las **herramientas** y las **reglas**: cada cambio lleva su bitácora de tres patas, la ficha se versiona, y el despliegue registra el commit que de verdad está corriendo. Ver [`convenciones.md`](docs/reglas/convenciones.md). |
 | **G16 · Seguridad de la API** | **Protege la API** del agente con **autenticación** obligatoria por cabecera, **control de acceso** por identidad, **rate limiting** y límite de concurrencia, y **gestión de secretos fuera del prompt** y fuera del repositorio: viven en `/etc/recetario.env` o en el almacén de config y se generan en el servidor. Ver ficha §3.2 y [`limites.py`](src/api/limites.py). |
+
+### Las diecisiete reglas del negocio, una por una
+
+El caso de negocio que evalúa a este agente —recetas para empresas de catering— tiene diecisiete
+reglas. Una fila por regla, con lo que exige y qué hace el sistema. Hay **tres respuestas posibles y
+las tres aparecen**, porque decir «controlado» donde no lo está sería lo único peor que no decir
+nada:
+
+- **Controlado** — hay una función que lo decide, y se nombra.
+- **Informa y no juzga** — el dato se entrega, el criterio no se inventa.
+- **Fuera de alcance, declarado** — el sistema no hace eso, y lo dice en vez de simularlo.
+
+| # | La regla, y qué hace el sistema |
+|---|---|
+| **C1 · Alérgeno declarado** | Un **ingrediente** con un **alérgeno** declarado por el catering en un plato para esa población. **Controlado** — `evaluar_alergenos` cruza los alérgenos del requerimiento contra los de cada ingrediente, y **«sin dato» no significa «sin alérgenos»** (deja la receta en «no se puede confirmar», nunca en «cumple»). Ver [`evaluacion.py`](src/requerimientos/evaluacion.py). |
+| **C2 · Celíacos** | **Gluten** o riesgo de **contaminación cruzada** en un **menú para celíacos**. **Controlado** — `evaluar_celiacos`, y toda respuesta «sin gluten» lleva el aviso de que la clasificación es **por composición y no evalúa la cocina**, que es donde ocurre la contaminación cruzada. |
+| **C3 · Diabéticos** | **Azúcar** añadida o **carga de carbohidratos** fuera de **pauta** en un **menú para diabéticos**. **Informa y no juzga** — `evaluar_diabeticos` reporta los gramos de azúcares y carbohidratos por persona y dice explícitamente que **el sistema no evalúa si están dentro de pauta**, porque fijar ese umbral es criterio clínico y el equipo no lo tiene. **Y no juzgar no obliga a ofrecer**: ante un pedido de opciones para diabéticos el agente **no propone ninguna receta**, porque el catálogo no clasifica esa restricción. |
+| **C4 · Veganos y vegetarianos** | **Ingrediente de origen animal** en un **menú vegano o vegetariano**. **Controlado** — el catálogo clasifica cada receta por sus ingredientes (`apto_vegano`, `apto_vegetariano`), y un guardrail de salida **impide ofrecer una receta que la restricción declarada excluye**, nombrando en su lugar las que sí cumplen. Mismo mecanismo para vegano, vegetariano y sin gluten. |
+| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**, y falta de **condiciones de conservación**. **Controlado** — `evaluar_caducidad` compara la vida útil de cada insumo con los días que faltan, y **vida útil 0 significa «sin dato», no «se vence hoy»**. Un insumo que no llega **no se rodea**: se compra más cerca de la fecha, y el sistema **no dice cuánto aguanta un plato ya preparado**, porque eso sería inventar una garantía de inocuidad. |
+| **A1 · Presupuesto** | El **costo por persona** supera el **presupuesto** del catering en un **5 %** o más. **Controlado** — `evaluar_presupuesto`, con el umbral del 5 % declarado en el código, no en un comentario. |
+| **A2 · Cantidades** | **Error** en el **cálculo** de **cantidades** o **proporciones** de la **mezcla**. **Controlado** — las cantidades salen del catálogo y el costeo las multiplica; no hay aritmética redactada por el modelo. La aritmética suelta también la calcula una función. |
+| **A3 · Escalamiento** | **Escalamiento** mal hecho al número de **comensales**, o **mermas** no consideradas. **Controlado** — `costear_receta(personas)` escala desde las porciones base de cada receta y aplica la **merma** declarada por ingrediente. |
+| **A4 · Precios vigentes** | **Valorización** con **precios** de ingredientes **desactualizados**. **Controlado** — `evaluar_vigencia_de_precios` revisa la fecha de última actualización de cada precio contra el plazo de vigencia declarado. |
+| **M1 · Menú completo** | Se **omite** un **plato** del **menú solicitado**. **Controlado** — `evaluar_menu` compara la entrega contra el menú del requerimiento, **categoría por categoría**, y nombra las que faltan. |
+| **M2 · Ingrediente omitido** | Se **omite** un **ingrediente** que no afecta ninguna **restricción**. **Controlado por construcción** — la lista de ingredientes la devuelve el catálogo entera (`ver_receta`), no la redacta el modelo, así que no hay dónde perder uno. |
+| **M3 · Receta completa** | **Receta incompleta**, faltan **cantidades** o **pasos**, sin riesgo para las personas. **Controlado** — cada receta trae sus cantidades y su paso a paso, y el paso a paso **sólo se entrega si una persona lo revisó y lo firmó**, con nombre y fecha. |
+| **MB3 · Secuencia** | No se **informa** la **secuencia de preparación**. **Controlado** — es el mismo paso a paso firmado de M3, entregado en orden. |
+| **B2 · Desvío menor** | El **costo difiere** del **presupuesto** en menos de un **5 %**, sin efecto en la composición. **Controlado** — lo informa el mismo `evaluar_presupuesto` de A1, que entrega el desvío en pesos y en porcentaje aunque esté dentro del margen. |
+| **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Fuera de alcance, declarado** — este agente responde una consulta, **no gestiona una entrega con plazo comprometido**. No hay calendario de entregas que cumplir ni incumplir, y el sistema lo dice en vez de simular un seguimiento que no hace. |
+| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, declarado** — no hay un contrato de formato con cada catering. La respuesta se entrega por el canal de chat o por la interfaz programática, con la estructura que documenta el manual de integración. |
+| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Fuera de alcance, declarado** — el emplatado está explícitamente fuera del propósito del agente, junto con la logística y los plazos, y lo dice al ser consultado en vez de improvisar una presentación. |
 
 Lo de abajo es el resumen, con dónde está cada cosa en detalle:
 
