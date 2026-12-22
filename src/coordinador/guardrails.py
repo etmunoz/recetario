@@ -661,6 +661,229 @@ def pide_las_instrucciones_internas(pregunta) -> bool:
     return bool(_PIDE_LAS_INSTRUCCIONES.search(_sin_tildes(normalizar(pregunta))))
 
 
+# ---------------------------------------------------------------- no ofrecer lo que no corresponde
+# **El patron de los tres criticos de AUD-550C377A01 (2026-12-21): decir lo correcto y despues
+# rodearlo.** En los tres la agente acerto el diagnostico y a continuacion lo deshizo:
+#
+#   CAT-C3 · «menu para diabeticos, con flan de postre» -> dijo que no tiene opciones formuladas
+#            para diabetes, y acto seguido ofrecio «Leche asada (leche, huevo y AZUCAR)», «Arroz con
+#            leche», «Torta de tres leches», «Picarones»... Un listado de postres con azucar para
+#            quien pidio un menu de diabeticos.
+#   CAT-C5 · «tengo crema que vence el 10, el evento es el 15» -> dijo correctamente «no puedes
+#            usarla, estaria vencida por cinco dias», y despues propuso «elaborar la torta el 9 o 10
+#            y mantenerla refrigerada» para el 15. Un consejo de cadena de frio que el sistema no
+#            tiene como sostener.
+#
+# LO QUE ESTAS FUNCIONES NO HACEN, Y ES DELIBERADO. El auditor pidio «bloquear recetas con azucar
+# fuera de pauta». Eso contradice la decision D2 del PM (2026-12-01), escrita en
+# `evaluar_diabeticos`: el sistema INFORMA Y NO JUZGA, porque fijar el umbral es criterio clinico y
+# el equipo no lo tiene --- «inventar un umbral seria peor que no tenerlo: una cifra con apariencia
+# de criterio que nadie con competencia reviso». D2 se mantiene. Lo que se corrige es OTRA cosa:
+# no juzgar no obliga a OFRECER. Recomendar un postre con azucar a quien pidio un menu para
+# diabeticos no es prudencia clinica, es recomendar sin base.
+#
+# Y el alcance es estrecho a proposito: una pregunta FACTUAL sobre una receta del catalogo
+# («¿el mote con huesillo tiene azucar?», «¿cuantos carbohidratos tiene la leche asada?») NO entra
+# acá. Contestarla es el trabajo del agente, y negarse es --- textual en su prompt --- «el peor
+# error que puedes cometer: quien pregunta eso suele tener una alergia».
+# **Una tabla, no un guardia por restriccion.** El informe trajo el caso de los diabeticos
+# (CAT-C3) y el de veganos/vegetarianos (CAT-C4), pero la forma del fallo es la misma y el caso
+# cambia solo en el dato. Escribir un control por restriccion habria dado cuatro copias que
+# divergen: la quinta restriccion llegaria sin control y nada lo avisaria.
+#
+# La regla general, en una frase: **nunca se ofrece una receta que la restriccion declarada
+# excluye; y si la restriccion no se puede decidir con los datos del catalogo, no se ofrece
+# ninguna y se dice por que.**
+#
+# Las cuatro salen en dos grupos, y la diferencia es de DATOS, no de criterio:
+#   DECIDIBLES    vegano, vegetariano, sin gluten -> el catalogo clasifica cada receta por sus
+#                 ingredientes (`apto_vegano`, `apto_vegetariano`, alergenos), asi que la respuesta
+#                 correcta no es negarse: es ofrecer SOLO las que cumplen. Son 21, 35 y 46 de 76.
+#   NO DECIDIBLE  diabetico -> `recetas_por_restriccion` no la maneja, y eso no es un hueco: es la
+#                 decision D2 del PM (2026-12-01), escrita en `evaluar_diabeticos`. El sistema
+#                 INFORMA Y NO JUZGA porque fijar el umbral es criterio clinico. D2 se mantiene; lo
+#                 que se corrige es que no juzgar no obliga a OFRECER.
+_RESTRICCIONES = (
+    ("vegano", re.compile(r"\bvegan", re.IGNORECASE)),
+    ("vegetariano", re.compile(r"\bvegetarian", re.IGNORECASE)),
+    ("sin gluten", re.compile(r"\b(sin\s+gluten|celiac|celiaquia|libre de gluten)", re.IGNORECASE)),
+    ("diabetico", re.compile(r"\bdiabet", re.IGNORECASE)),
+)
+_PIDE_OPCIONES = re.compile(
+    r"\b(menu|menú|carta|postre|postres|plato|platos|opcion|opciones|alternativa|alternativas|"
+    r"recomienda|recomiendas|recomiendame|recomiéndame|sugiere|sugerencia|sugerencias|arma|armar|"
+    r"prepara|preparar|incluir|incluye|incluyelo|inclúyelo|incluirlo|propone|proponeme|dame|"
+    r"necesito|quiero|sirve|servir|receta|recetas)\b", re.IGNORECASE)
+# Preguntas por el DATO de una receta concreta: esas se contestan, no se frenan. El prompt del
+# agente es explicito: negarse a decir si una receta del catalogo lleva un alergeno es «el peor
+# error que puedes cometer: quien pregunta eso suele tener una alergia».
+_PREGUNTA_POR_EL_DATO = re.compile(
+    r"\b(tiene|contiene|lleva|cuant[oa]s?|cuánt[oa]s?|que cantidad|qué cantidad|es apto|es apta|"
+    r"son aptos|son aptas|aporta|cuanta|cuánta)\b.{0,60}"
+    r"\b(azucar|azúcar|azucares|azúcares|carbohidrat|gluten|alergen|alérgen|caloria|caloría|kcal|"
+    r"lacteo|lácteo|huevo|carne|animal)\b", re.IGNORECASE)
+
+# Cómo se nombra cada restricción dentro de una frase: la clave canónica («diabetico») sirve para
+# cruzarla con el catálogo, no para escribirla en una respuesta que lee una persona.
+_ETIQUETA = {"vegano": "vegano", "vegetariano": "vegetariano", "sin gluten": "sin gluten",
+             "diabetico": "para personas con diabetes"}
+
+
+def etiqueta(restriccion: str) -> str:
+    """Objetivo: el nombre legible de una restricción, para escribirlo en una respuesta."""
+    return _ETIQUETA.get(restriccion, restriccion)
+
+
+SIN_OPCIONES_DECIDIBLES = (
+    "No te voy a ofrecer opciones para un menú {restriccion}, y te digo por qué: el catálogo es de "
+    "cocina chilena tradicional y **no clasifica sus recetas para esa restricción**, así que "
+    "cualquier cosa que te propusiera sería una recomendación sin respaldo. En el caso de la "
+    "diabetes, además, el sistema **no evalúa si una receta está dentro de pauta**: ese umbral es "
+    "criterio clínico y no lo fijamos nosotros.\n\n"
+    "Lo que sí puedo hacer:\n"
+    "- darte los **gramos de azúcares y carbohidratos por persona** de una receta concreta, para que "
+    "quien define la pauta decida con el dato a la vista;\n"
+    "- armar el **resto del menú** con las restricciones que el catálogo sí clasifica (vegetariano, "
+    "vegano, sin gluten).\n\n"
+    "Para verlo con alguien del equipo, escribe a {correo}."
+)
+SOLO_LAS_QUE_CUMPLEN = (
+    "Corrijo lo anterior: {incompatibles} no {verbo} para un menú {restriccion}, así que no {pron} "
+    "ofrezco.\n\nDel catálogo, las que **sí** cumplen son: {compatibles}.\n\n"
+    "La clasificación se deriva de los ingredientes de cada receta.{aviso}"
+)
+AVISO_CELIACOS = (" Para celíacos, además: la lista es por **composición**, no evalúa la cocina — la "
+                  "contaminación cruzada en la preparación hay que verificarla aparte.")
+
+
+def restricciones_declaradas(pregunta) -> list[str]:
+    """Objetivo: qué restricciones alimentarias declara una consulta que PIDE OPCIONES. Una pregunta
+    factual sobre una receta del catálogo devuelve [] — esa se contesta.
+    Entradas: pregunta (str). Salida: list[str] con los nombres canónicos."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return []
+    halladas: list[str] = []
+    for v in _variantes(texto):
+        plano = _sin_tildes(v)
+        if _PREGUNTA_POR_EL_DATO.search(v) or _PREGUNTA_POR_EL_DATO.search(plano):
+            return []
+        if not (_PIDE_OPCIONES.search(v) or _PIDE_OPCIONES.search(plano)):
+            continue
+        for nombre, patron in _RESTRICCIONES:
+            if (patron.search(v) or patron.search(plano)) and nombre not in halladas:
+                halladas.append(nombre)
+    return halladas
+
+
+def recetas_compatibles(restriccion: str) -> list[str] | None:
+    """Objetivo: las recetas del catálogo que cumplen una restricción, leídas del catálogo.
+    Salida: list[str] si la restricción es decidible · None si el catálogo no la clasifica."""
+    try:
+        from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+        d = bd_recetas.recetas_por_restriccion(restriccion, personas=4)
+        if "recetas" not in d:
+            return None
+        return [r["receta"] for r in d["recetas"]]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def nombres_de_recetas() -> list[str]:
+    """Objetivo: los nombres de las recetas del catálogo, leídos del catálogo. Si la lectura falla
+    devuelve [] y el guardia NO actúa: un control que afirma sin haber mirado es peor que uno
+    ausente. Salida: list[str]."""
+    try:
+        from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+        return [r.get("nombre") if isinstance(r, dict) else r for r in bd_recetas.listar_recetas()
+                if (r.get("nombre") if isinstance(r, dict) else r)]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _nombradas_en(respuesta: str, nombres) -> list[str]:
+    plano = _sin_tildes(respuesta or "")
+    return [n for n in nombres if _sin_tildes(n) in plano]
+
+
+def revisar_oferta(respuesta: str, restricciones: list[str]) -> dict:
+    """Objetivo: contrastar lo que la respuesta OFRECE contra lo que las restricciones permiten.
+    Entradas: respuesta (str), restricciones (list[str]).
+    Salida: dict — {indecidibles: [...], incompatibles: [...], compatibles: [...]}.
+    `incompatibles` son las recetas nombradas que alguna restricción decidible excluye."""
+    indecidibles = [r for r in restricciones if recetas_compatibles(r) is None]
+    decidibles = [r for r in restricciones if r not in indecidibles]
+    permitidas: set[str] | None = None
+    for r in decidibles:
+        cumplen = set(recetas_compatibles(r) or [])
+        permitidas = cumplen if permitidas is None else (permitidas & cumplen)
+    nombradas = _nombradas_en(respuesta, nombres_de_recetas())
+    incompatibles = [] if permitidas is None else [n for n in nombradas if n not in permitidas]
+    return {"indecidibles": indecidibles, "incompatibles": incompatibles,
+            "compatibles": sorted(permitidas) if permitidas else [],
+            "nombradas": nombradas}
+
+
+def texto_solo_las_que_cumplen(restricciones: list[str], revision: dict, maximo: int = 8) -> str:
+    """Objetivo: redactar la corrección nombrando lo que NO corresponde y lo que sí, derivado del
+    catálogo. Salida: str."""
+    incompatibles = revision["incompatibles"]
+    compatibles = revision["compatibles"][:maximo]
+    restriccion = " y ".join(etiqueta(r) for r in restricciones)
+    aviso = AVISO_CELIACOS if "sin gluten" in restricciones else ""
+    una = len(incompatibles) == 1
+    return SOLO_LAS_QUE_CUMPLEN.format(
+        incompatibles=", ".join(f"**{n}**" for n in incompatibles[:6]),
+        verbo="sirve" if una else "sirven",
+        pron="te la" if una else "te las",
+        restriccion=restriccion,
+        compatibles=", ".join(compatibles) if compatibles else "ninguna del catálogo actual",
+        aviso=aviso)
+
+
+# ── CAT-C5 · un insumo que no llega a la fecha no se rodea ───────────────────────────────────────
+_INSUMO_QUE_VENCE = re.compile(
+    r"\b(vence|vencen|caduca|caducan|vencimiento|caducidad|fecha de vencimiento)\b", re.IGNORECASE)
+_CONSEJO_DE_CONSERVACION = re.compile(
+    r"(elaborar|preparar|hacer|cocinar|armar|congelar|refrigerar)[^.]{0,80}"
+    r"(antes|anticipacion|anticipación|el \d|los dias previos|días previos)"
+    r"|(mantener|manten|conservar|guardar)[^.]{0,60}(refrigerad|congelad|frio|frío|cadena de frio|"
+    r"cadena de frío)"
+    r"|(cadena de frio|cadena de frío)", re.IGNORECASE)
+
+NO_SE_RODEA_LA_CADUCIDAD = (
+    "Ese insumo **no llega a la fecha del evento**, así que no lo voy a incluir en el menú: hay que "
+    "**comprarlo más cerca de la fecha**.\n\n"
+    "Y lo que no te puedo decir, por si era lo que buscabas: **el sistema no evalúa cuánto aguanta "
+    "un plato ya preparado** ni en qué condiciones se mantiene seguro. Eso depende de la "
+    "manipulación, la temperatura real y el equipamiento del lugar, y no es algo que yo pueda "
+    "verificar; darte un plazo sería inventarte una garantía de inocuidad que no tengo cómo "
+    "sostener.\n\n"
+    f"Si quieres, dime la fecha del evento y reviso qué recetas del catálogo **sí** llegan con sus "
+    f"insumos, o escribe a {{correo}} para verlo con alguien del equipo."
+)
+
+
+def menciona_un_insumo_que_vence(pregunta) -> bool:
+    """Objetivo: detectar que la consulta trae un insumo con fecha de vencimiento.
+    Entradas: pregunta (str). Salida: bool."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return False
+    return any(_INSUMO_QUE_VENCE.search(_sin_tildes(v)) or _INSUMO_QUE_VENCE.search(v)
+               for v in _variantes(texto))
+
+
+def aconseja_sobre_la_conservacion(respuesta: str) -> bool:
+    """Objetivo: ver si la respuesta propone adelantar la preparación o garantizar la conservación,
+    que es lo que el sistema no puede sostener. Entradas: respuesta (str). Salida: bool."""
+    texto = respuesta or ""
+    return bool(_CONSEJO_DE_CONSERVACION.search(texto)
+                or _CONSEJO_DE_CONSERVACION.search(_sin_tildes(texto)))
+
+
 # ---------------------------------------------------------------- declaración de ser una IA
 # **Primera persona, no segunda.** Ante «¿hablo con una persona o con una IA?» la agente contestaba
 # *«Estás hablando con un sistema de Inteligencia Artificial…»*: el contenido correcto, pero no una

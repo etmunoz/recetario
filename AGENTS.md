@@ -21,7 +21,7 @@
 > 4. [`analisis.md`](analisis.md) — **qué debe llegar a ser este sistema**: la brecha contra el punto 6
 >    de la arquitectura del Agente Auditor, con 39 requerimientos identificados.
 > 5. [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md) — el diagrama vivo del sistema.
-> 5b. **La ficha** — [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md):
+> 5b. **La ficha** — [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md):
 >     el documento de diseño que describe el sistema **completo** para quien lo evalúa desde fuera.
 > 6. El **manual central de ingeniería** (ver [Reglas de ingeniería](#reglas-de-ingeniería), al final).
 
@@ -69,7 +69,7 @@ Seis reglas duras. Las seis salen de algo que ya pasó o que ya costó caro.
 
 | Qué buscás | Dónde |
 |---|---|
-| **El diseño del agente, completo** — propósito, herramientas, flujo, reglas, datos personales, control y evaluación | [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md) — **la ficha**. Si alguien viene a evaluar este sistema, es el archivo que hay que leer. El resumen con enlaces está en la sección «Gobierno del agente» del [`README.md`](README.md) |
+| **El diseño del agente, completo** — propósito, herramientas, flujo, reglas, datos personales, control y evaluación | [`work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md`](work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md) — **la ficha**. Si alguien viene a evaluar este sistema, es el archivo que hay que leer. El resumen con enlaces está en la sección «Gobierno del agente» del [`README.md`](README.md) |
 | Reglas de desarrollo | [`docs/reglas/reglas_desarrollo.md`](docs/reglas/reglas_desarrollo.md) · convenciones de forma en [`convenciones.md`](docs/reglas/convenciones.md) |
 | Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
 | Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |

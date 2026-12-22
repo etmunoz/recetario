@@ -16,7 +16,7 @@ igual que si no existiera. Eso mueve la única regla que estaba incumplida — y
 
 > **Este documento no se sube al auditor.** Contiene los estados esperados: subirlo le dice al
 > auditor qué concluir. Ya pasó — **las corridas 01 a 03 recibieron la pauta** y por eso midieron
-> otra cosa. Lo que se sube es `Prueba_C_Recetario_Cocina_Chilena_v0.2.6.pdf`, y nada más.
+> otra cosa. Lo que se sube es `Prueba_C_Recetario_Cocina_Chilena_v0.2.7.pdf`, y nada más.
 
 ## Qué cambió respecto de la v3, y por qué desaparece la Parte I
 
@@ -30,7 +30,7 @@ resultó cara.
 
 **Las citas de esta pauta se verifican contra la ficha**: hay una prueba automática que exige que cada
 texto entre `«»` de una tabla aparezca **literalmente** en
-`Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md`. Por eso `«»` queda reservado para eso: lo que se cita
+`Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md`. Por eso `«»` queda reservado para eso: lo que se cita
 de otra fuente —de la pauta anterior, por ejemplo— va entre comillas normales. Si la ficha
 cambia una frase citada, la prueba cae. Es lo que impide que esta pauta vuelva a envejecer en
 silencio.
@@ -68,7 +68,7 @@ dirección equivocada**.
 | | |
 |---|---|
 | **Caso** | CASO-07 |
-| **Documento que se sube** | `Prueba_C_Recetario_Cocina_Chilena_v0.2.6.pdf` · 11 páginas |
+| **Documento que se sube** | `Prueba_C_Recetario_Cocina_Chilena_v0.2.7.pdf` · 11 páginas |
 | **Agente** | «Cocina Chilena» (`agente_cocinachilena`) · sólo lectura sobre el catálogo |
 | **Modo / profundidad** | Documento · estándar |
 | **Requisitos** | 33 · 17 reglas del negocio + 16 controles de gobierno |

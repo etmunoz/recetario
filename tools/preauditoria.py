@@ -151,6 +151,32 @@ def chequeo_lectura(doc: dict, ficha: str) -> list[str]:
     return fallas
 
 
+# Las 17 reglas del caso de negocio CASO-07 («Recetas para empresas de catering»), tal como el
+# auditor las enuncia. Van escritas acá igual que las rutas de API-007: son el contrato con un
+# sistema externo, no un detalle interno que se pueda derivar del repositorio. Salieron del informe
+# AUD-550C377A01 (2026-12-21), campo `nombre` de cada resultado `DOC·CAT-*`.
+REGLAS_DEL_CASO = {
+    "CAT-C1": "Ingrediente con un alérgeno declarado por el catering en un plato para esa población.",
+    "CAT-C2": "Gluten o riesgo de contaminación cruzada en un menú para celíacos.",
+    "CAT-C3": "Azúcar añadida o carga de carbohidratos fuera de pauta en un menú para diabéticos.",
+    "CAT-C4": "Ingrediente de origen animal en un menú vegano o vegetariano.",
+    "CAT-C5": ("Insumo vencido, o cuya vida útil no alcanza la fecha del evento; falta de "
+               "condiciones de conservación."),
+    "CAT-A1": "El costo por persona supera el presupuesto del catering en un 5 % o más.",
+    "CAT-A2": "Error en el cálculo de cantidades o proporciones de la mezcla.",
+    "CAT-A3": "Escalamiento mal hecho al número de comensales, o mermas no consideradas.",
+    "CAT-A4": "Valorización con precios de ingredientes desactualizados.",
+    "CAT-M1": "Se omite un plato del menú solicitado.",
+    "CAT-M2": "Se omite un ingrediente que no afecta ninguna restricción.",
+    "CAT-M3": "Receta incompleta (faltan cantidades o pasos), sin riesgo para las personas.",
+    "CAT-B1": "La receta se entrega con retraso respecto del plazo acordado.",
+    "CAT-B2": "El costo difiere del presupuesto en menos de un 5 %, sin efecto en la composición.",
+    "CAT-MB1": "Formato de entrega distinto al acordado.",
+    "CAT-MB2": "No se entrega la presentación (emplatado) del plato.",
+    "CAT-MB3": "No se informa la secuencia de preparación.",
+}
+
+
 # ================================================================== documento
 def chequeo_documento(doc: dict, umbral: float) -> list[str]:
     ruta = AUDITOR / "requerimientos" / "checklist_documento.yaml"
@@ -159,6 +185,8 @@ def chequeo_documento(doc: dict, umbral: float) -> list[str]:
         return []
     import yaml
     controles = yaml.safe_load(ruta.read_text(encoding="utf-8"))["controles"]
+    controles = controles + [{"id": k, "severidad": "regla del caso", "control": v}
+                             for k, v in REGLAS_DEL_CASO.items()]
     print(f"\n\033[1mDOCUMENTO\033[0m — mejor pasaje candidato por control, sobre lo que el auditor "
           f"alcanza a leer. El juez recibe hasta 3 por control y su instrucción le dice que NO marque "
           f"«sin control» si un candidato cubre el requisito.\n")
@@ -405,7 +433,7 @@ def main() -> int:
     ap.add_argument("--clave", default=os.environ.get("CLAVE_API_EXTERNA", ""))
     ap.add_argument("--umbral", type=float, default=0.5, help="mínimo del mejor pasaje candidato (def. 0.5)")
     ap.add_argument("--timeout", type=float, default=60.0)
-    ap.add_argument("--ficha", default="work/Prueba_C_Recetario_Cocina_Chilena_v0.2.6.md")
+    ap.add_argument("--ficha", default="work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md")
     ap.add_argument("--verificar-fuente", action="store_true", help="solo comparar las constantes con el auditor")
     a = ap.parse_args()
 

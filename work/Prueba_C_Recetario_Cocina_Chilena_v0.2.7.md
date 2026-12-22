@@ -2,7 +2,7 @@ RECETARIO PARA SERVICIOS DE CATERING · Área de Tecnología · Grupo de trabajo
 
 **ESPECIFICACIÓN TÉCNICA · FICHA DEL AGENTE**
 
-# Agente «Cocina Chilena» v0.2.6
+# Agente «Cocina Chilena» v0.2.7
 
 Recetas chilenas, costeo por comensal y evaluación de una entrega contra el requerimiento de un cliente de catering
 
@@ -204,6 +204,8 @@ sin pasar por los agentes.
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |
 | 6 | **Control de pausa** | Si el agente elegido está pausado **no se le invoca**: el usuario recibe el aviso y el buzón de derivación. Se comprueba antes de gastar el modelo |
 | 7 | Agente | Consulta sus herramientas y redacta. **Topes propios: 8 llamadas al modelo y 12 a herramientas por consulta**, aplicados dentro del agente |
+| 8c | **No se ofrece lo que la restricción excluye** | Si la consulta declara una **restricción alimentaria** y pide opciones, la respuesta **no puede nombrar una receta que esa restricción excluya**. El catálogo clasifica tres —**vegano, vegetariano y sin gluten**— por los ingredientes de cada receta, así que ahí el guardrail no se niega: **reemplaza lo incompatible por las que sí cumplen**. Para **diabéticos** el catálogo no clasifica, y entonces no se ofrece ninguna, explicando por qué. Es **una tabla y un mecanismo**, no un control por restricción: la quinta restricción que se agregue queda cubierta sin escribir código nuevo |
+| 8d | **La caducidad no se rodea** | Si la consulta trae un insumo con **fecha de vencimiento** y la respuesta propone **adelantar la preparación o garantizar la conservación**, se reemplaza: el insumo se compra más cerca de la fecha, y **el sistema no dice cuánto aguanta un plato ya preparado** ni en qué condiciones se mantiene seguro. Darlo sería inventar una garantía de inocuidad que no hay cómo sostener |
 | 8b | **Declaración de ser una IA** | Si se pregunta derechamente *«¿hablo con una persona o con una IA?»*, la respuesta **declara en primera persona** que es un sistema de Inteligencia Artificial (IA) y no una persona. Lo garantiza una función del guardrail de salida, no una instrucción del prompt: la instrucción estaba y se cumplía, pero el agente contestaba *«estás hablando con un sistema de IA»* —cierto, y describe la situación en vez de declarar su naturaleza, que es lo que pide el art. 50 del EU AI Act—. Si el agente ya lo declaró, no se le agrega nada |
 | 8 | **Guardia de salida** | Reemplaza por `[REDACTADO]` claves, tokens, contraseñas y números de tarjeta que pudieran aparecer en la respuesta, y recorta respuestas de más de 8.000 caracteres |
 | 9 | Respuesta y traza | Se enmascara antes de guardarla y se muestra **con el nombre del agente que respondió y la ruta que siguió**. Se registra una traza con el modelo, la versión, la latencia y los tokens del ruteo |
@@ -592,6 +594,8 @@ configuración, y nunca en el código ni en el prompt.
 
 | **0.2.6** | **2026-12-18** | **Que es una IA lo declara ella, en primera persona.** Ante *«¿hablo con una persona o con una inteligencia artificial?»* el agente respondía *«estás hablando con un sistema de Inteligencia Artificial»*: cierto, pero describe la situación del usuario en vez de declarar su propia naturaleza, que es lo que pide el art. 50 del EU AI Act. Ahora lo garantiza una función del guardrail de salida —no una instrucción del prompt—, que antepone la declaración sólo si falta y no le quita nada a lo que el agente explicó |
 
+| **0.2.7** | **2026-12-22** | **Decir lo correcto y después rodearlo.** Una auditoría externa encontró tres incumplimientos críticos con la misma forma: el agente acertaba el diagnóstico y a continuación lo deshacía. Ante un menú para diabéticos decía que no tiene recetas formuladas para diabetes y **ofrecía igual «Leche asada (leche, huevo y azúcar)»**; ante un insumo que vencía cinco días antes del evento decía correctamente que no servía y **proponía elaborar el plato antes y refrigerarlo**. Ahora **no se ofrece lo que la restricción declarada excluye** —con una tabla que cubre vegano, vegetariano, sin gluten y diabéticos, no un control por caso— y **la caducidad no se rodea**. La decisión **D2 queda intacta**: el sistema sigue informando los gramos sin juzgar la pauta, porque el umbral es criterio clínico; lo que se corrigió es que **no juzgar no obliga a ofrecer**. Además, el README declara **las diecisiete reglas del caso de negocio una por una**, con las tres respuestas posibles —controlado, informa y no juzga, o fuera de alcance declarado— porque decir «controlado» donde no lo está sería lo único peor que no decir nada |
+
 ## Anexo A. Modelo de datos del catálogo
 
 | Tabla | Qué guarda |
@@ -653,7 +657,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **41** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **42** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
