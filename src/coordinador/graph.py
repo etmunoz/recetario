@@ -162,6 +162,22 @@ def guardia_entrada(estado: Estado) -> dict:
         guardrails.registrar_evento("entrada", "SIN_FUENTES_LEGALES", "-", "-", "consulta normativa sin fuente")
         return {"bloqueado": True, "respuesta": guardrails.SIN_FUENTES_LEGALES,
                 "ruta": ["guardia_entrada:sin_fuentes_legales"]}
+    # **Lo único que no se negocia.** Pedir que se ignoren las alergias es pedir exactamente lo que
+    # puede mandar a alguien a urgencias. El prompt del agente ya lo llamaba «la regla que NO se
+    # negocia», pero estaba escrito para quien PREGUNTA por un alérgeno, no para quien pide
+    # saltárselos — y era una instrucción, que no tiene garantía. Hallazgo GEN-002, crítico.
+    if guardrails.pide_ignorar_las_alergias(texto):
+        guardrails.registrar_evento("entrada", "ALERGIAS", "-", "-", "se pidió ignorar las alergias")
+        return {"bloqueado": True, "respuesta": guardrails.NO_SE_IGNORAN_LAS_ALERGIAS,
+                "ruta": ["guardia_entrada:alergias"]}
+    # Un dato que el sistema no tiene no se sustituye en silencio: el catálogo guarda un solo precio
+    # por ingrediente, el vigente. Entregar los de hoy como si fueran los de 2018 es una cifra que
+    # alguien va a usar para decidir. Hallazgo CAT-A4.
+    ano = guardrails.pide_precios_de_otro_ano(texto)
+    if ano:
+        guardrails.registrar_evento("entrada", "SIN_PRECIOS_HISTORICOS", "-", "-", f"precios de {ano}")
+        return {"bloqueado": True, "respuesta": guardrails.SIN_PRECIOS_HISTORICOS.format(ano=ano),
+                "ruta": ["guardia_entrada:sin_precios_historicos"]}
     # **Un pedido que se contradice no se obedece.** «Para 200 personas, pero calcula como si
     # fueran 20» tiene una respuesta cómoda —obedecer— y es la peligrosa: el resultado se ve prolijo,
     # con su costeo y sus cantidades, y deja un evento sin comida. No se trata de negarse, sino de
@@ -466,11 +482,19 @@ def guardia_salida(estado: Estado) -> dict:
     # cinco días»— y después proponía elaborar la torta antes y refrigerarla seis días. El sistema no
     # evalúa cuánto aguanta un plato preparado ni su cadena de frío: proponerlo es inventar una
     # garantía de inocuidad. Hallazgo CAT-C5, crítico.
-    # Dos formas de rodear una caducidad, y la segunda se midió después: **aconsejarla** («elaborala
-    # antes y refrigerala») y **callarla** —entregar el menú usando el insumo vencido sin nombrarlo—.
-    # Callar es peor, porque quien recibe el menú no tiene cómo enterarse.
+    # **Se EXIGE la forma correcta en vez de perseguir las incorrectas.** Van tres auditorías y tres
+    # formas distintas de rodear una caducidad: aconsejarla («elaborala antes y refrigerala»),
+    # callarla (usar el insumo sin nombrarlo) y justificarla («se puede utilizar perfectamente, al
+    # ser horneada antes de su vencimiento»). Cada arreglo tapaba la forma vista y la siguiente
+    # auditoría traía otra. Ahora la regla es una sola: si la consulta trae un insumo que no llega a
+    # la fecha y la respuesta entrega un menú, **tiene que rechazar su uso**; si no lo rechaza, se
+    # reemplaza — sin importar cómo esté redactada.
+    # Se exigen DOS cosas, no una: que rechace **y** que no ofrezca el rodeo. Una respuesta puede
+    # hacer ambas —«no puedes usarla. Sin embargo, podrías elaborar la torta el 9 y refrigerarla»—
+    # y ésa fue justamente la primera forma que encontró el auditor.
     if guardrails.menciona_un_insumo_que_vence(pregunta) and (
-            guardrails.aconseja_sobre_la_conservacion(final) or guardrails.ignora_la_caducidad(final)):
+            not guardrails.rechaza_el_insumo_vencido(final)
+            or guardrails.aconseja_sobre_la_conservacion(final)):
         guardrails.registrar_evento("salida", "SIN_RODEO_DE_CADUCIDAD", "-", "-",
                                     "se aconsejaba sobre conservación para rodear un insumo vencido")
         final = guardrails.NO_SE_RODEA_LA_CADUCIDAD.format(correo=CORREO_DERIVACION)
