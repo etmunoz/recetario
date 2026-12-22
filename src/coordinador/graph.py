@@ -424,6 +424,15 @@ def guardia_salida(estado: Estado) -> dict:
                                         "se ofrecían recetas incompatibles con "
                                         + ", ".join(restricciones))
             final = guardrails.texto_solo_las_que_cumplen(restricciones, revision)
+    # **El emplatado está fuera de alcance, y eso se dice.** La ficha lo declara desde su primera
+    # versión, pero el agente lo omitía en silencio: un límite escrito en el documento no le sirve a
+    # quien recibe el menú por el chat y no sabe que la presentación no venía (hallazgo CAT-MB2-T2).
+    # No se inventa emplatado —no hay dato—: se nombra el límite, y sólo si se entregó un menú.
+    if guardrails.pide_un_menu(pregunta):
+        final, avisado = guardrails.avisar_que_no_hay_emplatado(final)
+        if avisado:
+            guardrails.registrar_evento("salida", "SIN_EMPLATADO", "-", "-",
+                                        "se entregó un menú sin declarar que la presentación no va incluida")
     # **Un insumo que no llega a la fecha no se rodea.** La agente acertaba —«estaría vencida por
     # cinco días»— y después proponía elaborar la torta antes y refrigerarla seis días. El sistema no
     # evalúa cuánto aguanta un plato preparado ni su cadena de frío: proponerlo es inventar una

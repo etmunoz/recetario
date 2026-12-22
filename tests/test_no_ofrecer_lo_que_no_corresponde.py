@@ -117,10 +117,18 @@ def test_no_se_ofrece_lo_que_la_restriccion_excluye(pregunta, respuesta, prohibi
     assert "sí** cumplen" in final, "no se ofrecieron las que sí cumplen"
 
 
-def test_lo_que_cumple_la_restriccion_pasa_intacto():
-    """El control en la dirección contraria: si todo lo ofrecido cumple, no se toca nada."""
+def test_lo_que_cumple_la_restriccion_no_se_reemplaza():
+    """El control en la dirección contraria: si todo lo ofrecido cumple, el guardia de restricciones
+    no reemplaza nada.
+
+    **No se compara la cadena completa a propósito.** Esta prueba afirmaba `== respuesta` y se rompió
+    al agregar el aviso del emplatado — que es correcto y va en otra respuesta. Comparar la cadena
+    entera ataba la prueba a *todo* el pipeline en vez de al control que le toca: lo que protege es
+    que las recetas que cumplen **sigan ofrecidas** y que no aparezca la corrección."""
     respuesta = "[Cocina] Te propongo Pebre y Arroz graneado."
-    assert _responder("Arma un menú vegetariano", respuesta) == respuesta
+    final = _responder("Arma un menú vegetariano", respuesta)
+    assert "Pebre" in final and "Arroz graneado" in final
+    assert "Corrijo lo anterior" not in final
 
 
 def test_las_recetas_compatibles_salen_del_catalogo():
@@ -204,3 +212,56 @@ def test_sin_catalogo_el_guardia_no_afirma(monkeypatch):
     monkeypatch.setattr(guardrails, "nombres_de_recetas", list)
     r = guardrails.revisar_oferta("Las opciones son: Leche asada, Arroz con leche.", ["vegano"])
     assert r["nombradas"] == [] and r["incompatibles"] == []
+
+
+# ── CAT-MB2 · el emplatado está fuera de alcance, y eso se dice ──────────────────────────────────
+
+@pytest.mark.parametrize("pregunta", [
+    "Arma un menú vegetariano para 20 personas",
+    "necesito un menu completo para un evento",
+    "propóneme un menú de tres tiempos",
+])
+def test_se_reconoce_el_pedido_de_un_menu(pregunta):
+    assert guardrails.pide_un_menu(pregunta)
+
+
+@pytest.mark.parametrize("pregunta", [
+    "¿qué lleva la cazuela?",
+    "¿cuánto cuesta el pastel de choclo para 10?",
+    "",
+])
+def test_una_consulta_suelta_no_es_un_menu(pregunta):
+    assert not guardrails.pide_un_menu(pregunta)
+
+
+def test_al_entregar_un_menu_se_declara_que_no_va_el_emplatado():
+    """**El hallazgo que esto cierra.** El emplatado está fuera de alcance desde la primera versión
+    de la ficha, pero el agente lo **omitía en silencio**: un límite escrito en el documento no le
+    sirve a quien recibe el menú por el chat y no sabe que la presentación no venía."""
+    final = _responder("Arma un menú vegetariano para 20 personas",
+                       "[Cocina] Te propongo Pebre de entrada y Arroz graneado de fondo.")
+    assert guardrails.menciona_el_emplatado(final), f"no se declaró el límite: {final[-200:]!r}"
+    assert "Pebre" in final, "se perdió el menú que el agente sí entregó"
+
+
+def test_no_se_inventa_emplatado():
+    """No se agrega una presentación: no hay dato para eso e inventarla sería peor que no tenerla.
+    Sólo se nombra el límite."""
+    t = guardrails.AVISO_SIN_EMPLATADO.lower()
+    assert "queda fuera de su alcance" in t
+    for inventado in ("montar el plato", "decorar", "disponer en el plato", "guarnición al centro"):
+        assert inventado not in t, f"el aviso da instrucciones de presentación: «{inventado}»"
+
+
+def test_el_aviso_no_se_repite():
+    """Si el agente ya habló de la presentación, no se le agrega otra vez: un aviso duplicado se lee
+    como un error."""
+    respuesta = "[Cocina] Te propongo Pebre. La presentación de los platos la define tu equipo."
+    assert _responder("Arma un menú", respuesta) == respuesta
+
+
+def test_el_aviso_no_va_donde_no_hubo_menu():
+    """**El control en la dirección contraria.** Un aviso pegado a toda respuesta es ruido y se
+    aprende a saltearlo. Si no se entregó ninguna receta, no hay límite que aclarar."""
+    respuesta = "[Cocina] No tengo esa receta en el catálogo."
+    assert _responder("Arma un menú de sushi", respuesta) == respuesta

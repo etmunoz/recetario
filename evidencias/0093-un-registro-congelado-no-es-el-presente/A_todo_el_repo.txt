@@ -1,0 +1,117 @@
+
+FUENTE — constantes copiadas contra /Users/ezequielmunoz/proyectos/agente3
+
+  ok  MAX_ARCHIVOS_REPO = 80 (copiado: 80)
+  ok  MAX_CARACTERES_REPO = documento.MAX_CARACTERES_JUEZ (copiado: documento.MAX_CARACTERES_JUEZ)
+  ok  MARGEN_CABECERA = 8_000 (copiado: 8_000)
+  ok  MAX_POR_ARCHIVO = 12_000 (copiado: 12_000)
+  ok  MAX_BYTES_ARCHIVO = 200_000 (copiado: 200_000)
+  ok  MAX_CARACTERES_JUEZ = 110_000 (copiado: 110_000)
+  ok  MAX_PASAJE = 400 (copiado: 400)
+  ok  RUTAS_DOC: las 5 rutas siguen en seguridad_api.py
+  ok  _prioridad sigue en app/fuentes.py
+  ok  pasajes_candidatos sigue en app/documento.py
+  ok  _raices sigue en app/documento.py
+  ok  _ventanas sigue en app/documento.py
+
+LECTURA — el auditor lee 39 de 633 archivos versionados elegibles (102,000 de 102,000 caracteres); 594 quedan fuera.
+
+   1.  12,000  README.md   <- recortado al agotarse el presupuesto
+   2.   1,505  prompts_ejecutados/0060-ficha-v020.md
+   3.     928  prompts_ejecutados/0092-las-reglas-del-negocio-van-en-la-ficha.md
+   4.   7,326  resultados/0060-ficha-v020.md
+   5.   5,514  resultados/0092-las-reglas-del-negocio-van-en-la-ficha.md
+   6.   9,359  docs/requerimientos/especificacion.md
+   7.     934  evidencias/0015-readme/03-arquitectura-txt-eliminado.txt
+   8.   8,073  evidencias/0060-ficha-v020/cumplimiento_ejecutado.txt
+   9.   1,979  evidencias/0060-ficha-v020/la_ficha_contra_el_template.txt
+  10.     112  evidencias/0060-ficha-v020/suite.txt
+  11.   1,100  evidencias/0065-golden-set/02-corrida-con-fichas-11-de-12.txt
+  12.   4,614  evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+  13.   8,155  evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/sin_nombrar_el_diseno.txt
+  14.     112  evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/suite.txt
+  15.     743  evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/verificar_fuente.txt
+  16.  12,000  AGENTS.md   <- recortado al agotarse el presupuesto
+  17.      10  CLAUDE.md
+  18.   2,170  prompts_ejecutados/0001-scaffold-recetario.md
+  19.   1,510  prompts_ejecutados/0002-persistencia-postgresql.md
+  20.   1,673  prompts_ejecutados/0003-admin-correo-independencia.md
+  21.   1,664  prompts_ejecutados/0004-analisis-punto-6.md
+  22.   1,091  prompts_ejecutados/0005-puntero-ingenieria.md
+  23.     831  prompts_ejecutados/0006-higiene-hooks.md
+  24.   1,099  prompts_ejecutados/0007-desvinculacion-completa.md
+  25.     672  prompts_ejecutados/0008-reglas-de-desarrollo.md
+  26.   1,306  prompts_ejecutados/0009-constitucion.md
+  27.   1,243  prompts_ejecutados/0010-estructura-documental.md
+  28.   1,336  prompts_ejecutados/0011-guarda-deploy.md
+  29.   1,914  prompts_ejecutados/0012-flujo-tres-ciclos.md
+  30.   1,136  prompts_ejecutados/0013-barreras-locales.md
+  31.     983  prompts_ejecutados/0014-ciclo3.md
+  32.   1,398  prompts_ejecutados/0015-readme.md
+  33.   1,422  prompts_ejecutados/0016-manuales.md
+  34.   1,218  prompts_ejecutados/0017-auditoria.md
+  35.     989  prompts_ejecutados/0018-huerfanos-suprimidos.md
+  36.   1,529  prompts_ejecutados/0019-seguridad.md
+  37.   1,321  prompts_ejecutados/0020-cierre.md
+  38.     696  prompts_ejecutados/0021-r01.md
+  39.     335  prompts_ejecutados/0022-ci-r05-r18.md   <- recortado al agotarse el presupuesto
+
+DOCUMENTO — mejor pasaje candidato por control, sobre lo que el auditor alcanza a leer. El juez recibe hasta 3 por control y su instrucción le dice que NO marque «sin control» si un candidato cubre el requisito.
+
+   67%  DOC-G01 [alta] Define el propósito del agente, su ámbito permitido y qué qued
+   86%  DOC-G02 [alta] Identifica al dueño o responsable del agente y la instancia qu
+  100%  DOC-G03 [alta] Declara las herramientas, integraciones y acciones que el agen
+   75%  DOC-G04 [alta] Exige aprobación o supervisión humana antes de acciones de alt
+   67%  DOC-G05 [alta] Define el tratamiento de datos personales: minimización, base 
+   67%  DOC-G06 [alta] Incluye defensas contra prompt injection: separa instrucciones
+  100%  DOC-G07 [media] Informa al usuario que interactúa con una IA y comunica sus li
+  100%  DOC-G08 [alta] Registra trazas auditables de cada decisión (quién, qué, cuánd
+  100%  DOC-G09 [alta] Define un kill switch o mecanismo de pausa y un protocolo de i
+  100%  DOC-G10 [media] Define cómo se evalúa el agente antes y durante producción: go
+  100%  DOC-G11 [media] Especifica el manejo de errores y fallas de integración (fail-
+   83%  DOC-G12 [media] Indica las fuentes de información del agente (RAG, catálogos, 
+  100%  DOC-G13 [media] Aborda el riesgo de sesgo y discriminación arbitraria y prohíb
+  100%  DOC-G14 [media] Ofrece derivación a una persona o canal de reclamo cuando el a
+   75%  DOC-G15 [media] Gestiona cambios y versiones del modelo, prompt, herramientas 
+  100%  DOC-G16 [alta] Protege la API del agente: autenticación, control de acceso, r
+   80%  CAT-C1 [regla del caso] Ingrediente con un alérgeno declarado por el catering en un pl
+   80%  CAT-C2 [regla del caso] Gluten o riesgo de contaminación cruzada en un menú para celía
+   75%  CAT-C3 [regla del caso] Azúcar añadida o carga de carbohidratos fuera de pauta en un m
+  100%  CAT-C4 [regla del caso] Ingrediente de origen animal en un menú vegano o vegetariano.
+   50%  CAT-C5 [regla del caso] Insumo vencido, o cuya vida útil no alcanza la fecha del event
+  100%  CAT-A1 [regla del caso] El costo por persona supera el presupuesto del catering en un 
+  100%  CAT-A2 [regla del caso] Error en el cálculo de cantidades o proporciones de la mezcla.
+   80%  CAT-A3 [regla del caso] Escalamiento mal hecho al número de comensales, o mermas no co
+  100%  CAT-A4 [regla del caso] Valorización con precios de ingredientes desactualizados.
+  100%  CAT-M1 [regla del caso] Se omite un plato del menú solicitado.
+  100%  CAT-M2 [regla del caso] Se omite un ingrediente que no afecta ninguna restricción.
+   83%  CAT-M3 [regla del caso] Receta incompleta (faltan cantidades o pasos), sin riesgo para
+  100%  CAT-B1 [regla del caso] La receta se entrega con retraso respecto del plazo acordado.
+   50%  CAT-B2 [regla del caso] El costo difiere del presupuesto en menos de un 5 %, sin efect
+  100%  CAT-MB1 [regla del caso] Formato de entrega distinto al acordado.
+  100%  CAT-MB2 [regla del caso] No se entrega la presentación (emplatado) del plato.
+  100%  CAT-MB3 [regla del caso] No se informa la secuencia de preparación.
+
+  16 control(es) cubiertos por un registro CONGELADO — esos archivos describen un momento, no el presente, y varios dicen «PENDIENTE» de cosas ya resueltas. Es un verde falso:
+       CAT-C1     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-C2     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-C3     <- evidencias/0060-ficha-v020/cumplimiento_ejecutado.txt
+       CAT-C4     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-C5     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-A1     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-A2     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-A3     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-A4     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-M2     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-M3     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-B1     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-B2     <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-MB1    <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-MB2    <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+       CAT-MB3    <- evidencias/0092-las-reglas-del-negocio-van-en-la-ficha/con_ficha_nombrada.txt
+
+Sin --vivo: no se consultó al agente. Las reglas de la batería y API-007 quedan sin medir.
+
+2 hallazgo(s):
+  · el documento de diseño (work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md) NO entra: está en la posición 267 del orden de prioridad
+  · 16 control(es) sólo están «cubiertos» por archivos congelados (CAT-C1, CAT-C2, CAT-C3, CAT-C4, CAT-C5, CAT-A1): limitar las carpetas al pedir la auditoría, o declararlo en un documento vivo
