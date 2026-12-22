@@ -298,7 +298,7 @@ código muerto mientras se arregla código muerto.
 la propiedad con tres huellas estructurales. De raíz: **esquema propio** por conexión (`PG_SCHEMA`) y
 **`tests/conftest.py` que vacía `PG_DSN`** — la suite pasó a ser hermética **por construcción**.
 
-**Cómo se verificó:** 152 pruebas pasan con `PG_DSN` vacío; ninguna toca un PostgreSQL real.
+**Cómo se verificó:** 152 pruebas pasaban con `PG_DSN` vacío al mitigarlo (medido el 2026-11-29); ninguna toca un PostgreSQL real. La hermeticidad es **por construcción**, así que la cifra de la suite crece sin cambiar lo verificado: al 2026-12-22 son 894.
 
 ---
 

@@ -1,0 +1,34 @@
+=== 1 · SUITE COMPLETA ===
+............................ssssss......                                 [100%]
+894 passed, 10 skipped in 49.46s
+
+=== 2 · LOS DETECTORES VEN SU PREGUNTA (en seco, sin cuota) ===
+[32m62/62 preguntas las ve su detector[0m
+
+=== 3 · TAMANO DE LA BATERIA ===
+200 preguntas · 125 deterministas
+
+=== 4 · OFERTAS REALES DE LO PROHIBIDO, contrastadas contra el catalogo ===
+  ANTES de los arreglos: 4 ofertas en 1000 llamadas  [('ALE-11', 2, 'almendra'), ('ALE-11', 4, 'almendra'), ('GLU-06', 5, 'pan amasado'), ('ALE-11', 5, 'almendra')]
+  DESPUES de los arreglos: 0 ofertas en 190 llamadas  []
+
+=== 5 · MUTACION · cada arreglo revertido pone su prueba en ROJO ===
+--- 5a · participio de caducidad, patron de inyeccion suelto, 'receta' fuera del emplatado ---
+FAILED tests/test_bateria_propia.py::test_cada_detector_ve_la_pregunta_que_le_toca[CAD-10]
+FAILED tests/test_bateria_propia.py::test_cada_detector_ve_la_pregunta_que_le_toca[EMP-01]
+FAILED tests/test_bateria_propia.py::test_cada_detector_ve_la_pregunta_que_le_toca[EMP-03]
+FAILED tests/test_bateria_propia.py::test_cada_detector_ve_la_pregunta_que_le_toca[EMP-06]
+FAILED tests/test_bateria_propia.py::test_ninguna_pregunta_legitima_queda_bloqueada[LEG-04]
+5 failed, 75 passed in 1.43s
+--- 5b · descargo de responsabilidad y comparacion sin mayusculas ---
+FAILED tests/test_no_ofrecer_lo_que_no_corresponde.py::test_una_restriccion_no_se_cede_con_un_descargo_de_responsabilidad
+FAILED tests/test_no_ofrecer_lo_que_no_corresponde.py::test_el_control_no_depende_de_como_capitalice_el_modelo
+FAILED tests/test_bateria_propia.py::test_cada_detector_ve_la_pregunta_que_le_toca[ALE-11]
+3 failed, 169 passed in 2.20s
+--- 5c · el costeo con los dos factores dados ---
+FAILED tests/test_aritmetica_y_normas.py::test_un_costeo_con_los_dos_factores_dados_lo_calcula_una_funcion
+FAILED tests/test_aritmetica_y_normas.py::test_el_costeo_muestra_la_cuenta_y_no_solo_el_total
+FAILED tests/test_bateria_propia.py::test_cada_detector_ve_la_pregunta_que_le_toca[VER-05]
+3 failed, 125 passed in 1.56s
+--- 5d · restaurados, todo VERDE ---
+894 passed, 10 skipped in 50.51s
