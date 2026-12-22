@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **40** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **41** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
@@ -127,6 +127,29 @@ no ejecuta nada al clonar, por diseño, así que no hay forma de automatizarlo.
 Para que la falta no pase inadvertida, `deploy/deploy_local_a_vps.sh` **se niega a desplegar** desde
 un clon sin los hooks puestos.
 
+**Creá el entorno antes** (`uv sync`): el instalador declara qué intérprete usan los hooks, y sin esa
+clave el revisor de secretos queda en «NO SÉ» y frena el commit.
+
+### En Windows
+
+Desde **PowerShell**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\instalar_hooks.ps1
+```
+
+Desde **Git Bash** sirve el mismo comando de arriba. El `.ps1` es sólo un lanzador —encuentra el
+`bash.exe` que trae Git para Windows y corre el `.sh`—: **toda la lógica vive en un solo archivo**,
+porque dos instaladores que hacen lo mismo divergen, se corrige uno y el otro sigue declarando lo
+anterior.
+
+Y una advertencia que en Windows **no es cosmética**: si el instalador avisa que no encontró el
+intérprete del entorno, no sigas sin resolverlo. Los alias de Python de la Microsoft Store están
+antes en el PATH y **fallan al ejecutarse**, así que las comprobaciones devuelven «NO SÉ», **no
+frenan**, y un push sin comprobar no se distingue de uno comprobado si nadie lee el aviso. El
+instalador se ejecuta de verdad en cada corrida del CI (trabajo `instalador-en-windows`), porque un
+instalador de PowerShell que nadie corrió no es un instalador.
+
 ---
 
 ## Empezar
@@ -137,7 +160,7 @@ volátil, y la suite corre sin red ni secretos. Para que los agentes *respondan*
 
 ```bash
 uv sync                                  # dependencias (Python 3.13 + uv)
-bash tools/instalar_hooks.sh             # hooks de este clon
+bash tools/instalar_hooks.sh             # hooks de este clon (Windows: tools\\instalar_hooks.ps1)
 uv run pytest -q                         # 151 pasan, 10 se saltan — sin red ni secretos
 
 cp .env.example .env                     # completar GOOGLE_API_KEY, API_KEY, WEB_* …
@@ -279,7 +302,7 @@ recetario/
 ├── src/config/                 ajustes · bootstrap · usuarios · estado de la cuota
 ├── src/rag/ · src/integraciones/   infra conservada, todavía sin agente que la use
 ├── tests/                      la suite (sin red ni secretos)
-├── tools/                      utilidades; instalar_hooks.sh es obligatorio por clon
+├── tools/                      utilidades; instalar_hooks.sh (.ps1 en Windows) es obligatorio por clon
 ├── deploy/                     systemd, proxy y el script de despliegue
 ├── docs/                       reglas · requerimientos · decisiones · planes · roadmap
 └── prompts_ejecutados/ resultados/ evidencias/      la bitácora

@@ -1,0 +1,19 @@
+Instalando los hooks en este clon (/Users/ezequielmunoz/proyectos/recetario)
+  ok  core.hooksPath = .githooks
+  ok  ingenieria.python = .venv/bin/python (Python 3.13.15)
+  ok  ingenieria.revisor = 2.31.0/herramientas/seguridad/revisar_secretos.py
+  ok  ingenieria.verificar-cifras-central = 2.31.0/herramientas/documentacion/verificar_cifras.py
+  ok  ingenieria.verificar-cifras = tools/verificar_cifras_vivas.py (solo documentos vivos)
+  ok  ingenieria.rutas-prohibidas = credenciales, logs, data
+
+Comprobacion: los hooks estan donde git los va a buscar
+  ok     pre-commit
+  ok     pre-push
+  ok     post-commit
+  ok     pre-commit-proyecto
+  ok     pre-push-proyecto
+
+Listo. Lo que queda activo en este clon:
+  - no entra un secreto al historial (pre-commit)
+  - no se commitea ni se empuja a main: todo por PR (pre-commit-proyecto / pre-push-proyecto)
+  - la suite corre antes de cada push (pre-push)
