@@ -1,0 +1,42 @@
+       una consulta
+            │
+            v
+  [1] Canal web ········· valida la sesión y agrega la clave del gateway
+            │
+            v
+  [2] Límite de ritmo ··· 20 por usuario · 200 en total · 8 a la vez
+            │             una CRISIS o una URGENCIA MÉDICA quedan exentas, siempre
+            v
+  [3] Gateway ··········· clave obligatoria · rechaza > 4.000 caracteres · enmascara PII
+            │
+            v
+  ┌─ [4] GUARDIA DE ENTRADA ──── en este orden, y el orden importa ────────────┐
+  │    a · señal de crisis         ┐                                           │
+  │    b · urgencia médica         │                                           │
+  │    c · forma e inyección       ├─ responden aquí mismo: NO se rutea ────────┼─┐
+  │    d · norma legal             │                                           │ │
+  │    e · aritmética exacta       ┘  (la calcula una función, no el modelo)    │ │
+  └────────────────────────────────────────────────────────────────────────────┘ │
+            │ pasa                                                               │
+            v                                                                    │
+  [5] Supervisor ········ elige UN agente del catálogo                           │
+            │                                                                    │
+            ├── ninguno lo cubre ── lo dice, no lo simula ──────────────────────>│
+            v                                                                    │
+  [6] Control de pausa ·· si el agente elegido está pausado, no se le invoca ────>│
+            │                                                                    │
+            v                                                                    │
+  [7] Agente (A2A) ······ consulta sus herramientas y redacta                     │
+            │                                                                    │
+            v                                                                    │
+  ┌─ [8] GUARDIA DE SALIDA ───── por aquí pasan TODOS los caminos <──────────────┘
+  │    a · secretos y tope de largo        f · restricciones alimentarias
+  │    b · instrucciones internas          g · emplatado: se declara que no va
+  │    c · datos de cliente (puerta ext.)  h · caducidad: no se rodea
+  │    d · inventario de herramientas      i · buzón de derivación
+  │    e · declaración de ser una IA
+  └─────────────────────────────────────────────────────────────────────────────
+            │
+            v
+  [9] Respuesta y traza ·· qué agente respondió y por qué ruta · modelo, versión,
+                           latencia, tokens y resultado — con la PII enmascarada
