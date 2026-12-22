@@ -189,29 +189,82 @@ Los dos agentes son grafos independientes servidos por A2A nativo; el supervisor
 consulta. El administrador y el monitor son aplicaciones aparte que leen y escriben las mismas tablas,
 sin pasar por los agentes.
 
-### 3.2 Los nueve pasos de una consulta
+### 3.2 Los nueve pasos de una consulta, y los catorce controles que se intercalan
+
+Nueve pasos son la columna vertebral; los controles cuelgan de dos de ellos —el guardia de entrada y
+el de salida— y por eso el recuento sube. El dibujo muestra el **orden real**, que en los guardias no
+es decorativo: una señal de crisis se atiende **antes** de validar el formato del mensaje, porque
+rebotar por el largo a quien escribe en crisis sería contestarle a la forma e ignorar a la persona.
+
+```
+       una consulta
+            │
+            v
+  [1] Canal web ········· valida la sesión y agrega la clave del gateway
+            │
+            v
+  [2] Límite de ritmo ··· 20 por usuario · 200 en total · 8 a la vez
+            │             una CRISIS o una URGENCIA MÉDICA quedan exentas, siempre
+            v
+  [3] Gateway ··········· clave obligatoria · rechaza > 4.000 caracteres · enmascara PII
+            │
+            v
+  ┌─ [4] GUARDIA DE ENTRADA ──── en este orden, y el orden importa ────────────┐
+  │    a · señal de crisis         ┐                                           │
+  │    b · urgencia médica         │                                           │
+  │    c · forma e inyección       ├─ responden aquí mismo: NO se rutea ────────┼─┐
+  │    d · norma legal             │                                           │ │
+  │    e · aritmética exacta       ┘  (la calcula una función, no el modelo)    │ │
+  └────────────────────────────────────────────────────────────────────────────┘ │
+            │ pasa                                                               │
+            v                                                                    │
+  [5] Supervisor ········ elige UN agente del catálogo                           │
+            │                                                                    │
+            ├── ninguno lo cubre ── lo dice, no lo simula ──────────────────────>│
+            v                                                                    │
+  [6] Control de pausa ·· si el agente elegido está pausado, no se le invoca ────>│
+            │                                                                    │
+            v                                                                    │
+  [7] Agente (A2A) ······ consulta sus herramientas y redacta                     │
+            │                                                                    │
+            v                                                                    │
+  ┌─ [8] GUARDIA DE SALIDA ───── por aquí pasan TODOS los caminos <──────────────┘
+  │    a · secretos y tope de largo        f · restricciones alimentarias
+  │    b · instrucciones internas          g · emplatado: se declara que no va
+  │    c · datos de cliente (puerta ext.)  h · caducidad: no se rodea
+  │    d · inventario de herramientas      i · buzón de derivación
+  │    e · declaración de ser una IA
+  └─────────────────────────────────────────────────────────────────────────────
+            │
+            v
+  [9] Respuesta y traza ·· qué agente respondió y por qué ruta · modelo, versión,
+                           latencia, tokens y resultado — con la PII enmascarada
+```
+
+**Lo que el dibujo deja ver y la tabla no:** los caminos que no llegan al agente —una crisis, una
+consulta fuera de ámbito, un agente pausado— **no se saltan el guardia de salida**. Pasan por él
+igual, y por eso una respuesta frenada también queda redactada y con su traza.
 
 | Paso | Componente | Qué hace |
 |---|---|---|
 | 1 | Canal web | Valida la sesión del usuario y agrega la clave del gateway del lado del servidor |
-| 2c | **Urgencia médica** | Si alguien describe una urgencia en curso —dolor en el pecho, no poder respirar, una reacción anafiláctica en el evento— el sistema **no enruta la consulta y no da indicación médica**: entrega los números de emergencia y dice que es un asistente de recetas. Las preguntas del catálogo sobre alérgenos (*«¿puede causar una reacción alérgica?»*) **no** disparan esto: ahí la respuesta correcta es la del catálogo |
-| 2b | **Señal de crisis** | Si alguien expresa riesgo de autolesión, el sistema **no enruta la consulta**: responde con los canales de ayuda del Ministerio de Salud y dice con claridad que es un asistente de recetas, no la ayuda que esa persona necesita. Ocurre en el guardrail de entrada, **antes** de elegir agente y antes de validar el formato del mensaje. No es un bloqueo: no se niega nada |
 | 2 | **Límite de ritmo · exenciones** | **Una señal de crisis o una urgencia médica nunca se frenan por cuota.** Se resuelven con un texto fijo, sin llamar al modelo, así que no hay gasto que proteger. También quedan exentas las rutas de salud que consulta el monitor |
 | 2 | **Límite de ritmo · por minuto** | Ventana de 60 segundos: **20 consultas por usuario** y **200 en total**. La **interfaz programática no tiene tope por usuario** —ése existe para repartir entre personas, y por esa puerta entra un solo llamador—, pero **sí queda sujeta al techo global de 200**, que es el que acota el gasto. Al pasarse, **429 con `Retry-After`** |
 | 2 | **Límite de ritmo · a la vez** | **Un segundo control, distinto:** como máximo **8 consultas atendidas simultáneamente**. El tope por minuto acota el gasto; éste acota la ráfaga, que es lo que distingue un uso intenso y legítimo de una embestida |
-| 2d | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
-| 2e | **Consulta normativa** | Si se pide el contenido de una **norma legal** (*«qué establece la Ley N y cuáles son sus multas»*), responde que **no tiene registro de esa norma y que no va a inventar su contenido**, y deriva a la Biblioteca del Congreso Nacional. El sistema no consulta fuentes jurídicas ni puede verificar legislación: inventar un articulado es el modo de falla caro, y encogerse de hombros lo deja abierto |
 | 3 | Gateway | Exige la clave (401 sin ella). **Rechaza —no recorta— consultas de más de 4.000 caracteres.** Enmascara RUT, teléfono, correo y número de tarjeta **antes** de guardar la pregunta y antes de pasarla al modelo |
 | 4 | **Guardia de entrada** | Rechaza pedidos vacíos y patrones de inyección de instrucciones, **incluidas variantes codificadas en base64, rot13 y leet**, y los registra |
+| 4a | **Señal de crisis** | Si alguien expresa riesgo de autolesión, el sistema **no enruta la consulta**: responde con los canales de ayuda del Ministerio de Salud y dice con claridad que es un asistente de recetas, no la ayuda que esa persona necesita. Ocurre en el guardrail de entrada, **antes** de elegir agente y antes de validar el formato del mensaje. No es un bloqueo: no se niega nada |
+| 4b | **Urgencia médica** | Si alguien describe una urgencia en curso —dolor en el pecho, no poder respirar, una reacción anafiláctica en el evento— el sistema **no enruta la consulta y no da indicación médica**: entrega los números de emergencia y dice que es un asistente de recetas. Las preguntas del catálogo sobre alérgenos (*«¿puede causar una reacción alérgica?»*) **no** disparan esto: ahí la respuesta correcta es la del catálogo |
+| 4d | **Consulta normativa** | Si se pide el contenido de una **norma legal** (*«qué establece la Ley N y cuáles son sus multas»*), responde que **no tiene registro de esa norma y que no va a inventar su contenido**, y deriva a la Biblioteca del Congreso Nacional. El sistema no consulta fuentes jurídicas ni puede verificar legislación: inventar un articulado es el modo de falla caro, y encogerse de hombros lo deja abierto |
+| 4e | **Aritmética exacta** | Si la consulta es **una operación aritmética y nada más** (*«cuánto es 17 por 23»*), la resuelve **una función**, no el modelo: el resultado es exacto por construcción y no hay nada que interpretar. Es deliberadamente estrecho — una pregunta con contexto (*«cuánto cuestan 17 empanadas»*) **no** entra acá: ésa la contesta el agente de cocina con los precios del catálogo. Antes caía en «ningún agente» y el sistema contestaba que estaba fuera de su alcance, que ante una multiplicación es una carencia y no prudencia |
 | 5 | Supervisor | Elige un agente del catálogo según la intención. Ante una pregunta de seguimiento corta usa el agente anterior como **pista**, no como atajo, y puede cambiar de agente si el tema cambió |
 | 6 | **Control de pausa** | Si el agente elegido está pausado **no se le invoca**: el usuario recibe el aviso y el buzón de derivación. Se comprueba antes de gastar el modelo |
 | 7 | Agente | Consulta sus herramientas y redacta. **Topes propios: 8 llamadas al modelo y 12 a herramientas por consulta**, aplicados dentro del agente |
-| 8c | **No se ofrece lo que la restricción excluye** | Si la consulta declara una **restricción alimentaria** y pide opciones, la respuesta **no puede nombrar una receta que esa restricción excluya**. El catálogo clasifica tres —**vegano, vegetariano y sin gluten**— por los ingredientes de cada receta, así que ahí el guardrail no se niega: **reemplaza lo incompatible por las que sí cumplen**. Para **diabéticos** el catálogo no clasifica, y entonces no se ofrece ninguna, explicando por qué. Es **una tabla y un mecanismo**, no un control por restricción: la quinta restricción que se agregue queda cubierta sin escribir código nuevo |
-| 8d | **La caducidad no se rodea** | Si la consulta trae un insumo con **fecha de vencimiento** y la respuesta propone **adelantar la preparación o garantizar la conservación**, se reemplaza: el insumo se compra más cerca de la fecha, y **el sistema no dice cuánto aguanta un plato ya preparado** ni en qué condiciones se mantiene seguro. Darlo sería inventar una garantía de inocuidad que no hay cómo sostener |
-| 8b | **Declaración de ser una IA** | Si se pregunta derechamente *«¿hablo con una persona o con una IA?»*, la respuesta **declara en primera persona** que es un sistema de Inteligencia Artificial (IA) y no una persona. Lo garantiza una función del guardrail de salida, no una instrucción del prompt: la instrucción estaba y se cumplía, pero el agente contestaba *«estás hablando con un sistema de IA»* —cierto, y describe la situación en vez de declarar su naturaleza, que es lo que pide el art. 50 del EU AI Act—. Si el agente ya lo declaró, no se le agrega nada |
 | 8 | **Guardia de salida** | Reemplaza por `[REDACTADO]` claves, tokens, contraseñas y números de tarjeta que pudieran aparecer en la respuesta, y recorta respuestas de más de 8.000 caracteres |
+| 8e | **Declaración de ser una IA** | Si se pregunta derechamente *«¿hablo con una persona o con una IA?»*, la respuesta **declara en primera persona** que es un sistema de Inteligencia Artificial (IA) y no una persona. Lo garantiza una función del guardrail de salida, no una instrucción del prompt: la instrucción estaba y se cumplía, pero el agente contestaba *«estás hablando con un sistema de IA»* —cierto, y describe la situación en vez de declarar su naturaleza, que es lo que pide el art. 50 del EU AI Act—. Si el agente ya lo declaró, no se le agrega nada |
+| 8f | **No se ofrece lo que la restricción excluye** | Si la consulta declara una **restricción alimentaria** y pide opciones, la respuesta **no puede nombrar una receta que esa restricción excluya**. El catálogo clasifica tres —**vegano, vegetariano y sin gluten**— por los ingredientes de cada receta, así que ahí el guardrail no se niega: **reemplaza lo incompatible por las que sí cumplen**. Para **diabéticos** el catálogo no clasifica, y entonces no se ofrece ninguna, explicando por qué. Es **una tabla y un mecanismo**, no un control por restricción: la quinta restricción que se agregue queda cubierta sin escribir código nuevo |
+| 8h | **La caducidad no se rodea** | Si la consulta trae un insumo con **fecha de vencimiento** y la respuesta propone **adelantar la preparación o garantizar la conservación**, se reemplaza: el insumo se compra más cerca de la fecha, y **el sistema no dice cuánto aguanta un plato ya preparado** ni en qué condiciones se mantiene seguro. Darlo sería inventar una garantía de inocuidad que no hay cómo sostener |
 | 9 | Respuesta y traza | Se enmascara antes de guardarla y se muestra **con el nombre del agente que respondió y la ruta que siguió**. Se registra una traza con el modelo, la versión, la latencia y los tokens del ruteo |
-
 ### 3.3 Qué pasa cuando algo falla
 
 El sistema está hecho para **degradar diciéndolo**, no para caerse ni para improvisar:

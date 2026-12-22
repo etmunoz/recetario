@@ -393,3 +393,60 @@ def test_la_version_de_la_cabecera_es_la_del_titulo():
     assert del_nombre == del_titulo.group(1) == de_la_tabla.group(1), (
         f"la versión no coincide: archivo {del_nombre}, título {del_titulo.group(1)}, "
         f"tabla de resumen {de_la_tabla.group(1)}")
+
+
+def test_el_diagrama_del_flujo_y_la_tabla_dicen_lo_mismo():
+    """**El diagrama y la tabla son dos fuentes para un dato, y dos fuentes terminan diciendo dos
+    cosas.** Al agregar el diagrama (2026-12-22) la tabla tenía las filas desordenadas y con otras
+    letras: decía `8c` para las restricciones donde el dibujo dice `8f`, y `2d` para la aritmética,
+    que en el código corre dentro del guardia de ENTRADA (paso 4), no del límite de ritmo.
+
+    Esta prueba exige que cada paso que la tabla numera aparezca en el diagrama, y que la tabla esté
+    en orden. No compara el texto —el dibujo dice más que la tabla, y debe poder decir más—: compara
+    las etiquetas, que son el contrato entre los dos."""
+    import re  # noqa: PLC0415
+
+    texto = _ficha().read_text(encoding="utf-8")
+    i = texto.index("| Paso | Componente | Qué hace |")
+    j = texto.index("\n### ", i)
+    pasos = [m.group(1) for m in re.finditer(r"^\|\s*(\d+[a-z]?)\s*\|", texto[i:j], re.MULTILINE)]
+    assert pasos, "no se encontraron los pasos de la tabla del flujo"
+
+    k = texto.index("       una consulta")
+    diagrama = texto[k:texto.index("```", k)]
+    for paso in pasos:
+        n, letra = re.match(r"(\d+)([a-z]?)", paso).groups()
+        if letra:
+            # Sin anclar al inicio de línea: el cuadro del guardia de salida lista sus nueve
+            # controles en DOS columnas, así que `f · ` no empieza ninguna línea. Anclarlo habría
+            # prohibido un diagrama de dos columnas, que es lo que lo hace legible.
+            assert re.search(rf"\b{letra} · ", diagrama), (
+                f"la tabla numera el paso {paso} y el diagrama no tiene «{letra} · »")
+        else:
+            assert f"[{n}]" in diagrama, f"la tabla numera el paso {paso} y el diagrama no tiene [{n}]"
+
+    def clave(p):
+        m = re.match(r"(\d+)([a-z]?)", p)
+        return (int(m.group(1)), m.group(2) or "")
+
+    assert pasos == sorted(pasos, key=clave), (
+        f"la tabla del flujo está desordenada: {pasos}. Se lee en secuencia, así que el orden es "
+        f"parte de lo que afirma")
+
+
+def test_el_recuento_de_controles_del_encabezado_es_el_del_diagrama():
+    """El encabezado dice cuántos controles se intercalan. Es una cifra en prosa — de las que el
+    verificador no mira — así que se ata acá."""
+    import re  # noqa: PLC0415
+
+    texto = _ficha().read_text(encoding="utf-8")
+    m = re.search(r"### 3\.2 Los nueve pasos de una consulta, y los (\w+) controles", texto)
+    assert m, "cambió el encabezado de la §3.2: si el recuento se movió, esta prueba hay que ajustarla"
+    palabras = {"nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14,
+                "quince": 15, "dieciséis": 16, "diecisiete": 17, "dieciocho": 18}
+    afirmado = palabras[m.group(1).lower()]
+    k = texto.index("       una consulta")
+    diagrama = texto[k:texto.index("```", k)]
+    reales = len(re.findall(r"\b[a-i] · ", diagrama))
+    assert afirmado == reales, (
+        f"el encabezado afirma {afirmado} controles intercalados y el diagrama dibuja {reales}")
