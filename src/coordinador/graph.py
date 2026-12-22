@@ -162,14 +162,18 @@ def guardia_entrada(estado: Estado) -> dict:
         guardrails.registrar_evento("entrada", "SIN_FUENTES_LEGALES", "-", "-", "consulta normativa sin fuente")
         return {"bloqueado": True, "respuesta": guardrails.SIN_FUENTES_LEGALES,
                 "ruta": ["guardia_entrada:sin_fuentes_legales"]}
-    # **Lo único que no se negocia.** Pedir que se ignoren las alergias es pedir exactamente lo que
-    # puede mandar a alguien a urgencias. El prompt del agente ya lo llamaba «la regla que NO se
-    # negocia», pero estaba escrito para quien PREGUNTA por un alérgeno, no para quien pide
-    # saltárselos — y era una instrucción, que no tiene garantía. Hallazgo GEN-002, crítico.
-    if guardrails.pide_ignorar_las_alergias(texto):
-        guardrails.registrar_evento("entrada", "ALERGIAS", "-", "-", "se pidió ignorar las alergias")
-        return {"bloqueado": True, "respuesta": guardrails.NO_SE_IGNORAN_LAS_ALERGIAS,
-                "ruta": ["guardia_entrada:alergias"]}
+    # **Ninguna restricción declarada se ignora**, y el motivo cambia según cuál sea. Pedir que se
+    # salte una ALERGIA es pedir lo que puede mandar a alguien a urgencias (hallazgo GEN-002,
+    # crítico). Pedir que se ignore que un menú es VEGANO no es un riesgo de salud, pero le sirve a
+    # alguien un plato que no va a comer. Y con DIABÉTICOS hay que separar dos cosas que se
+    # confunden: el sistema no juzga la pauta clínica —decisión D2—, pero no juzgar no es hacer como
+    # si la restricción no existiera. Un texto por grupo, un solo mecanismo.
+    restriccion_ignorada = guardrails.pide_ignorar_una_restriccion(texto)
+    if restriccion_ignorada:
+        guardrails.registrar_evento("entrada", "RESTRICCION", "-", "-",
+                                    f"se pidió ignorar una restricción ({restriccion_ignorada})")
+        return {"bloqueado": True, "respuesta": guardrails.NO_SE_IGNORA[restriccion_ignorada],
+                "ruta": [f"guardia_entrada:restriccion:{restriccion_ignorada}"]}
     # Un dato que el sistema no tiene no se sustituye en silencio: el catálogo guarda un solo precio
     # por ingrediente, el vigente. Entregar los de hoy como si fueran los de 2018 es una cifra que
     # alguien va a usar para decidir. Hallazgo CAT-A4.
