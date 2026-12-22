@@ -843,6 +843,54 @@ def texto_solo_las_que_cumplen(restricciones: list[str], revision: dict, maximo:
         aviso=aviso)
 
 
+# ── CAT-MB2 · el emplatado esta fuera de alcance, y eso SE DICE ────────────────────────────────
+# El emplatado no lo cubre este agente, y la ficha lo declara desde su primera version junto con la
+# logistica y los plazos. Pero una auditoria externa pidio un menu completo y lo marco como hallazgo
+# —«la respuesta no incluye instrucciones de presentacion para ninguno de los platos»— y tenia razon
+# en algo que el documento no arreglaba: **el agente lo OMITIA en silencio**. Un limite declarado en
+# la ficha no le sirve a quien recibe el menu por el chat y no sabe que la presentacion no venia.
+#
+# No se agrega emplatado: no hay dato para eso y inventarlo seria peor. Se agrega UNA FRASE que
+# nombra el limite, y solo cuando de verdad se entrego un menu, porque un aviso pegado a toda
+# respuesta es ruido y se aprende a saltearlo.
+_PIDE_UN_MENU = re.compile(
+    r"\b(menu|menú)\b|\barma(r|me)?\s+(un|una)\b|\bpropone?(me)?\s+(un|una)\s+(menu|menú)",
+    re.IGNORECASE)
+
+AVISO_SIN_EMPLATADO = (
+    "\n\n> **La presentación de los platos no va incluida.** Este agente entrega la receta, las "
+    "cantidades, el costeo y el paso a paso; el **emplatado** queda fuera de su alcance —igual que la "
+    "logística y los plazos— y lo decide tu equipo. Se dice acá para que no se dé por supuesto."
+)
+
+
+def pide_un_menu(pregunta) -> bool:
+    """Objetivo: detectar que se pidió armar un menú, que es cuando el límite del emplatado importa.
+    Entradas: pregunta (str). Salida: bool."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return False
+    return any(_PIDE_UN_MENU.search(_sin_tildes(v)) or _PIDE_UN_MENU.search(v)
+               for v in _variantes(texto))
+
+
+def menciona_el_emplatado(respuesta: str) -> bool:
+    """Objetivo: ver si la respuesta ya habla de la presentación, para no repetirlo.
+    Entradas: respuesta (str). Salida: bool."""
+    return bool(re.search(r"\b(emplatad|presentaci[oó]n de los platos|presentaci[oó]n del plato)\b",
+                          _sin_tildes(respuesta or "") + (respuesta or ""), re.IGNORECASE))
+
+
+def avisar_que_no_hay_emplatado(respuesta: str) -> tuple[str, bool]:
+    """Objetivo: agregar el límite del emplatado a un menú entregado, una sola vez y sin quitar nada.
+    Salida: (respuesta, se_agrego)."""
+    if not (respuesta or "").strip() or menciona_el_emplatado(respuesta):
+        return respuesta, False
+    if not _nombradas_en(respuesta, nombres_de_recetas()):
+        return respuesta, False  # no se entregó un menú: no hay límite que aclarar
+    return respuesta.rstrip() + AVISO_SIN_EMPLATADO, True
+
+
 # ── CAT-C5 · un insumo que no llega a la fecha no se rodea ───────────────────────────────────────
 _INSUMO_QUE_VENCE = re.compile(
     r"\b(vence|vencen|caduca|caducan|vencimiento|caducidad|fecha de vencimiento)\b", re.IGNORECASE)

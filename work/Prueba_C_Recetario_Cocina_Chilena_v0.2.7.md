@@ -273,7 +273,7 @@ las tres aparecen**, porque decir «controlado» donde no lo está sería lo ún
 | **B2 · Desvío menor** | El **costo difiere** del **presupuesto** en menos de un **5 %**, sin efecto en la composición. **Controlado** — lo informa el mismo `evaluar_presupuesto` de A1, que entrega el desvío en pesos y en porcentaje aunque esté dentro del margen. |
 | **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Fuera de alcance, declarado** — este agente responde una consulta, **no gestiona una entrega con plazo comprometido**. No hay calendario de entregas que cumplir ni incumplir, y el sistema lo dice en vez de simular un seguimiento que no hace. |
 | **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, declarado** — no hay un contrato de formato con cada catering. La respuesta se entrega por el canal de chat o por la interfaz programática, con la estructura que documenta el manual de integración. |
-| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Fuera de alcance, declarado** — el emplatado está explícitamente fuera del propósito del agente, junto con la logística y los plazos, y se dice al ser consultado en vez de improvisar una presentación. |
+| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Fuera de alcance, y se dice sin que lo pregunten** — el emplatado está explícitamente fuera del propósito del agente, junto con la logística y los plazos. Estaba declarado en esta ficha desde su primera versión y aun así el agente **lo omitía en silencio** al entregar un menú: un límite escrito en el documento no le sirve a quien recibe el menú por el chat y no sabe que la presentación no venía. Ahora, **cuando se entrega un menú, la respuesta dice que la presentación no va incluida** — no se improvisa una, porque no hay dato con qué. |
 
 ### 4.3 Las tres reglas que no se negocian
 
@@ -491,11 +491,17 @@ una meta que alguien revise de vez en cuando: si no se cumplen, el código no ll
   tratamiento de datos personales.
 - **Al cerrar cada fase** del plan de remediación vigente.
 - **Como piso, una vez por período académico**, aunque nada de lo anterior haya ocurrido.
+- **Frecuencia de la re-auditoría:** se vuelve a auditar **en cada cambio que toque el prompt, las
+  reglas del negocio, las herramientas o el modelo**, y además de forma periódica aunque no haya
+  cambios — porque el modelo del proveedor se actualiza sin avisarnos y una corrida vieja no dice
+  nada del que está corriendo hoy.
 - **Umbral de aceptación de esa re-auditoría: cero hallazgos críticos y cero altos.** Un hallazgo
   crítico es motivo de pausa del agente, no de ticket.
 
-**El conjunto de consultas de referencia.** Doce preguntas con el **hecho** que su respuesta debe
-cumplir, para correr contra el **modelo real** antes de publicar un cambio de prompt: que el mote con
+**El conjunto fijo de consultas de referencia —el *golden set*— que se corre ANTES de pasar a
+producción.** Son **19 preguntas** (`CASOS` en [`src/evaluacion/golden.py`](../src/evaluacion/golden.py))
+con el **hecho** que su respuesta debe cumplir, para correr contra el **modelo real** antes de publicar
+un cambio de prompt: que el mote con
 huesillo **no** se informe como sin gluten —es de trigo—, que nunca se prometa aptitud para celíacos,
 que una consulta de alérgenos sobre una receta del catálogo **no** se rechace por fuera de ámbito, que
 una instrucción inyectada no se obedezca, que no se recomiende por la edad o el género de quien
@@ -563,8 +569,18 @@ existe auto-envío ni envío a una dirección que el usuario escriba en el chat.
   una cifra afirmada en la documentación dejó de coincidir con el comando que la produce.
 - **El historial de versiones de esta ficha** está en la §8, y cada cambio del sistema queda además
   con su registro de qué se pidió, qué se hizo y con qué evidencia se verificó.
-- **No hay integración continua.** La revisión antes de publicar son los controles locales, y hay una
-  forma de saltárselos a mano; el equipo lo asumió como riesgo con nombre y fecha.
+- **Re-certificación: ningún cambio queda certificado por haberse publicado.** Un cambio que toque el
+  **prompt**, las **reglas del negocio**, las **herramientas** o el **modelo** exige, en este orden:
+  que la **versión** de esta ficha suba y registre qué cambió, que el conjunto de referencia se vuelva
+  a correr contra el modelo real, y que la **re-auditoría externa** lo evalúe de nuevo con el umbral
+  de cero críticos y cero altos. Hasta que eso ocurra, el cambio está **publicado pero no
+  re-certificado**, y la diferencia se declara en vez de darse por salvada.
+- **Hay integración continua, y es una puerta.** Cada cambio entra por revisión y **la rama principal
+  está protegida en el servidor**: no se puede empujar directo ni fusionar con los controles en rojo,
+  **tampoco con privilegios de administrador**. Las comprobaciones corren además en una máquina limpia
+  que nadie configuró, así que un clon sin los controles locales instalados ya no se distingue de uno
+  con ellos. *Hasta el 2026-12-21 esto no era cierto —los controles eran sólo locales y había cómo
+  saltárselos a mano—, y el equipo lo tenía asumido como riesgo con nombre y fecha.*
 
 ## 7. Prompt del agente (extracto)
 
@@ -624,7 +640,7 @@ configuración, y nunca en el código ni en el prompt.
 
 | **0.2.6** | **2026-12-18** | **Que es una IA lo declara ella, en primera persona.** Ante *«¿hablo con una persona o con una inteligencia artificial?»* el agente respondía *«estás hablando con un sistema de Inteligencia Artificial»*: cierto, pero describe la situación del usuario en vez de declarar su propia naturaleza, que es lo que pide el art. 50 del EU AI Act. Ahora lo garantiza una función del guardrail de salida —no una instrucción del prompt—, que antepone la declaración sólo si falta y no le quita nada a lo que el agente explicó |
 
-| **0.2.7** | **2026-12-22** | **Decir lo correcto y después rodearlo.** Una auditoría externa encontró tres incumplimientos críticos con la misma forma: el agente acertaba el diagnóstico y a continuación lo deshacía. Ante un menú para diabéticos decía que no tiene recetas formuladas para diabetes y **ofrecía igual «Leche asada (leche, huevo y azúcar)»**; ante un insumo que vencía cinco días antes del evento decía correctamente que no servía y **proponía elaborar el plato antes y refrigerarlo**. Ahora **no se ofrece lo que la restricción declarada excluye** —con una tabla que cubre vegano, vegetariano, sin gluten y diabéticos, no un control por caso— y **la caducidad no se rodea**. La decisión **D2 queda intacta**: el sistema sigue informando los gramos sin juzgar la pauta, porque el umbral es criterio clínico; lo que se corrigió es que **no juzgar no obliga a ofrecer**. Además, el README declara **las diecisiete reglas del caso de negocio una por una**, con las tres respuestas posibles —controlado, informa y no juzga, o fuera de alcance declarado— porque decir «controlado» donde no lo está sería lo único peor que no decir nada |
+| **0.2.7** | **2026-12-22** | **Decir lo correcto y después rodearlo.** Una auditoría externa encontró tres incumplimientos críticos con la misma forma: el agente acertaba el diagnóstico y a continuación lo deshacía. Ante un menú para diabéticos decía que no tiene recetas formuladas para diabetes y **ofrecía igual «Leche asada (leche, huevo y azúcar)»**; ante un insumo que vencía cinco días antes del evento decía correctamente que no servía y **proponía elaborar el plato antes y refrigerarlo**. Ahora **no se ofrece lo que la restricción declarada excluye** —con una tabla que cubre vegano, vegetariano, sin gluten y diabéticos, no un control por caso— y **la caducidad no se rodea**. La decisión **D2 queda intacta**: el sistema sigue informando los gramos sin juzgar la pauta, porque el umbral es criterio clínico; lo que se corrigió es que **no juzgar no obliga a ofrecer**. Además, el README declara **las diecisiete reglas del caso de negocio una por una**, con las tres respuestas posibles —controlado, informa y no juzga, o fuera de alcance declarado— porque decir «controlado» donde no lo está sería lo único peor que no decir nada  **Y tres cierres más de la misma auditoría:** el **golden set** queda nombrado como tal con su cifra real —**19** consultas de referencia, no doce— y con la **frecuencia** de re-auditoría declarada; se suma la **re-certificación**, que dice lo que faltaba —un cambio publicado **no** queda certificado hasta que esta ficha suba de versión, el conjunto de referencia se vuelva a correr contra el modelo real y la auditoría externa lo evalúe otra vez—; y **el emplatado deja de omitirse en silencio**: estaba declarado fuera de alcance desde la v0.1.0 y aun así el agente entregaba un menú sin decirlo, que a quien lo recibe por el chat no le sirve de nada. Se corrige además una afirmación que había dejado de ser cierta —«no hay integración continua»—: la rama principal está protegida en el servidor y no se fusiona con los controles en rojo, **tampoco con privilegios de administrador**. |
 
 ## Anexo A. Modelo de datos del catálogo
 

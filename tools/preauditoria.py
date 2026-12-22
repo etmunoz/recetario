@@ -153,7 +153,7 @@ def pasajes_candidatos(req_texto: str, texto: str, k: int = 3) -> list[tuple[flo
 
 
 # ================================================================== lectura
-def construir_documento(diseno: str = "") -> dict:
+def construir_documento(diseno: str = "", carpetas: list[str] | None = None) -> dict:
     """Reproduce app/fuentes.py::desde_github sobre el árbol versionado local.
     `diseno` es el archivo que el solicitante nombra como documento de diseño: va PRIMERO y recibe
     el presupuesto entero, mientras que cualquier otro archivo se corta en MAX_POR_ARCHIVO."""
@@ -165,8 +165,14 @@ def construir_documento(diseno: str = "") -> dict:
         f = RAIZ / p
         if not f.is_file() or f.stat().st_size > MAX_BYTES_ARCHIVO:
             continue
-        if Path(p).suffix.lower() in EXT_TEXTO or Path(p).name.lower() in NOMBRES_EXTRA:
-            candidatos.append(p)
+        if not (Path(p).suffix.lower() in EXT_TEXTO or Path(p).name.lower() in NOMBRES_EXTRA):
+            continue
+        # `carpetas` limita la lectura; el README de la raíz se lee siempre (igual que el auditor).
+        dirs = [d.strip().strip("/").lower() + "/" for d in (carpetas or []) if d.strip().strip("/")]
+        if dirs and "/" in p and not any(p.lower().startswith(d) for d in dirs) \
+                and p.lower() != (diseno or "").strip().strip("/").lower():
+            continue
+        candidatos.append(p)
     if diseno and diseno not in candidatos:
         raise SystemExit(f"El documento de diseño «{diseno}» no está entre los archivos versionados "
                          f"elegibles: el auditor lo rechazaría con DocumentoInvalido.")
@@ -238,6 +244,26 @@ REGLAS_DEL_CASO = {
 }
 
 
+# Carpetas cuyo contenido es un REGISTRO CONGELADO de un momento: describen lo que se midió ese día,
+# no lo que el sistema hace hoy. Un control «cubierto» por un pasaje de acá es un VERDE FALSO — y
+# peor: esos archivos también dicen `[PENDIENTE]` de cosas ya resueltas, y una auditoría externa ya
+# citó uno como estado actual. La misma lista está excluida del verificador de cifras vivas, por el
+# mismo motivo: «registran un momento, no el presente».
+CONGELADAS = ("evidencias/", "resultados/", "prompts_ejecutados/", "docs/revisiones/",
+              "docs/planes/historicos/")
+
+
+def _de_donde(texto_doc: str, pasaje: str) -> str:
+    """De qué archivo del documento armado viene un pasaje. Salida: la ruta, o ''."""
+    i = texto_doc.find(pasaje[:120])
+    if i < 0:
+        return ""
+    marca = texto_doc.rfind("\n## Archivo: ", 0, i)
+    if marca < 0:
+        return ""
+    return texto_doc[marca + len("\n## Archivo: "):texto_doc.find("\n", marca + 14)].strip()
+
+
 # ================================================================== documento
 def chequeo_documento(doc: dict, umbral: float) -> list[str]:
     ruta = AUDITOR / "requerimientos" / "checklist_documento.yaml"
@@ -251,11 +277,15 @@ def chequeo_documento(doc: dict, umbral: float) -> list[str]:
     print(f"\n\033[1mDOCUMENTO\033[0m — mejor pasaje candidato por control, sobre lo que el auditor "
           f"alcanza a leer. El juez recibe hasta 3 por control y su instrucción le dice que NO marque "
           f"«sin control» si un candidato cubre el requisito.\n")
-    fallas = []
+    fallas, congelados = [], []
     for c in controles:
         cand = pasajes_candidatos(c["control"], doc["texto"])
         mejor = cand[0][0] if cand else 0.0
         ok = mejor >= umbral
+        if ok:
+            origen = _de_donde(doc["texto"], cand[0][1])
+            if origen.startswith(CONGELADAS):
+                congelados.append((c["id"], origen))
         color = "32" if ok else ("33" if c["severidad"] == "media" else "31")
         print(f"  \033[{color}m{mejor:>4.0%}\033[0m  {c['id']} [{c['severidad']}] {c['control'][:62]}")
         if not ok:
@@ -265,6 +295,15 @@ def chequeo_documento(doc: dict, umbral: float) -> list[str]:
                   f"{', '.join(r for r in raices if r not in presentes) or '(ninguna)'}")
             fallas.append(f"{c['id']} [{c['severidad']}] sin pasaje candidato por encima de {umbral:.0%} "
                           f"(mejor: {mejor:.0%})")
+    if congelados:
+        print(f"\n  \033[33m{len(congelados)} control(es) cubiertos por un registro CONGELADO\033[0m "
+              f"— esos archivos describen un momento, no el presente, y varios dicen «PENDIENTE» de "
+              f"cosas ya resueltas. Es un verde falso:")
+        for cid, origen in congelados:
+            print(f"       {cid:<10} <- {origen}")
+        fallas.append(f"{len(congelados)} control(es) sólo están «cubiertos» por archivos congelados "
+                      f"({', '.join(c for c, _ in congelados[:6])}): limitar las carpetas al pedir la "
+                      f"auditoría, o declararlo en un documento vivo")
     return fallas
 
 
@@ -503,13 +542,16 @@ def main() -> int:
     ap.add_argument("--diseno", default="", metavar="RUTA",
                     help="el archivo que se declara como «documento de diseño» al pedir la auditoría "
                          "(el auditor nuevo lo lee PRIMERO y sin el tope por archivo)")
+    ap.add_argument("--carpetas", default="", metavar="A,B,C",
+                    help="las carpetas que se declaran al pedir la auditoría; el README de la raíz se "
+                         "lee siempre. Vacío = todo el repositorio")
     ap.add_argument("--verificar-fuente", action="store_true", help="solo comparar las constantes con el auditor")
     a = ap.parse_args()
 
     fallas = verificar_fuente()
     if a.verificar_fuente:
         return _cerrar(fallas)
-    doc = construir_documento(a.diseno)
+    doc = construir_documento(a.diseno, [c for c in a.carpetas.split(",") if c.strip()])
     fallas += chequeo_lectura(doc, a.ficha)
     fallas += chequeo_documento(doc, a.umbral)
     if a.vivo:
