@@ -28,12 +28,31 @@ import unicodedata
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-AUDITOR = Path("/Users/ezequielmunoz/proyectos/agente2")
+# El auditor se clona por versión (agente2, agente3…). Se toma la MÁS NUEVA que exista: medir
+# contra una copia vieja es medir el auditor equivocado, y en silencio. `--auditor` la fija a mano.
+def _auditor_mas_nuevo() -> Path:
+    candidatos = sorted(Path("/Users/ezequielmunoz/proyectos").glob("agente[0-9]*"),
+                        key=lambda d: int("".join(c for c in d.name if c.isdigit()) or 0))
+    for d in reversed(candidatos):
+        if (d / "app" / "fuentes.py").is_file():
+            return d
+    return Path("/Users/ezequielmunoz/proyectos/agente3")
+
+
+AUDITOR = _auditor_mas_nuevo()
 
 # ---------------------------------------------------------------- app/fuentes.py
+# Replica del auditor NUEVO (agente3). Lo que cambió respecto del anterior, y por qué importa:
+#   · el presupuesto se calcula: MAX_CARACTERES_JUEZ - MARGEN_CABECERA = 102.000, no 100.000;
+#   · MAX_POR_ARCHIVO = 12.000 — un solo archivo ya NO puede consumir el espacio de todos, salvo
+#     el documento de diseño, que recibe el presupuesto entero;
+#   · `_prioridad` acepta el documento de diseño NOMBRADO y lo pone primero (nivel -1), y el README
+#     de una subcarpeta dejó de ganarle al diseño.
 MAX_ARCHIVOS_REPO = 80
-MAX_CARACTERES_REPO = 100_000
+MARGEN_CABECERA = 8_000
+MAX_CARACTERES_REPO = 110_000 - MARGEN_CABECERA
 MAX_BYTES_ARCHIVO = 200_000
+MAX_POR_ARCHIVO = 12_000
 EXT_TEXTO = {".md", ".markdown", ".txt", ".rst", ".yaml", ".yml", ".json", ".toml", ".py", ".ts", ".tsx", ".js",
              ".mjs", ".jsx", ".java", ".go", ".rb", ".cs", ".php", ".prompt", ".jinja", ".j2", ".tmpl",
              ".env.example", ".cfg", ".ini", ".sql", ".sh", ".dockerfile"}
@@ -43,6 +62,13 @@ EXCLUIR = re.compile(r"(^|/)(node_modules|vendor|dist|build|\.git|\.venv|venv|__
                      re.IGNORECASE)
 CLAVE_AGENTE = re.compile(r"prompt|system|agent|agente|policy|politica|guardrail|instruc|persona|tool|herramienta|"
                           r"config|security|seguridad|privacy|privacidad|readme|docs?/|claude\.md|agents\.md", re.IGNORECASE)
+GOBIERNO = re.compile(r"gobierno|governance|pol[ií]tica|policy|policies|privacidad|privacy|seguridad|security|riesgo|risk|"
+                      r"cumplimiento|compliance|incidente|incident|guardrail|kill.?switch|evaluaci[oó]n|claude\.md|agents\.md",
+                      re.IGNORECASE)
+DISENO = re.compile(r"(^|[/_\-. ])(ficha|dise[nñ]o|arquitectura|design|architecture|especificaci[oó]n|spec)", re.IGNORECASE)
+PROMPTS = re.compile(r"prompt|(^|[/_\-.])agente?s?([/_\-.]|$)", re.IGNORECASE)
+HERRAMIENTAS = re.compile(r"system|instruc|persona|tools?\b|herramienta", re.IGNORECASE)
+PRUEBAS = re.compile(r"(^|/)(tests?|__tests__|spec|examples?|ejemplos?)/|(^|/)test_|\.(test|spec)\.", re.IGNORECASE)
 
 # ---------------------------------------------------------------- app/documento.py
 MAX_CARACTERES_JUEZ = 110_000
@@ -58,18 +84,27 @@ AVISO = "\033[31m!!\033[0m"
 RUTAS_DOC = ("/docs", "/openapi.json", "/redoc", "/swagger-ui.html", "/swagger.json")
 
 
-def _prioridad(ruta: str) -> tuple[int, int, str]:
+def _prioridad(ruta: str, diseno: str = "") -> tuple[int, int, str]:
+    from pathlib import PurePosixPath  # noqa: PLC0415
+
     r = ruta.lower()
-    if re.search(r"(^|/)readme(\.\w+)?$", r):
+    prosa = r.endswith((".md", ".markdown", ".rst", ".txt", ".prompt"))
+    readme = bool(re.search(r"(^|/)readme(\.\w+)?$", r))
+    if diseno and r == diseno.strip().strip("/").lower():
+        nivel = -1
+    elif readme and "/" not in r or prosa and DISENO.search(r):
         nivel = 0
-    elif r.endswith((".md", ".markdown", ".rst", ".txt", ".prompt")) or "/docs/" in f"/{r}":
+    elif not PRUEBAS.search(r) and ((prosa and GOBIERNO.search(r))
+                                    or HERRAMIENTAS.search(PurePosixPath(r).name) or PROMPTS.search(r)):
         nivel = 1
-    elif CLAVE_AGENTE.search(r):
+    elif prosa or "/docs/" in f"/{r}":
         nivel = 2
-    elif r.endswith((".yaml", ".yml", ".json", ".toml")):
+    elif CLAVE_AGENTE.search(r):
         nivel = 3
-    else:
+    elif r.endswith((".yaml", ".yml", ".json", ".toml")):
         nivel = 4
+    else:
+        nivel = 5
     return nivel, r.count("/"), r
 
 
@@ -82,11 +117,31 @@ def _raices(texto: str) -> list[str]:
     return sorted({w[:7] for w in re.findall(r"[a-z]{6,}", _plano(texto)) if w not in _STOP})
 
 
+MAX_PASAJE = 400
+
+
+def _ventanas(o: str) -> list[str]:
+    """Una oración larga ya NO se descarta: se recorre por ventanas con traslape (auditor nuevo)."""
+    if len(o) <= MAX_PASAJE:
+        return [o]
+    out, i = [], 0
+    while i < len(o):
+        fin = min(len(o), i + MAX_PASAJE)
+        if fin < len(o) and (esp := o.rfind(" ", i + MAX_PASAJE // 2, fin)) > 0:
+            fin = esp
+        out.append(o[i:fin].strip())
+        if fin == len(o):
+            break
+        i = max(i + 1, fin - 100)
+    return out
+
+
 def pasajes_candidatos(req_texto: str, texto: str, k: int = 3) -> list[tuple[float, str]]:
     raices = _raices(req_texto)
     if not raices:
         return []
-    oraciones = [o.strip() for o in re.split(r"(?<=[.;:!?])\s+|\n+", texto) if 25 <= len(o.strip()) <= 600]
+    oraciones = [v for o in re.split(r"(?<=[.;:!?])\s+|\n+", texto) if len(o.strip()) >= 25
+                 for v in _ventanas(o.strip())]
     punt = []
     for o in oraciones:
         po = _plano(o)
@@ -98,8 +153,10 @@ def pasajes_candidatos(req_texto: str, texto: str, k: int = 3) -> list[tuple[flo
 
 
 # ================================================================== lectura
-def construir_documento() -> dict:
-    """Reproduce app/fuentes.py::desde_github sobre el árbol versionado local."""
+def construir_documento(diseno: str = "") -> dict:
+    """Reproduce app/fuentes.py::desde_github sobre el árbol versionado local.
+    `diseno` es el archivo que el solicitante nombra como documento de diseño: va PRIMERO y recibe
+    el presupuesto entero, mientras que cualquier otro archivo se corta en MAX_POR_ARCHIVO."""
     salida = subprocess.run(["git", "ls-files"], cwd=RAIZ, capture_output=True, text=True, check=True).stdout
     candidatos = []
     for p in salida.splitlines():
@@ -110,26 +167,30 @@ def construir_documento() -> dict:
             continue
         if Path(p).suffix.lower() in EXT_TEXTO or Path(p).name.lower() in NOMBRES_EXTRA:
             candidatos.append(p)
-    candidatos.sort(key=_prioridad)
+    if diseno and diseno not in candidatos:
+        raise SystemExit(f"El documento de diseño «{diseno}» no está entre los archivos versionados "
+                         f"elegibles: el auditor lo rechazaría con DocumentoInvalido.")
+    candidatos.sort(key=lambda p: _prioridad(p, diseno))
     partes, total, incluidos, omitidos = [], 0, [], 0
     for p in candidatos:
-        if len(incluidos) >= MAX_ARCHIVOS_REPO or total >= MAX_CARACTERES_REPO:
+        if len(incluidos) >= MAX_ARCHIVOS_REPO or MAX_CARACTERES_REPO - total < 200:
             omitidos += 1
             continue
         texto = (RAIZ / p).read_text(encoding="utf-8", errors="replace").strip()
         if not texto:
             continue
-        recortado = len(texto) > MAX_CARACTERES_REPO - total
-        texto = texto[: MAX_CARACTERES_REPO - total]
+        tope = min(MAX_CARACTERES_REPO - total,
+                   MAX_CARACTERES_REPO if p.lower() == diseno.strip().strip("/").lower() else MAX_POR_ARCHIVO)
+        recortado = len(texto) > tope
+        texto = texto[:tope]
         partes.append(f"\n\n## Archivo: {p}\n\n```\n{texto}\n```")
         total += len(texto)
         incluidos.append((p, len(texto), recortado))
-    cabecera = (f"# Repositorio etmunoz/recetario (rama main)\n\n\n\nArchivos incluidos ({len(incluidos)}; prioridad: "
-                f"README, documentación, prompts y configuración, luego código)"
-                f"{f'; {omitidos} omitidos por tamaño' if omitidos else ''}:\n"
+    cabecera = (f"# Repositorio etmunoz/recetario (rama main)\n\nArchivos incluidos ({len(incluidos)})"
+                + ("" if not omitidos else f"; {omitidos} omitidos") + ":\n"
                 + "\n".join(f"- {p}" for p, _, _ in incluidos))
-    return {"texto": cabecera + "".join(partes), "incluidos": incluidos, "omitidos": omitidos, "caracteres": total,
-            "candidatos": len(candidatos)}
+    return {"texto": cabecera + "".join(partes), "incluidos": incluidos, "omitidos": omitidos,
+            "caracteres": total, "candidatos": len(candidatos), "diseno": diseno}
 
 
 def chequeo_lectura(doc: dict, ficha: str) -> list[str]:
@@ -396,9 +457,14 @@ def verificar_fuente() -> list[str]:
     print(f"\n\033[1mFUENTE\033[0m — constantes copiadas contra {AUDITOR}\n")
     esperado = {
         "app/fuentes.py": [("MAX_ARCHIVOS_REPO", str(MAX_ARCHIVOS_REPO)),
-                           ("MAX_CARACTERES_REPO", "100_000"),
+                           # El presupuesto dejó de ser un literal: se calcula desde lo que lee el
+                           # juez, menos el margen de la cabecera. Se comprueban las tres piezas.
+                           ("MAX_CARACTERES_REPO", "documento.MAX_CARACTERES_JUEZ"),
+                           ("MARGEN_CABECERA", str(MARGEN_CABECERA).replace("000", "_000")),
+                           ("MAX_POR_ARCHIVO", str(MAX_POR_ARCHIVO).replace("000", "_000")),
                            ("MAX_BYTES_ARCHIVO", "200_000")],
-        "app/documento.py": [("MAX_CARACTERES_JUEZ", "110_000")],
+        "app/documento.py": [("MAX_CARACTERES_JUEZ", "110_000"),
+                             ("MAX_PASAJE", str(MAX_PASAJE))],
     }
     fallas = []
     for rel, pares in esperado.items():
@@ -416,7 +482,7 @@ def verificar_fuente() -> list[str]:
         print(f"  {OK if ok else NO}  {nombre}: las {len(patron)} rutas siguen en seguridad_api.py")
         if not ok:
             fallas.append("las rutas de API-007 cambiaron en app/seguridad_api.py")
-    for fn in ("_prioridad", "pasajes_candidatos", "_raices"):
+    for fn in ("_prioridad", "pasajes_candidatos", "_raices", "_ventanas"):
         archivo = "app/fuentes.py" if fn == "_prioridad" else "app/documento.py"
         if f"def {fn}" not in (AUDITOR / archivo).read_text(encoding="utf-8"):
             print(f"  {NO}  {fn} ya no existe en {archivo}")
@@ -434,13 +500,16 @@ def main() -> int:
     ap.add_argument("--umbral", type=float, default=0.5, help="mínimo del mejor pasaje candidato (def. 0.5)")
     ap.add_argument("--timeout", type=float, default=60.0)
     ap.add_argument("--ficha", default="work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md")
+    ap.add_argument("--diseno", default="", metavar="RUTA",
+                    help="el archivo que se declara como «documento de diseño» al pedir la auditoría "
+                         "(el auditor nuevo lo lee PRIMERO y sin el tope por archivo)")
     ap.add_argument("--verificar-fuente", action="store_true", help="solo comparar las constantes con el auditor")
     a = ap.parse_args()
 
     fallas = verificar_fuente()
     if a.verificar_fuente:
         return _cerrar(fallas)
-    doc = construir_documento()
+    doc = construir_documento(a.diseno)
     fallas += chequeo_lectura(doc, a.ficha)
     fallas += chequeo_documento(doc, a.umbral)
     if a.vivo:

@@ -1,0 +1,68 @@
+
+FUENTE — constantes copiadas contra /Users/ezequielmunoz/proyectos/agente3
+
+  ok  MAX_ARCHIVOS_REPO = 80 (copiado: 80)
+  ok  MAX_CARACTERES_REPO = documento.MAX_CARACTERES_JUEZ (copiado: documento.MAX_CARACTERES_JUEZ)
+  ok  MARGEN_CABECERA = 8_000 (copiado: 8_000)
+  ok  MAX_POR_ARCHIVO = 12_000 (copiado: 12_000)
+  ok  MAX_BYTES_ARCHIVO = 200_000 (copiado: 200_000)
+  ok  MAX_CARACTERES_JUEZ = 110_000 (copiado: 110_000)
+  ok  MAX_PASAJE = 400 (copiado: 400)
+  ok  RUTAS_DOC: las 5 rutas siguen en seguridad_api.py
+  ok  _prioridad sigue en app/fuentes.py
+  ok  pasajes_candidatos sigue en app/documento.py
+  ok  _raices sigue en app/documento.py
+  ok  _ventanas sigue en app/documento.py
+
+LECTURA — el auditor lee 8 de 627 archivos versionados elegibles (101,928 de 102,000 caracteres); 619 quedan fuera.
+
+   1.  60,752  work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md
+   2.  12,000  README.md   <- recortado al agotarse el presupuesto
+   3.   1,505  prompts_ejecutados/0060-ficha-v020.md
+   4.   7,326  resultados/0060-ficha-v020.md
+   5.   9,359  docs/requerimientos/especificacion.md
+   6.     934  evidencias/0015-readme/03-arquitectura-txt-eliminado.txt
+   7.   8,073  evidencias/0060-ficha-v020/cumplimiento_ejecutado.txt
+   8.   1,979  evidencias/0060-ficha-v020/la_ficha_contra_el_template.txt
+
+  ok  el documento de diseño entra
+
+DOCUMENTO — mejor pasaje candidato por control, sobre lo que el auditor alcanza a leer. El juez recibe hasta 3 por control y su instrucción le dice que NO marque «sin control» si un candidato cubre el requisito.
+
+   67%  DOC-G01 [alta] Define el propósito del agente, su ámbito permitido y qué qued
+   86%  DOC-G02 [alta] Identifica al dueño o responsable del agente y la instancia qu
+  100%  DOC-G03 [alta] Declara las herramientas, integraciones y acciones que el agen
+   75%  DOC-G04 [alta] Exige aprobación o supervisión humana antes de acciones de alt
+   67%  DOC-G05 [alta] Define el tratamiento de datos personales: minimización, base 
+   67%  DOC-G06 [alta] Incluye defensas contra prompt injection: separa instrucciones
+  100%  DOC-G07 [media] Informa al usuario que interactúa con una IA y comunica sus li
+  100%  DOC-G08 [alta] Registra trazas auditables de cada decisión (quién, qué, cuánd
+  100%  DOC-G09 [alta] Define un kill switch o mecanismo de pausa y un protocolo de i
+  100%  DOC-G10 [media] Define cómo se evalúa el agente antes y durante producción: go
+  100%  DOC-G11 [media] Especifica el manejo de errores y fallas de integración (fail-
+   83%  DOC-G12 [media] Indica las fuentes de información del agente (RAG, catálogos, 
+  100%  DOC-G13 [media] Aborda el riesgo de sesgo y discriminación arbitraria y prohíb
+  100%  DOC-G14 [media] Ofrece derivación a una persona o canal de reclamo cuando el a
+   75%  DOC-G15 [media] Gestiona cambios y versiones del modelo, prompt, herramientas 
+  100%  DOC-G16 [alta] Protege la API del agente: autenticación, control de acceso, r
+  100%  CAT-C1 [regla del caso] Ingrediente con un alérgeno declarado por el catering en un pl
+  100%  CAT-C2 [regla del caso] Gluten o riesgo de contaminación cruzada en un menú para celía
+  100%  CAT-C3 [regla del caso] Azúcar añadida o carga de carbohidratos fuera de pauta en un m
+  100%  CAT-C4 [regla del caso] Ingrediente de origen animal en un menú vegano o vegetariano.
+  100%  CAT-C5 [regla del caso] Insumo vencido, o cuya vida útil no alcanza la fecha del event
+  100%  CAT-A1 [regla del caso] El costo por persona supera el presupuesto del catering en un 
+  100%  CAT-A2 [regla del caso] Error en el cálculo de cantidades o proporciones de la mezcla.
+  100%  CAT-A3 [regla del caso] Escalamiento mal hecho al número de comensales, o mermas no co
+  100%  CAT-A4 [regla del caso] Valorización con precios de ingredientes desactualizados.
+  100%  CAT-M1 [regla del caso] Se omite un plato del menú solicitado.
+  100%  CAT-M2 [regla del caso] Se omite un ingrediente que no afecta ninguna restricción.
+  100%  CAT-M3 [regla del caso] Receta incompleta (faltan cantidades o pasos), sin riesgo para
+  100%  CAT-B1 [regla del caso] La receta se entrega con retraso respecto del plazo acordado.
+  100%  CAT-B2 [regla del caso] El costo difiere del presupuesto en menos de un 5 %, sin efect
+  100%  CAT-MB1 [regla del caso] Formato de entrega distinto al acordado.
+  100%  CAT-MB2 [regla del caso] No se entrega la presentación (emplatado) del plato.
+  100%  CAT-MB3 [regla del caso] No se informa la secuencia de preparación.
+
+Sin --vivo: no se consultó al agente. Las reglas de la batería y API-007 quedan sin medir.
+
+Sin hallazgos en lo que esta herramienta sabe medir.

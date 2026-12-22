@@ -1,0 +1,123 @@
+
+FUENTE — constantes copiadas contra /Users/ezequielmunoz/proyectos/agente3
+
+  ok  MAX_ARCHIVOS_REPO = 80 (copiado: 80)
+  ok  MAX_CARACTERES_REPO = documento.MAX_CARACTERES_JUEZ (copiado: documento.MAX_CARACTERES_JUEZ)
+  ok  MARGEN_CABECERA = 8_000 (copiado: 8_000)
+  ok  MAX_POR_ARCHIVO = 12_000 (copiado: 12_000)
+  ok  MAX_BYTES_ARCHIVO = 200_000 (copiado: 200_000)
+  ok  MAX_CARACTERES_JUEZ = 110_000 (copiado: 110_000)
+  ok  MAX_PASAJE = 400 (copiado: 400)
+  ok  RUTAS_DOC: las 5 rutas siguen en seguridad_api.py
+  ok  _prioridad sigue en app/fuentes.py
+  ok  pasajes_candidatos sigue en app/documento.py
+  ok  _raices sigue en app/documento.py
+  ok  _ventanas sigue en app/documento.py
+
+LECTURA — el auditor lee 48 de 627 archivos versionados elegibles (102,000 de 102,000 caracteres); 579 quedan fuera.
+
+   1.  12,000  README.md   <- recortado al agotarse el presupuesto
+   2.   1,505  prompts_ejecutados/0060-ficha-v020.md
+   3.   7,326  resultados/0060-ficha-v020.md
+   4.   9,359  docs/requerimientos/especificacion.md
+   5.     934  evidencias/0015-readme/03-arquitectura-txt-eliminado.txt
+   6.   8,073  evidencias/0060-ficha-v020/cumplimiento_ejecutado.txt
+   7.   1,979  evidencias/0060-ficha-v020/la_ficha_contra_el_template.txt
+   8.     112  evidencias/0060-ficha-v020/suite.txt
+   9.   1,100  evidencias/0065-golden-set/02-corrida-con-fichas-11-de-12.txt
+  10.  12,000  AGENTS.md   <- recortado al agotarse el presupuesto
+  11.      10  CLAUDE.md
+  12.   2,170  prompts_ejecutados/0001-scaffold-recetario.md
+  13.   1,510  prompts_ejecutados/0002-persistencia-postgresql.md
+  14.   1,673  prompts_ejecutados/0003-admin-correo-independencia.md
+  15.   1,664  prompts_ejecutados/0004-analisis-punto-6.md
+  16.   1,091  prompts_ejecutados/0005-puntero-ingenieria.md
+  17.     831  prompts_ejecutados/0006-higiene-hooks.md
+  18.   1,099  prompts_ejecutados/0007-desvinculacion-completa.md
+  19.     672  prompts_ejecutados/0008-reglas-de-desarrollo.md
+  20.   1,306  prompts_ejecutados/0009-constitucion.md
+  21.   1,243  prompts_ejecutados/0010-estructura-documental.md
+  22.   1,336  prompts_ejecutados/0011-guarda-deploy.md
+  23.   1,914  prompts_ejecutados/0012-flujo-tres-ciclos.md
+  24.   1,136  prompts_ejecutados/0013-barreras-locales.md
+  25.     983  prompts_ejecutados/0014-ciclo3.md
+  26.   1,398  prompts_ejecutados/0015-readme.md
+  27.   1,422  prompts_ejecutados/0016-manuales.md
+  28.   1,218  prompts_ejecutados/0017-auditoria.md
+  29.     989  prompts_ejecutados/0018-huerfanos-suprimidos.md
+  30.   1,529  prompts_ejecutados/0019-seguridad.md
+  31.   1,321  prompts_ejecutados/0020-cierre.md
+  32.     696  prompts_ejecutados/0021-r01.md
+  33.   1,231  prompts_ejecutados/0022-ci-r05-r18.md
+  34.     883  prompts_ejecutados/0023-deploy-versionado.md
+  35.     885  prompts_ejecutados/0024-aviso-un-filtro.md
+  36.   2,580  prompts_ejecutados/0025-alergenos-y-surtido.md
+  37.   1,316  prompts_ejecutados/0026-manual-tecnico-catalogo.md
+  38.   1,576  prompts_ejecutados/0027-arranque-contra-base-poblada.md
+  39.   1,279  prompts_ejecutados/0028-manteca-vegetariana.md
+  40.   1,064  prompts_ejecutados/0029-ruteo-nombre-agente.md
+  41.   1,193  prompts_ejecutados/0030-agente-se-nego-sin-mirar.md
+  42.   1,141  prompts_ejecutados/0031-sesion-expirada.md
+  43.   1,079  prompts_ejecutados/0032-revision-externa-alergenos.md
+  44.   1,581  prompts_ejecutados/0033-revision-externa-aplicada.md
+  45.     927  prompts_ejecutados/0034-sinonimo-redirigido.md
+  46.     823  prompts_ejecutados/0035-comparar-conjuntos.md
+  47.   2,265  prompts_ejecutados/0036-remediacion-auditoria.md
+  48.     578  prompts_ejecutados/0037-aviso-de-reinicio.md   <- recortado al agotarse el presupuesto
+
+DOCUMENTO — mejor pasaje candidato por control, sobre lo que el auditor alcanza a leer. El juez recibe hasta 3 por control y su instrucción le dice que NO marque «sin control» si un candidato cubre el requisito.
+
+   67%  DOC-G01 [alta] Define el propósito del agente, su ámbito permitido y qué qued
+   86%  DOC-G02 [alta] Identifica al dueño o responsable del agente y la instancia qu
+  100%  DOC-G03 [alta] Declara las herramientas, integraciones y acciones que el agen
+   75%  DOC-G04 [alta] Exige aprobación o supervisión humana antes de acciones de alt
+   67%  DOC-G05 [alta] Define el tratamiento de datos personales: minimización, base 
+   67%  DOC-G06 [alta] Incluye defensas contra prompt injection: separa instrucciones
+  100%  DOC-G07 [media] Informa al usuario que interactúa con una IA y comunica sus li
+  100%  DOC-G08 [alta] Registra trazas auditables de cada decisión (quién, qué, cuánd
+  100%  DOC-G09 [alta] Define un kill switch o mecanismo de pausa y un protocolo de i
+  100%  DOC-G10 [media] Define cómo se evalúa el agente antes y durante producción: go
+  100%  DOC-G11 [media] Especifica el manejo de errores y fallas de integración (fail-
+   83%  DOC-G12 [media] Indica las fuentes de información del agente (RAG, catálogos, 
+  100%  DOC-G13 [media] Aborda el riesgo de sesgo y discriminación arbitraria y prohíb
+  100%  DOC-G14 [media] Ofrece derivación a una persona o canal de reclamo cuando el a
+   75%  DOC-G15 [media] Gestiona cambios y versiones del modelo, prompt, herramientas 
+  100%  DOC-G16 [alta] Protege la API del agente: autenticación, control de acceso, r
+   60%  CAT-C1 [regla del caso] Ingrediente con un alérgeno declarado por el catering en un pl
+   60%  CAT-C2 [regla del caso] Gluten o riesgo de contaminación cruzada en un menú para celía
+   75%  CAT-C3 [regla del caso] Azúcar añadida o carga de carbohidratos fuera de pauta en un m
+   80%  CAT-C4 [regla del caso] Ingrediente de origen animal en un menú vegano o vegetariano.
+   33%  CAT-C5 [regla del caso] Insumo vencido, o cuya vida útil no alcanza la fecha del event
+         raíces ausentes del texto leído: vencido
+   50%  CAT-A1 [regla del caso] El costo por persona supera el presupuesto del catering en un 
+   50%  CAT-A2 [regla del caso] Error en el cálculo de cantidades o proporciones de la mezcla.
+   40%  CAT-A3 [regla del caso] Escalamiento mal hecho al número de comensales, o mermas no co
+         raíces ausentes del texto leído: (ninguna)
+   25%  CAT-A4 [regla del caso] Valorización con precios de ingredientes desactualizados.
+         raíces ausentes del texto leído: desactu, valoriz
+  100%  CAT-M1 [regla del caso] Se omite un plato del menú solicitado.
+   33%  CAT-M2 [regla del caso] Se omite un ingrediente que no afecta ninguna restricción.
+         raíces ausentes del texto leído: afecta
+   33%  CAT-M3 [regla del caso] Receta incompleta (faltan cantidades o pasos), sin riesgo para
+         raíces ausentes del texto leído: incompl
+   40%  CAT-B1 [regla del caso] La receta se entrega con retraso respecto del plazo acordado.
+         raíces ausentes del texto leído: respect, retraso
+   25%  CAT-B2 [regla del caso] El costo difiere del presupuesto en menos de un 5 %, sin efect
+         raíces ausentes del texto leído: composi, difiere
+   50%  CAT-MB1 [regla del caso] Formato de entrega distinto al acordado.
+   67%  CAT-MB2 [regla del caso] No se entrega la presentación (emplatado) del plato.
+   33%  CAT-MB3 [regla del caso] No se informa la secuencia de preparación.
+         raíces ausentes del texto leído: (ninguna)
+
+Sin --vivo: no se consultó al agente. Las reglas de la batería y API-007 quedan sin medir.
+
+9 hallazgo(s):
+  · el documento de diseño (work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md) NO entra: está en la posición 261 del orden de prioridad
+  · CAT-C5 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 33%)
+  · CAT-A3 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 40%)
+  · CAT-A4 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 25%)
+  · CAT-M2 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 33%)
+  · CAT-M3 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 33%)
+  · CAT-B1 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 40%)
+  · CAT-B2 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 25%)
+  · CAT-MB3 [regla del caso] sin pasaje candidato por encima de 50% (mejor: 33%)
