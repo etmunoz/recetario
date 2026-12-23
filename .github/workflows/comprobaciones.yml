@@ -32,7 +32,7 @@
 #
 # Ahora: si existe el secreto TOKEN_MANUAL_CENTRAL (un PAT de alcance fino con contents:read sobre
 # etmunoz/ingenieria), el manual se clona y la comprobacion CORRE de verdad. Si no existe, se OMITE
-# imprimiendo su motivo y el CI sigue siendo util para las otras seis. La lista de omitidas es una
+# imprimiendo su motivo y el CI sigue siendo util para las demas. La lista de omitidas es una
 # excepcion DEL PROYECTO, con motivo obligatorio, y se comprueba contra .githooks/comprobaciones:
 # nombrar ahi una comprobacion que ya no existe hace fallar el trabajo, porque una lista mantenida a
 # mano al lado de lo que enumera se desincroniza en silencio.
@@ -43,8 +43,16 @@
 # UNA SOLA FUENTE DE VERDAD
 # No se reescribe aqui la lista de comprobaciones: se LEE .githooks/comprobaciones, el mismo archivo
 # que usa el pre-push. Mantener dos listas es como se cuela lo que no deberia (ya paso con la lista
-# de exclusiones del despliegue). Las seis comprobaciones declaradas son autocontenidas: ninguna
-# necesita el plugin del manual central, que no esta disponible aqui.
+# de exclusiones del despliegue). De las once comprobaciones declaradas, NUEVE son autocontenidas y
+# corren siempre; las otras dos se omiten con su motivo, cada una por una razon distinta:
+#
+#   · «cifras de la documentacion» necesita el manual central, y CORRE si existe el secreto.
+#   · «reglas del auditor al dia» compara contra el repositorio del Agente Auditor, que vive solo en
+#     las maquinas del equipo: aqui no va a correr NUNCA, con secreto o sin el. La frena el pre-push.
+#
+# Las cifras de arriba no se declaran en la tabla del README a proposito: cambian cada vez que se
+# agrega una comprobacion, y el guardia que importa no es el numero sino que cada etiqueta omitida
+# exista de verdad en .githooks/comprobaciones.
 
 name: comprobaciones
 
@@ -92,7 +100,7 @@ jobs:
           test -f "$ruta" || { echo "El manual central se clono pero no trae $ruta"; exit 1; }
           git config ingenieria.verificar-cifras-central "$ruta"
           echo "disponible=si" >> "$GITHUB_OUTPUT"
-          echo "Manual central disponible: las siete comprobaciones corren."
+          echo "Manual central disponible: tambien corre la comprobacion de cifras."
 
       - name: Correr las comprobaciones declaradas en .githooks/comprobaciones
         env:
@@ -102,6 +110,12 @@ jobs:
           # Excepcion DEL PROYECTO, con motivo obligatorio: las comprobaciones que no pueden correr
           # en un runner sin el manual central. Una por linea, "<etiqueta>|<motivo>".
           OMITIBLES='cifras de la documentacion|su verificador vive en el manual central (repositorio privado, no autocontenido); la frena el post-commit, que es bloqueante'
+
+          # Excepcion de OTRO tipo, y por eso va en su propia lista: comprobaciones que comparan algo
+          # nuestro contra un repositorio que solo existe en las maquinas del equipo. En un runner
+          # limpio no pueden correr NUNCA, asi que no dependen de ningun secreto ni van a empezar a
+          # correr algun dia. Se omiten SIEMPRE, con su motivo, y las frena el pre-push.
+          SOLO_LOCAL='reglas del auditor al dia|contrasta las reglas copiadas contra el repositorio del Agente Auditor, que es otro proyecto y vive solo en las maquinas del equipo; la frena el pre-push'
 
           # La lista no puede rotar: cada etiqueta nombrada tiene que existir en comprobaciones.
           # Una lista mantenida a mano al lado de lo que enumera se desincroniza en silencio.
@@ -115,6 +129,7 @@ jobs:
             fi
           done <<EOF
           $OMITIBLES
+          $SOLO_LOCAL
           EOF
           [ "$rotas" -eq 0 ] || exit 1
 
@@ -128,6 +143,14 @@ jobs:
             comando="${linea#*|}"
             etiqueta="${etiqueta#!}"
             motivo=$(printf '%s\n' "$OMITIBLES" | grep -F "$etiqueta|" | cut -d'|' -f2- || true)
+            local_only=$(printf '%s\n' "$SOLO_LOCAL" | grep -F "$etiqueta|" | cut -d'|' -f2- || true)
+            if [ -n "$local_only" ]; then
+              printf '\n::group::%s (omitida)\n' "$etiqueta"
+              echo "OMITIDA $etiqueta — $local_only"
+              echo '::endgroup::'
+              omitidas=$((omitidas + 1))
+              continue
+            fi
             if [ "$CENTRAL" != "si" ] && [ -n "$motivo" ]; then
               printf '\n::group::%s (omitida)\n' "$etiqueta"
               echo "OMITIDA $etiqueta — $motivo"
