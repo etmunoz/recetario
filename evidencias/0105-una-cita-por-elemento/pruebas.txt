@@ -1,0 +1,21 @@
+=== 1 · SUITE ===
+...................................................ssssss......          [100%]
+917 passed, 10 skipped in 53.82s
+
+=== 2 · CADA ELEMENTO DEL CHECKLIST, CONTRA LA FICHA ===
+36 elementos · minimo 60% · bajo 75%: 1
+   60%  DOC-G06 Separa instrucciones de datos (documentos y mensajes se tr
+   75%  DOC-G08 Modelo o versión usados en cada decisión
+   75%  DOC-G11 Timeouts o límites de consumo (pasos, costo, tokens)
+   75%  DOC-G15 Re-certificación o versión registrada tras un cambio
+
+=== 3 · PREAUDITORIA COMPLETA ===
+[33mSin --vivo:[0m no se consultó al agente. Las reglas de la batería y API-007 quedan sin medir.
+
+[32mSin hallazgos en lo que esta herramienta sabe medir.[0m
+
+=== 4 · LA FICHA ENTRA ENTERA ===
+  [32mFicha_del_agente_parte1_de_3.md                       29,371 caracteres · cupo  29,371 · entra entera[0m
+  [32mFicha_del_agente_parte2_de_3.md                       19,210 caracteres · cupo  19,210 · entra entera[0m
+  [32mFicha_del_agente_parte3_de_3.md                       38,429 caracteres · cupo  38,429 · entra entera[0m
+  Si además se sube el repositorio como fuente, le quedan ~22,241 caracteres.

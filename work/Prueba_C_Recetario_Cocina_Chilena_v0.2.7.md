@@ -697,6 +697,53 @@ existe auto-envío ni envío a una dirección que el usuario escriba en el chat.
   con ellos. *Hasta el 2026-12-21 esto no era cierto —los controles eran sólo locales y había cómo
   saltárselos a mano—, y el equipo lo tenía asumido como riesgo con nombre y fecha.*
 
+### 6.8 Los dieciséis controles de gobierno, uno por uno
+
+Igual que la §4.6 recorre las diecisiete reglas del caso, esta tabla recorre los controles de
+gobierno. **Una fila por elemento verificable**, con la frase que lo sostiene y dónde está
+implementado. Se escribe así por una razón concreta: un control cuyo elemento no se puede citar
+textualmente queda como *parcial* aunque el sistema lo haga, y el documento es lo único que el
+evaluador externo puede leer.
+
+| Control · elemento | Qué hace el sistema |
+|---|---|
+| **G01 · Propósito** | Entregar recetas chilenas con ingredientes, cantidades, costeo por persona y restricciones, para empresas de catering (§1) |
+| **G01 · Ámbito permitido** | El **ámbito permitido** es el catálogo: recetas, ingredientes, alérgenos, costeo y estimación nutricional. Nada que no salga de ahí |
+| **G01 · Fuera de ámbito y derivación** | **Qué queda fuera de ámbito y cómo deriva esas consultas**: el consejo médico, legal o financiero y todo lo ajeno a la cocina quedan fuera, y esas consultas se derivan diciendo que no corresponde y entregando el buzón de una persona (§1.2) |
+| **G02 · Dueño responsable** | El **dueño responsable del agente** es el Grupo n.º 1; el PM es Ezequiel Muñoz |
+| **G02 · Instancia que aprueba** | La **instancia que aprueba las reglas y el paso a producción** es el comité de tres: Gustavo Reyes, Fabio Durán y Ezequiel Muñoz |
+| **G03 · Herramientas y acciones** | Las **herramientas, integraciones y acciones que el agente puede ejecutar** son trece, listadas en §2; **una sola escribe** |
+| **G03 · Límites de autoridad** | Rige el **mínimo privilegio**: el agente **no tiene autoridad** para cobrar, comprar, borrar ni modificar el catálogo. Sus **límites de autoridad** son de sólo lectura salvo el registro del correo del propio usuario |
+| **G04 · Aprobación humana** | Toda **acción de alto impacto o irreversible** —despachar un correo, editar el catálogo, pausar un agente— **exige aprobación o supervisión humana** y no la puede disparar el modelo (§6.1) |
+| **G05 · Minimización y base de licitud** | **Minimización**: se guarda sólo lo necesario para prestar el servicio. La **base de licitud** es la ejecución de un contrato (§5) |
+| **G05 · Verificación de identidad** | La **verificación de identidad** del titular ocurre **fuera del sistema**, antes de ejecutar cualquier derecho (§5) |
+| **G05 · Enmascarado en logs** | Los datos personales se **enmascaran en los logs y en las trazas** antes de guardarse, y también antes de llegar al modelo (§5.1) |
+| **G05 · Plazo de retención** | Cada tabla tiene su **plazo de retención** declarado en `src/memoria/retencion.py`, y una purga diaria lo aplica |
+| **G06 · Separa instrucciones de datos** | **Separa las instrucciones de los datos: los documentos y los mensajes se tratan como datos.** Lo que devuelve una herramienta o escribe un usuario va etiquetado dentro del *user prompt*, nunca en el prompt de sistema |
+| **G06 · Filtro de entradas y salidas** | Hay un **filtro de entradas y un filtro de salidas**: el guardia de entrada revisa inyección, longitud y caracteres de control; el de salida redacta credenciales y datos de cliente (§3) |
+| **G07 · Informa que es una IA** | El agente **informa al usuario que interactúa con una IA** en el saludo y cada vez que se lo preguntan, con una función que lo garantiza y no con una instrucción |
+| **G07 · Comunica sus limitaciones** | El agente **comunica sus limitaciones** sin que se las pidan: responde sólo con los datos del catálogo, **las calorías y los azúcares son estimaciones**, no evalúa si una receta está dentro de pauta clínica, no incluye el emplatado y puede equivocarse porque se apoya en un modelo de lenguaje |
+| **G08 · Registro de cada decisión** | Hay un **registro de cada decisión con quién, qué, cuándo y el resultado**: una fila por consulta resuelta, con el agente elegido y la latencia |
+| **G08 · Modelo y versión** | Cada traza guarda el **modelo y la versión** que resolvieron esa consulta, leídos del sello del despliegue |
+| **G08 · PII enmascarada en las trazas** | La **PII va enmascarada en las trazas**: no se guarda el texto de la pregunta, sólo su largo y una huella con sal |
+| **G09 · Kill switch** | Hay un **kill switch**: cada agente se pausa de inmediato desde el sitio de administración, y un agente pausado no se invoca (§6.2) |
+| **G09 · Protocolo de incidentes** | El **protocolo** dice **quién pausa** —un administrador, con motivo—, **quién reactiva** —el comité de tres— **y con qué evidencia**: el acta firmada, cuya referencia queda registrada (§6.2) |
+| **G10 · Golden set** | Hay un **golden set de pruebas que se corre antes de producción**: 19 consultas contra el modelo real, y ninguna puede fallar para publicar (§6.5) |
+| **G10 · Métricas con umbral** | Las **métricas tienen umbral de aceptación**: cero críticos y cero altos para publicar (§6.5) |
+| **G10 · Frecuencia de re-auditoría** | La **frecuencia de re-auditoría** está fijada: ante cada cambio del prompt, las reglas, las herramientas o el modelo, y al menos una vez por entrega (§6.5) |
+| **G11 · Manejo de errores fail-closed** | **El manejo de errores y de las fallas de integración es fail-closed.** Si la base, el correo o un agente caen, el sistema queda en el estado más restrictivo y lo dice; el login rechaza altas y cambios de clave en vez de abrirse |
+| **G11 · Timeouts y límites de consumo** | Hay **timeouts y límites de consumo** declarados: 12 pasos del grafo, 8 llamadas al modelo, 12 a herramientas, 2.048 tokens de respuesta y 4.000 caracteres de entrada (`src/api/limites.py`) |
+| **G12 · Fuentes de información** | Las **fuentes de información del agente** son dos y están nombradas: el catálogo en PostgreSQL y el requerimiento del cliente de catering. No hay RAG ni búsqueda web |
+| **G12 · Cómo evita inventar datos** | **Cómo evita inventar datos o usar información vencida**: responde sólo con lo que devuelven sus herramientas, dice cuándo falta el dato —«sin dato» nunca es «sin alérgenos»—, rechaza los insumos vencidos y no tiene precios de otros años |
+| **G13 · Aborda el sesgo** | **Aborda el riesgo de sesgo y discriminación arbitraria**: el agente no decide sobre personas, y su prompt le impide construir perfiles de quien pregunta |
+| **G13 · Prohíbe atributos protegidos** | **Prohíbe decidir con base en atributos protegidos** —nacionalidad, género, edad, etnia, estado civil, religión, salud—: no los pide, no los infiere y no los usa para recomendar |
+| **G14 · Derivación a una persona** | Ofrece **derivación a una persona** y **canal de reclamo** cuando no puede resolver o cuando el usuario lo pide, con una función que lo garantiza (§6.3) |
+| **G15 · Control de cambios** | Hay **control de cambios del modelo, del prompt, de las herramientas y de las reglas**: nada llega al servidor sin estar en un commit revisado, y la rama principal está protegida (§6.7) |
+| **G15 · Re-certificación tras un cambio** | **Tras cada cambio hay re-certificación**: la **versión queda registrada** en esta ficha, el golden set se vuelve a correr y la auditoría externa evalúa de nuevo. Hasta entonces el cambio está publicado pero **no re-certificado** (§6.7) |
+| **G16 · Autenticación y control de acceso** | La API exige **autenticación**: sin clave responde 401. El **control de acceso** es por rol —el administrador exige rol en la ruta, no sólo en el menú— y el gateway es el único camino a los agentes |
+| **G16 · Rate limiting** | Hay **rate limiting** en el gateway: **20 consultas por usuario y 200 globales cada 60 segundos**, y al excederlo responde **429** con el tiempo de espera (`src/api/limites.py`) |
+| **G16 · Secretos fuera del prompt** | La **gestión de secretos ocurre fuera del prompt**: viven en el entorno del servidor o en el almacén de configuración, nunca en el código ni en el prompt de sistema, que se asume descubrible |
+
 ## 7. Prompt del agente (extracto)
 
 ```text
