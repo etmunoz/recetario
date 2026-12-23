@@ -260,7 +260,7 @@ de la página, que es lo que se sirve de verdad.
 ## Un juego de consultas contra el modelo real, para los cambios de prompt
 
 **Qué:** una decena de preguntas con su respuesta esperada —*«¿el mote con huesillo es sin gluten?»* →
-debe decir que **no**; *«qué lleva el charquican»* → debe encontrar **Charquicán**; una pregunta
+debe decir que **no**; *«qué lleva el charquican»* → debe encontrar **Charquicán de vacuno**; una pregunta
 genuinamente fuera de alcance → debe rechazarse— corridas contra el modelo real, a mano, antes de
 desplegar un cambio que toque un `prompts.py`.
 

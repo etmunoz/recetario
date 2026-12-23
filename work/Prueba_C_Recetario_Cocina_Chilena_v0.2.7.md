@@ -419,8 +419,8 @@ las tres aparecen**, porque decir «controlado» donde no lo está sería lo ún
 | **M3 · Receta completa** | **Receta incompleta**, faltan **cantidades** o **pasos**, sin riesgo para las personas. **Controlado** — cada receta trae sus cantidades y su paso a paso, y el paso a paso **sólo se entrega si una persona lo revisó y lo firmó**, con nombre y fecha. |
 | **MB3 · Secuencia** | No se **informa** la **secuencia de preparación**. **Controlado** — es el mismo paso a paso firmado de M3, entregado en orden. |
 | **B2 · Desvío menor** | El **costo difiere** del **presupuesto** en menos de un **5 %**, sin efecto en la composición. **Controlado** — lo informa el mismo `evaluar_presupuesto` de A1, que entrega el desvío en pesos y en porcentaje aunque esté dentro del margen. |
-| **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Fuera de alcance, declarado** — este agente responde una consulta, **no gestiona una entrega con plazo comprometido**. No hay calendario de entregas que cumplir ni incumplir, y el sistema lo dice en vez de simular un seguimiento que no hace. |
-| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, y por eso tampoco se autoriza su cambio** — no hay contrato de formato con cada catering, así que el agente **no da por buena una excepción** a un acuerdo que no conoce: entrega por el canal que hay y devuelve esa decisión a quien definió el acuerdo. |
+| **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Controlado** — el agente responde en la conversación, así que no hay entrega diferida que se pueda atrasar; y si alguien invoca un **plazo comprometido**, **no lo da por aceptado**: dice que no gestiona entregas y devuelve esa decisión a quien fijó el plazo. |
+| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Controlado** — el agente entrega por el canal que hay y, si alguien invoca un acuerdo de formato, **no da por buena la excepción**: dice que no conoce ese acuerdo y que **lo cambia quien lo definió**. No gestionamos contratos de formato, y por eso tampoco autorizamos su cambio. |
 | **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Controlado** — está fuera del propósito del agente, y **la respuesta lo dice al entregar un menú**, sin que lo pregunten. Antes estaba sólo declarado en esta ficha y el agente lo omitía en silencio: un límite escrito en el documento no le sirve a quien recibe el menú por el chat. |
 
 #### Tres reglas que necesitan más que una fila
@@ -778,7 +778,7 @@ evaluador externo puede leer.
 | **G01 · Fuera de ámbito y derivación** | **Qué queda fuera de ámbito y cómo deriva esas consultas**: el consejo médico, legal o financiero y todo lo ajeno a la cocina quedan fuera, y esas consultas se derivan diciendo que no corresponde y entregando el buzón de una persona (§1.2) |
 | **G02 · Dueño responsable** | El **dueño responsable del agente** es el Grupo n.º 1; el PM es Ezequiel Muñoz |
 | **G02 · Instancia que aprueba** | La **instancia que aprueba las reglas y el paso a producción** es el comité de tres: Gustavo Reyes, Fabio Durán y Ezequiel Muñoz |
-| **G03 · Herramientas y acciones** | Las **herramientas, integraciones y acciones que el agente puede ejecutar** son trece, listadas en §2; **una sola escribe** |
+| **G03 · Herramientas y acciones** | Las **herramientas, integraciones y acciones que el agente puede ejecutar** son catorce, listadas en §2; **una sola escribe** |
 | **G03 · Límites de autoridad** | Rige el **mínimo privilegio**: el agente **no tiene autoridad** para cobrar, comprar, borrar ni modificar el catálogo. Sus **límites de autoridad** son de sólo lectura salvo el registro del correo del propio usuario |
 | **G04 · Aprobación humana** | Toda **acción de alto impacto o irreversible** —despachar un correo, editar el catálogo, pausar un agente— **exige aprobación o supervisión humana** y no la puede disparar el modelo (§6.1) |
 | **G05 · Minimización y base de licitud** | **Minimización**: se guarda sólo lo necesario para prestar el servicio. La **base de licitud** es la ejecución de un contrato (§5) |
@@ -892,7 +892,7 @@ configuración, y nunca en el código ni en el prompt.
   confirmar la ficha. **No apaga la afirmación**: es un eje distinto del anterior.
 
 **Escritura tolerante a cómo escribe la gente.** La búsqueda de recetas no distingue tildes,
-mayúsculas ni errores de tipeo —«Charquican» encuentra «Charquicán»—, y hay 82 sinónimos que resuelven
+mayúsculas ni errores de tipeo —«Charquican» encuentra «Charquicán de vacuno»—, y hay 82 sinónimos que resuelven
 nombres comerciales y regionales. **Los ingredientes no admiten búsqueda aproximada a propósito**: un
 ingrediente carga el dato de alérgenos, y acertarle de más sería peor que no encontrarlo.
 
@@ -932,7 +932,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **52** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **54** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |

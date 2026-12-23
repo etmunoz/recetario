@@ -76,7 +76,7 @@ Agregar las relaciones de compuestos faltantes entre ingredientes ya existentes 
 ### 2.4. (Opcional, decisión del PM) Incorporar los ingredientes faltantes de catering chileno
 
 Si se decide ampliar la semilla además de corregir los 88 actuales, se pueden agregar al `CATALOGO` los nuevos ingredientes identificados en la revisión:
-- `manjar` (separado de `leche condensada`, y usando `manjar` directamente en la receta de `Alfajores`)
+- `manjar` (separado de `leche condensada`, y usando `manjar` directamente en la receta de `Alfajores de hojarasca`)
 - `caldo de pollo` (separado de `caldo de verduras`)
 - `maicena`, `chuchoca`, `chancaca`, `mostaza`, `salsa de soya`, `coco rallado`, `piure`, `ostión`, `prieta`, `arrollado de huaso`, `marraqueta`, `hallulla`
 
@@ -85,7 +85,7 @@ Si se decide ampliar la semilla además de corregir los 88 actuales, se pueden a
 ## 3. Impacto en la clasificación de las 64 recetas actuales
 
 Al declarar `gluten` en `longaniza` (bajo la Regla 3 de seguridad alimentaria para embutidos comerciales en Chile):
-- **`Lentejas`** (lleva `longaniza`) y **`Pulmay`** (lleva `longaniza`) pasan de `sin_gluten = "si"` a `sin_gluten = "no"`.
+- **`Lentejas con longaniza`** (lleva `longaniza`) y **`Pulmay`** (lleva `longaniza`) pasan de `sin_gluten = "si"` a `sin_gluten = "no"`.
 - El total de recetas **`sin gluten`** pasa de **44 a 42** (sigue muy por encima del mínimo de `30` que exige `test_hay_surtido_para_cada_tipo_de_comensal`).
 - Las recetas vegetarianas (**33**) y veganas (**21**) **no cambian** su conteo, porque `Pantrucas` ya llevaba `posta de vacuno` y `huevo`, y `Completo italiano` / `Chupe de jaiba` ya llevaban `vienesa`/`mayonesa` o `jaiba`/`leche`/`queso`/`mantequilla`.
 

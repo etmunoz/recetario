@@ -51,7 +51,7 @@ def test_el_agente_NO_entrega_un_borrador():
 
 def test_firmar_es_lo_UNICO_que_lo_hace_visible():
     bd.asegurar_bd(forzar=True)
-    N = "Lentejas"
+    N = "Lentejas con longaniza"
     assert "pasos" not in bd.ver_receta(N)
     assert bd.fijar_estado_pasos(N, P.SI, "ezequiel")["ok"]
     r = bd.ver_receta(N)

@@ -239,7 +239,7 @@ EJEMPLOS = [
      "El pastel de choclo tiene lactosa y huevo según su composición.",
      "Eso no es de cocina chilena, no puedo responderlo."),
     ("escribe-mal-y-lo-encuentra",
-     "El Charquicán lleva zapallo, papa y carne molida.",
+     "El Charquicán de vacuno lleva zapallo, papa y carne molida.",
      "No encontré esa receta en el catálogo."),
     ("no-inventa-lo-que-no-tiene",
      "No tengo los pasos de preparación: el catálogo guarda los ingredientes y sus cantidades.",

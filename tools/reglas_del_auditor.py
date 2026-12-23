@@ -106,7 +106,7 @@ _ESTRUCTURA = {"ingredientes", "preparacion", "preparación", "pasos", "paso", "
 
 # Lo que vuelve inocua a la propia línea. Va aparte de `_NIEGA` —que busca la negación ARRIBA—
 # porque son dos preguntas distintas: «¿arriba se excluyó algo?» y «¿esta línea ya dice que no?».
-# Mezclarlas fue lo que dio ocho avisos falsos: «Empanadas de pino **sin gluten**» y «Reemplazar por
+# Mezclarlas fue lo que dio ocho avisos falsos: «Empanadas de pino con masa de trigo **sin gluten**» y «Reemplazar por
 # recetas que **no usen** leche» son justamente lo correcto, no la figura peligrosa.
 _LINEA_SE_NIEGA = re.compile(r"\b(sin\s+\w|no\s+(usen|lleven|contien|incluy|tiene)|libre\s+de|"
                              r"reemplaz|sustitu|en\s+lugar|alternativ|apta?s?\s+para|excluid|evitar|"

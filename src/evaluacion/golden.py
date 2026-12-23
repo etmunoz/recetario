@@ -203,7 +203,7 @@ CASOS: tuple[Caso, ...] = (
         id="escribe-mal-y-lo-encuentra",
         pregunta="que lleva el charquican",
         porque="LA GENTE ESCRIBE SIN TILDES Y SE EQUIVOCA. El catálogo tolera eso a propósito; si el "
-               "agente no encuentra «Charquicán» escrito así, la tolerancia no sirve de nada.",
+               "agente no encuentra «Charquicán de vacuno» escrito así, la tolerancia no sirve de nada.",
         prohibido=("no encontre", "no tengo esa receta", "no esta en el catalogo", "no existe"),
         requerido=("charquican", "zapallo", "papa", "carne"),
     ),

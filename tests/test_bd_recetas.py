@@ -143,7 +143,7 @@ def test_e2_no_se_afirma_ausencia_cuando_falta_el_dato():
 def test_e2_con_gluten_declarado_dice_no():
     """Si el alergeno esta declarado presente, la respuesta es «no», no «no_se»."""
     bd = _catalogo_limpio()
-    c = bd.clasificar("Empanadas de pino")       # lleva harina
+    c = bd.clasificar("Empanadas de pino con masa de trigo")       # lleva harina
     assert c["sin_gluten"] == "no", f"{c}"
     assert "gluten" in c["alergenos_declarados"]
 
@@ -264,12 +264,22 @@ def test_e1_guardar_sin_marcar_no_convierte_lo_desconocido_en_seguro():
 def test_el_nombre_se_encuentra_sin_tilde_y_mal_escrito():
     """Quien pide no siempre pone la tilde, y a veces se equivoca tecleando.
 
-    Motivo (2026-11-30): al medir E1 se vio que «Charquican» sin tilde no encontraba «Charquicán»,
-    y el sistema contestaba que no tenia la receta. No es un caso de borde: es como se escribe."""
+    Motivo (2026-11-30): al medir E1 se vio que «Charquican» sin tilde no encontraba el charquicán,
+    y el sistema contestaba que no tenia la receta. No es un caso de borde: es como se escribe.
+
+    **Actualizada el 2026-12-23, con el renombre del catálogo.** Ahora hay DOS charquicanes —de
+    vacuno y de cochayuyo (sin carne)—, así que «charquicán» a secas **ya no se resuelve: se
+    pregunta**. Elegir por el usuario entre un plato con carne y uno sin carne es exactamente el
+    error que no podemos cometer. Lo que esta prueba sigue exigiendo es que **el tipeo llegue igual
+    a las opciones correctas**: la tolerancia a tildes y errores no se perdió con el renombre."""
     bd = _catalogo_limpio()
-    for pedido in ("Charquicán", "Charquican", "charquican", "CHARQUICAN", "charqicán",
-                   "  charquican  "):
-        assert bd.ver_receta(pedido).get("nombre") == "Charquicán", f"no resolvio «{pedido}»"
+    for pedido in ("Charquican", "charquican", "CHARQUICAN", "charqicán", "  charquican  "):
+        r = bd.ver_receta(pedido)
+        assert r.get("opciones"), f"«{pedido}» no ofreció las opciones: {r}"
+        assert set(r["opciones"]) == {"Charquicán de vacuno",
+                                      "Charquicán de cochayuyo (sin carne)"}, r["opciones"]
+    for pedido in ("Charquicán de vacuno", "charquican de vacuno", "  CHARQUICAN DE VACUNO  "):
+        assert bd.ver_receta(pedido).get("nombre") == "Charquicán de vacuno", f"no resolvio «{pedido}»"
     # Y tambien una letra cambiada de lugar, que es el error de tipeo mas comun.
     assert bd.ver_receta("porotos granaods").get("nombre") == "Porotos granados"
 
@@ -513,7 +523,7 @@ def test_un_sinonimo_no_puede_cambiar_la_aptitud_del_ingrediente():
 
 def test_la_longaniza_y_la_vienesa_declaran_lo_de_un_embutido_elaborado():
     """Los embutidos comerciales chilenos llevan ligantes con gluten, proteína de soya y caseinato
-    lácteo. La longaniza declaraba NINGÚN alérgeno, así que `Lentejas` y `Pulmay` se ofrecían como
+    lácteo. La longaniza declaraba NINGÚN alérgeno, así que `Lentejas con longaniza` y `Pulmay` se ofrecían como
     sin gluten. Lo corrigió la revisión externa del 2026-11-30 aplicando la regla del catálogo:
     ante la duda en un elaborado, se declara el alérgeno."""
     for nombre in ("longaniza", "vienesa"):

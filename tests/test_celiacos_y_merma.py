@@ -47,7 +47,7 @@ def test_toda_receta_sin_gluten_trae_el_aviso_de_contaminacion_cruzada():
 def test_una_receta_con_gluten_no_lleva_el_aviso():
     """El aviso es para lo que se presenta como sin gluten; a una con gluten no le corresponde."""
     bd.asegurar_bd(forzar=True)
-    c = bd.clasificar("Empanadas de pino")
+    c = bd.clasificar("Empanadas de pino con masa de trigo")
     assert c["sin_gluten"] == "no" and "aviso_celiacos" not in c
 
 

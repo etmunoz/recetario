@@ -1,0 +1,8 @@
+Ya aplicados: 9 de 9.
+Nada que hacer en el codigo: el catalogo ya tiene los nombres nuevos.
+
+EN SECO · 9 renombres sobre 76 recetas
+
+
+0 reemplazo(s) en 0 archivo(s)
+0 colisiones por subcadena entre los nombres finales.

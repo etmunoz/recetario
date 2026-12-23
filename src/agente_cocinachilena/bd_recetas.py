@@ -342,7 +342,7 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
 # que se usan en Chile.
 RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
     # ---------- fondos y guisos con carne ----------
-    "Empanadas de pino": (6, "Empanadas al horno rellenas de pino (carne, cebolla, huevo, aceituna).",
+    "Empanadas de pino con masa de trigo": (6, "Empanadas al horno rellenas de pino (carne, cebolla, huevo, aceituna).",
         [("harina", 500), ("carne molida", 300), ("cebolla", 3), ("huevo", 3), ("aceitunas", 6), ("pasas", 30), ("comino", 5), ("aceite", 50)]),
     "Empanadas de pino sin gluten": (6, "El mismo pino, con masa de premezcla: sin ingredientes con gluten.",
         [("harina sin gluten", 500), ("carne molida", 300), ("cebolla", 3), ("huevo", 3), ("aceitunas", 6), ("comino", 5), ("aceite", 60)]),
@@ -356,13 +356,13 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("trutro de pollo", 600), ("papa", 600), ("zapallo", 400), ("choclo", 2), ("zanahoria", 2), ("arroz", 60), ("cilantro", 15)]),
     "Carbonada": (4, "Sopa-guiso de carne en cubos con verduras y arroz.",
         [("posta de vacuno", 300), ("papa", 400), ("zapallo", 300), ("choclo", 1), ("zanahoria", 1), ("arroz", 50), ("poroto verde", 150)]),
-    "Charquicán": (4, "Guiso de carne con papa y zapallo, con huevo frito.",
+    "Charquicán de vacuno": (4, "Guiso de carne con papa y zapallo, con huevo frito.",
         [("posta de vacuno", 300), ("papa", 500), ("zapallo", 400), ("cebolla", 1), ("choclo", 1), ("huevo", 4)]),
     "Carne mechada": (6, "Posta mechada al jugo con zanahoria, cocida lento en vino tinto.",
         [("posta de vacuno", 900), ("zanahoria", 3), ("cebolla", 2), ("ajo", 4), ("vino tinto", 200), ("comino", 5), ("aceite", 40)]),
     "Valdiviano": (4, "Sopa sureña de charqui con cebolla y huevo escalfado.",
         [("charqui", 300), ("cebolla", 3), ("papa", 400), ("huevo", 4), ("orégano", 5), ("aceite", 30)]),
-    "Tomaticán": (4, "Guiso de carne con tomate, cebolla y choclo.",
+    "Tomaticán de vacuno": (4, "Guiso de carne con tomate, cebolla y choclo.",
         [("posta de vacuno", 300), ("tomate", 4), ("cebolla", 2), ("choclo", 1), ("huevo", 2)]),
     "Chorrillana": (4, "Papas fritas con carne, cebolla y huevo.",
         [("papa", 800), ("posta de vacuno", 400), ("cebolla", 2), ("huevo", 4), ("aceite", 200)]),
@@ -370,7 +370,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("posta de vacuno", 300), ("papa", 500), ("cebolla", 2), ("huevo", 4), ("ají verde", 1), ("comino", 5)]),
     "Pantrucas": (4, "Sopa con láminas de masa (pancutras) y carne.",
         [("pancutras", 300), ("posta de vacuno", 200), ("cebolla", 1), ("zanahoria", 1), ("huevo", 2), ("cilantro", 10)]),
-    "Lentejas": (4, "Guiso de lentejas con longaniza.",
+    "Lentejas con longaniza": (4, "Guiso de lentejas con longaniza.",
         [("lentejas", 400), ("longaniza", 200), ("cebolla", 1), ("zanahoria", 1), ("papa", 300)]),
     "Porotos con riendas": (4, "Porotos con fideos, zapallo y longaniza.",
         [("porotos", 500), ("fideos", 200), ("zapallo", 300), ("cebolla", 1), ("longaniza", 200), ("aceite", 30)]),
@@ -394,7 +394,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
     "Salmón al horno con quinoa": (4, "Salmón al horno con limón, sobre quinoa graneada. Sin gluten ni lácteos.",
         [("salmón", 600), ("quinoa", 300), ("limón", 2), ("aceite de oliva", 40), ("perejil", 15), ("sal", 8)]),
     # ---------- veganos y vegetarianos ----------
-    "Charquicán de cochayuyo": (4, "Charquicán vegano: cochayuyo en vez de carne, con papa y zapallo.",
+    "Charquicán de cochayuyo (sin carne)": (4, "Charquicán de vacuno vegano: cochayuyo en vez de carne, con papa y zapallo.",
         [("cochayuyo", 300), ("papa", 500), ("zapallo", 400), ("cebolla", 1), ("choclo", 1), ("ajo", 3), ("merkén", 5), ("aceite", 40)]),
     "Porotos granados": (4, "Porotos con mazamorra de choclo y zapallo.",
         [("porotos", 500), ("zapallo", 300), ("choclo", 2), ("cebolla", 1), ("albahaca", 10)]),
@@ -402,7 +402,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("porotos", 500), ("zapallo", 300), ("choclo", 2), ("cebolla", 1), ("albahaca", 10), ("aceite", 40)]),
     "Quinoa guisada con porotos": (4, "Guiso de quinoa con porotos y pimentón. Vegano y sin gluten.",
         [("quinoa", 300), ("porotos", 300), ("pimentón", 1), ("cebolla", 1), ("ajo", 3), ("tomate", 2), ("aceite de oliva", 40)]),
-    "Tomaticán vegetariano": (4, "Tomaticán sin carne, con choclo y papa.",
+    "Tomaticán vegetariano": (4, "Tomaticán de vacuno sin carne, con choclo y papa.",
         [("tomate", 5), ("choclo", 2), ("cebolla", 2), ("papa", 400), ("albahaca", 10), ("aceite", 40)]),
     "Lentejas vegetarianas": (4, "Guiso de lentejas con verduras, sin carne.",
         [("lentejas", 400), ("zanahoria", 2), ("cebolla", 1), ("papa", 300), ("pimentón", 1), ("aceite", 40)]),
@@ -426,14 +426,14 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("repollo", 1), ("zanahoria", 2), ("limón", 2), ("aceite de oliva", 30)]),
     "Pebre": (8, "Salsa fresca de tomate, cebolla, cilantro y ají.",
         [("tomate", 2), ("cebolla", 1), ("cilantro", 20), ("ají verde", 2), ("aceite", 30)]),
-    "Chancho en piedra": (6, "Salsa de tomate molido con ajo y ají, en mortero.",
+    "Chancho en piedra (salsa de tomate, sin carne)": (6, "Salsa de tomate molido con ajo y ají, en mortero.",
         [("tomate", 5), ("ajo", 4), ("ají verde", 2), ("cebolla", 1), ("aceite de oliva", 40), ("sal", 5)]),
     "Arroz graneado": (4, "Arroz graneado a la chilena con cebolla y zanahoria.",
         [("arroz", 400), ("cebolla", 1), ("aceite", 30), ("zanahoria", 1)]),
     "Puré de papas": (4, "Puré de papas con leche y mantequilla.",
         [("papa", 1000), ("leche", 200), ("mantequilla", 60), ("sal", 8)]),
     # ---------- panadería y frituras ----------
-    "Sopaipillas": (6, "Sopaipillas de zapallo fritas.",
+    "Sopaipillas fritas": (6, "Sopaipillas fritas de zapallo fritas.",
         [("harina", 500), ("zapallo", 300), ("manteca", 80), ("polvos de hornear", 10), ("aceite", 300)]),
     "Pan amasado": (8, "Pan amasado de greda, con manteca.",
         [("harina", 1000), ("manteca", 150), ("polvos de hornear", 20), ("sal", 15)]),
@@ -444,7 +444,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
     # ---------- postres y bebidas ----------
     "Leche asada": (6, "Postre horneado de leche, huevo y azúcar.",
         [("leche", 1000), ("huevo", 6), ("azúcar", 200)]),
-    "Arroz con leche": (6, "Arroz cocido en leche con canela. Sin gluten.",
+    "Arroz con leche de vaca": (6, "Arroz cocido en leche con canela. Sin gluten.",
         [("arroz", 250), ("leche", 1000), ("azúcar", 150), ("canela", 5)]),
     "Sémola con leche": (6, "Sémola cocida en leche con canela.",
         [("sémola", 200), ("leche", 1000), ("azúcar", 150), ("canela", 5)]),
@@ -454,7 +454,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("harina", 400), ("mantequilla", 200), ("huevo", 3), ("azúcar", 200), ("frambuesa", 500), ("leche", 100)]),
     "Torta de tres leches": (10, "Bizcocho empapado en tres leches.",
         [("harina", 300), ("huevo", 6), ("leche", 400), ("leche condensada", 400), ("crema", 300), ("azúcar", 200)]),
-    "Alfajores": (12, "Alfajores rellenos con manjar y nueces.",
+    "Alfajores de hojarasca": (12, "Alfajores de hojarasca rellenos con manjar y nueces.",
         [("harina", 500), ("huevo", 4), ("mantequilla", 150), ("manjar", 400), ("nueces", 150)]),
     "Pie de limón": (8, "Pie de limón con base de masa y merengue.",
         [("harina", 300), ("mantequilla", 150), ("huevo", 5), ("limón", 6), ("leche condensada", 400), ("azúcar", 150)]),
@@ -473,7 +473,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("avena", 250), ("leche", 800), ("miel", 100), ("canela", 5)]),
     "Barritas de maní y sésamo": (10, "Barritas de maní, sésamo y avena con miel. Tres alérgenos a la vez: etiquetar bien.",
         [("maní", 250), ("sésamo", 100), ("avena", 200), ("miel", 150)]),
-    "Arroz con leche de almendras": (6, "Arroz con leche en versión vegana, con bebida de almendras.",
+    "Arroz con leche de almendras": (6, "Arroz con leche de vaca en versión vegana, con bebida de almendras.",
         [("arroz", 250), ("bebida de almendras", 1000), ("azúcar", 150), ("canela", 5)]),
     # ---------- las que usan los ingredientes que pidió la revisión externa ----------
     "Choripán": (4, "Longaniza a la parrilla en marraqueta, con pebre.",
@@ -496,7 +496,7 @@ RECETAS: dict[str, tuple[int, str, list[tuple[str, float]]]] = {
         [("lechuga", 1), ("tomate", 2), ("zanahoria", 2), ("mostaza", 30), ("miel", 30), ("aceite de oliva", 40), ("vinagre", 20)]),
     "Alfajores de maicena": (12, "Alfajores de maicena rellenos con manjar y orillados en coco.",
         [("maicena", 300), ("harina", 150), ("mantequilla", 150), ("huevo", 3), ("manjar", 400), ("coco rallado", 100)]),
-    "Sopaipillas pasadas": (6, "Sopaipillas en almíbar de chancaca con canela.",
+    "Sopaipillas pasadas": (6, "Sopaipillas fritas en almíbar de chancaca con canela.",
         [("harina", 500), ("zapallo", 300), ("manteca", 80), ("chancaca", 300), ("canela", 5), ("aceite", 300)]),
     "Arroz a la valenciana chilena": (4, "Arroz con pollo y verduras, con caldo de ave.",
         [("arroz", 400), ("pechuga de pollo", 500), ("caldo de pollo", 20), ("arvejas", 200), ("pimentón", 1), ("cebolla", 1), ("aceite", 40)]),
@@ -521,7 +521,7 @@ CATEGORIA_RECETA: dict[str, str] = {
     "Mariscal": "entrada",
     "Machas a la parmesana": "entrada",
     "Ostiones a la parmesana": "entrada",
-    "Empanadas de pino": "entrada",
+    "Empanadas de pino con masa de trigo": "entrada",
     "Empanadas de pino sin gluten": "entrada",
     "Empanadas de queso": "entrada",
     "Empanadas de mariscos": "entrada",
@@ -536,15 +536,15 @@ CATEGORIA_RECETA: dict[str, str] = {
     "Cazuela de ave": "fondo",
     "Cazuela de cerdo con chuchoca": "fondo",
     "Cazuela de vacuno": "fondo",
-    "Charquicán": "fondo",
-    "Charquicán de cochayuyo": "fondo",
+    "Charquicán de vacuno": "fondo",
+    "Charquicán de cochayuyo (sin carne)": "fondo",
     "Choripán": "fondo",
     "Chorrillana": "fondo",
     "Chupe de jaiba": "fondo",
     "Completo italiano": "fondo",
     "Garbanzos guisados": "fondo",
     "Humitas": "fondo",
-    "Lentejas": "fondo",
+    "Lentejas con longaniza": "fondo",
     "Lentejas vegetarianas": "fondo",
     "Paila marina": "fondo",
     "Pantrucas": "fondo",
@@ -560,7 +560,7 @@ CATEGORIA_RECETA: dict[str, str] = {
     "Salmón marinado en soya y merkén": "fondo",
     "Sopa de lentejas con espinaca": "fondo",
     "Sándwich de arrollado en hallulla": "fondo",
-    "Tomaticán": "fondo",
+    "Tomaticán de vacuno": "fondo",
     "Tomaticán vegetariano": "fondo",
     "Tortilla de zapallo italiano": "fondo",
     "Valdiviano": "fondo",
@@ -569,11 +569,11 @@ CATEGORIA_RECETA: dict[str, str] = {
     "Milcao": "acompanamiento",
     "Porotos verdes con pimentón y almendras": "acompanamiento",
     "Puré de papas": "acompanamiento",
-    "Sopaipillas": "acompanamiento",
+    "Sopaipillas fritas": "acompanamiento",
     # --- postres ---
-    "Alfajores": "postre",
+    "Alfajores de hojarasca": "postre",
     "Alfajores de maicena": "postre",
-    "Arroz con leche": "postre",
+    "Arroz con leche de vaca": "postre",
     "Arroz con leche de almendras": "postre",
     "Barritas de maní y sésamo": "postre",
     "Calzones rotos": "postre",
@@ -589,7 +589,7 @@ CATEGORIA_RECETA: dict[str, str] = {
     "Mote con huesillo": "bebida",
     "Vino navegado": "bebida",
     # --- salsas ---
-    "Chancho en piedra": "salsa",
+    "Chancho en piedra (salsa de tomate, sin carne)": "salsa",
     "Pebre": "salsa",
     # --- pan ---
     "Pan amasado": "pan",
@@ -1161,10 +1161,16 @@ def _buscar_receta(db, nombre: str):  # noqa: ANN001
     # PostgreSQL SI, asi que al migrar se perdio en silencio la busqueda insensible: preguntar
     # "pastel de choclo" en minusculas no encontraba «Pastel de choclo», que es el ejemplo del
     # propio README. La funcion muerta _resolver() si comparaba en minusculas; su reemplazo no.
-    row = db.execute("SELECT * FROM recetas WHERE lower(nombre) LIKE lower(%s)",
-                     (f"%{nombre}%",)).fetchone()
-    if row:
-        return row
+    # fetchALL y no fetchone: con `fetchone` esta consulta devolvia la PRIMERA que calzara, y tras
+    # el renombre «empanadas de pino» calza con la de masa de trigo Y con la sin gluten. Devolver
+    # una sola, en silencio, es entregarle la de trigo a quien es celiaco. Mismo caso con
+    # «lentejas» -longaniza o vegetarianas- y «charquican» -vacuno o cochayuyo-.
+    filas = db.execute("SELECT * FROM recetas WHERE lower(nombre) LIKE lower(%s)",
+                       (f"%{nombre}%",)).fetchall()
+    if len(filas) == 1:
+        return filas[0]
+    if len(filas) > 1:
+        return {"__ambiguo__": sorted(f["nombre"] for f in filas)}
     # Sin tildes, y despues por parecido. El catalogo tiene decenas de recetas, no millones: un
     # recorrido completo en Python es gratis y funciona igual en PostgreSQL y en SQLite.
     pedido = _comparable(nombre)
@@ -1174,15 +1180,56 @@ def _buscar_receta(db, nombre: str):  # noqa: ANN001
     porNombre = {_comparable(f["nombre"]): f for f in todas}
     if pedido in porNombre:
         return porNombre[pedido]
-    for clave, fila in porNombre.items():
-        if pedido in clave or clave in pedido:
-            return fila
+    # UNA COINCIDENCIA PARCIAL AMBIGUA NO SE RESUELVE ELIGIENDO LA PRIMERA.  (2026-12-23)
+    #
+    # Esto devolvia `fila` en el PRIMER calce, y un diccionario no promete orden: pedir
+    # «charquican» podia dar el de vacuno o el de cochayuyo —uno lleva carne y el otro no— **sin
+    # avisar de que habia dos**. Antes casi no pasaba porque los nombres eran cortos y distintos;
+    # al renombrarlos para que digan lo que el plato ES, los nombres tradicionales
+    # («charquican», «empanadas de pino», «sopaipillas») pasaron a calzar con DOS recetas.
+    #
+    # Elegir por el usuario entre un plato con carne y uno sin carne es exactamente el error que no
+    # podemos cometer. Se devuelve la lista y quien pregunta elige.
+    calces = [fila for clave, fila in porNombre.items() if pedido in clave or clave in pedido]
+    if len(calces) == 1:
+        return calces[0]
+    if len(calces) > 1:
+        return {"__ambiguo__": sorted(f["nombre"] for f in calces)}
     # Ultimo recurso: el nombre mal escrito. Un corte alto (0.82) para no confundir dos platos
     # distintos; aqui se puede porque una receta no carga alergenos por si misma —los carga cada
     # ingrediente— asi que errar el plato devuelve el plato equivocado, no una afirmacion de
     # seguridad equivocada. En `resolver_ingrediente` NO se hace, justamente por eso.
     cerca = difflib.get_close_matches(pedido, list(porNombre), n=1, cutoff=0.82)
-    return porNombre[cerca[0]] if cerca else None
+    if cerca:
+        return porNombre[cerca[0]]
+    # Y el mismo corte contra el NUCLEO del nombre. Un tipeo no se parece a un nombre largo -el
+    # sufijo pesa mas que el error- asi que «charqican» dejaba de encontrar «Charquican de vacuno»
+    # despues del renombre. La tolerancia al tipeo es entrada real, no un caso de borde.
+    nucleos: dict[str, list] = {}
+    for clave, fila in porNombre.items():
+        nucleos.setdefault(clave.split(" de ")[0].split(" con ")[0].split(" (")[0].strip(),
+                           []).append(fila)
+    cerca = difflib.get_close_matches(pedido, list(nucleos), n=1, cutoff=0.82)
+    if not cerca:
+        return None
+    iguales = nucleos[cerca[0]]
+    return iguales[0] if len(iguales) == 1 else {"__ambiguo__": sorted(f["nombre"] for f in iguales)}
+
+
+def _nota_si_es_ambiguo(fila, pedido: str) -> dict | None:  # noqa: ANN001
+    """Objetivo: convertir una busqueda ambigua en una respuesta que PREGUNTA. Salida: dict|None.
+
+    Vive aparte porque hay CUATRO funciones que buscan receta —ver, costear, nutricional y pasos—
+    y cada una tenia que decidir sola que hacer. Una regla de seguridad repetida en cuatro lugares
+    es una regla que en el quinto no va a estar."""
+    if not isinstance(fila, dict) or "__ambiguo__" not in fila:
+        return None
+    opciones = fila["__ambiguo__"]
+    return {"nota": f"«{pedido}» calza con {len(opciones)} recetas del catálogo: "
+                    + ", ".join(f"«{o}»" for o in opciones)
+                    + ". Dime cuál quieres y te la paso — no elijo yo, porque pueden tener "
+                      "ingredientes distintos.",
+            "opciones": opciones}
 
 
 def ver_receta(nombre: str) -> dict:
@@ -1194,6 +1241,8 @@ def ver_receta(nombre: str) -> dict:
         r = _buscar_receta(db, nombre)
         if not r:
             return {"nota": f"No tengo la receta «{nombre}»."}
+        if (amb := _nota_si_es_ambiguo(r, nombre)):
+            return amb
         items = db.execute(
             "SELECT i.ingrediente, i.cantidad, g.unidad FROM receta_items i "
             "JOIN ingredientes g ON g.nombre = i.ingrediente WHERE i.receta = %s", (r["nombre"],)).fetchall()
@@ -1253,6 +1302,8 @@ def costear_receta(nombre: str, personas: int = 4) -> dict:
         r = _buscar_receta(db, nombre)
         if not r:
             return {"nota": f"No tengo la receta «{nombre}». Usa listar_recetas para ver las disponibles."}
+        if (amb := _nota_si_es_ambiguo(r, nombre)):
+            return amb
         base = r["porciones_base"] or personas
         factor = personas / base
         filas = db.execute(
@@ -1378,6 +1429,8 @@ def clasificar(nombre: str) -> dict:
         r = _buscar_receta(db, nombre)
         if not r:
             return {"nota": f"No tengo la receta «{nombre}»."}
+        if (amb := _nota_si_es_ambiguo(r, nombre)):
+            return amb
         filas = db.execute(
             "SELECT i.ingrediente, g.apto_vegetariano, g.apto_vegano, g.ficha_proveedor "
             "FROM receta_items i "
@@ -1443,6 +1496,8 @@ def info_nutricional(nombre: str, personas: int = 4) -> dict:
         r = _buscar_receta(db, nombre)
         if not r:
             return {"nota": f"No tengo la receta «{nombre}». Usa listar_recetas para ver las disponibles."}
+        if (amb := _nota_si_es_ambiguo(r, nombre)):
+            return amb
         base = r["porciones_base"] or personas
         factor = personas / base
         filas = db.execute(

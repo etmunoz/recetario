@@ -98,7 +98,7 @@ def test_c2_la_contaminacion_cruzada_depende_de_la_cocina(req, linea: str, esper
 
 def test_c2_con_gluten_no_cumple_aunque_la_cocina_tenga_linea_separada(req):
     r = dataclasses.replace(req, linea_separada_sin_gluten="si")
-    assert evaluar_celiacos("Empanadas de pino", r).estado == NO_CUMPLE
+    assert evaluar_celiacos("Empanadas de pino con masa de trigo", r).estado == NO_CUMPLE
 
 
 def test_c2_sin_celiacos_la_cocina_deja_de_importar(req):

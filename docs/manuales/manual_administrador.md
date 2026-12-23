@@ -200,7 +200,7 @@ sinónimos**) y el agente ya las usa, pero hoy se agregan por código. Anotado e
 [`analisis.md`](../../analisis.md).
 
 **Lo que sí funciona sin que tengas que declarar nada:** las tildes y las mayúsculas. Quien pregunte
-por «charquican», «Charquican» o «CHARQUICAN» llega a «Charquicán», y una letra cambiada de lugar
+por «charquican», «Charquican» o «CHARQUICAN» llega a «Charquicán de vacuno», y una letra cambiada de lugar
 también resuelve. Los sinónimos son para los nombres **distintos** (salchicha, frijoles, manjar,
 cubito de caldo), no para las variantes de escritura.
 
