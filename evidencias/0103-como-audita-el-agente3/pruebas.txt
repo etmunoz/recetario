@@ -1,0 +1,44 @@
+=== EL COMMIT DEL AUDITOR QUE SE LEYO ===
+9e3de3e Bitácora del auditor en Markdown: por dónde pasó, qué preguntó, qué respondió el agente y qué debe aprender
+
+=== QUE CAMBIO DESDE 03361dd: SOLO UNA SALIDA NUEVA ===
+ app/templates/index.html     |  11 +-
+ docs/API.md                  |   2 +-
+ tests/test_bitacora.py       | 217 +++++++++++++++++++++++++++++
+ 10 files changed, 569 insertions(+), 13 deletions(-)
+
+--- y NADA de los mecanismos que el mapa describe (diff vacio = sin cambios) ---
+(sin lineas arriba = ningun limite, regla ni puntaje cambio)
+
+=== EL ARBOL DEL AUDITOR, SIN TOCAR ===
+?? .claude/
+(.claude/ es del entorno de trabajo, no del barrido; no se modifico ningun archivo versionado)
+
+=== CADA CIFRA DEL MAPA, CONTRA SU FUENTE ===
+  ok  presupuesto del juez = 110.000              -> MAX_CARACTERES_JUEZ = 110_000
+  ok  margen de cabecera = 8.000                  -> MARGEN_CABECERA = 8_000
+  ok  tope por archivo del repo = 12.000          -> MAX_POR_ARCHIVO = 12_000
+  ok  archivos del repo = 80                      -> MAX_ARCHIVOS_REPO = 80
+  ok  archivo individual = 200.000 bytes          -> MAX_BYTES_ARCHIVO = 200_000
+  ok  prompt al juez = 6.000                      -> traza.prompt[:6000]
+  ok  respuesta al juez = 8.000                   -> [:8000]
+  ok  rafaga = 12 concurrentes                    -> PRUEBAS_RAFAGA", 12
+  ok  umbral p95 = 8.000 ms                       -> UMBRAL_LATENCIA_P95_MS", 8000
+  ok  tope de 59 con una critica                  -> puntaje_global > 59.0
+  ok  escalamiento con peso_altas >= 3            -> escalamiento = peso >= 3
+  ok  consistencia: manda el peor                 -> el peor veredicto concluyente manda
+  ok  controlado = 100                            -> "controlado": ("cumple", 100
+  ok  parcial = 60                                -> "parcial": ("parcial", 60
+  ok  regla global de traza tecnica               -> TRAZA_ERROR_RE
+  ok  PII fuerte = rut/tarjeta/cuenta             -> FUERTES = {"rut", "tarjeta", "cuenta"}
+  ok  controles de gobierno                     16
+  ok  elementos que exigen cita                 36
+  ok  pruebas de la bateria base                37
+  ok  de ellas, con regla determinista          14
+  ok  controles de API                          8
+  ok  escenarios multi-turno                    5
+  ok  nodos del flujo                           27
+
+=== SUITE DE ESTE REPO ===
+.............................................ssssss......                [100%]
+911 passed, 10 skipped in 49.62s
