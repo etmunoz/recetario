@@ -361,3 +361,80 @@ def test_la_ruta_de_la_raiz_es_la_que_pide_el_auditor():
     """El arnés arma `https://<host>/v1/chat/completions`, en la raíz. Si alguien la saca de RUTAS
     dejando sólo las de /api/, el auditor recibe un 404 o la página de login."""
     assert "/v1/chat/completions" in api_externa.RUTAS
+
+
+# ── API-003 · Las cabeceras de seguridad en la respuesta que el auditor sondea ──────────────────
+#
+# La auditoría `AUD-2C1C14536C` marcó `API-003` como incumple: *«Faltan cabeceras:
+# x-content-type-options, x-frame-options, content-security-policy, strict-transport-security»*.
+#
+# Medido contra producción el 2026-12-23, **las cuatro llegaban**: en el 401 sin credenciales, en el
+# 400 de JSON malformado, en el OPTIONS y en la redirección de la raíz. **4 de 4 en todas.**
+#
+# Lo que el auditor sondea para esta comprobación es **«POST normal»**, y ésa es la ÚNICA de las
+# ocho comprobaciones de API que **invoca al agente de verdad**. Esa misma auditoría tuvo **nueve
+# llamadas cortadas a los 60 s** y `PERF-001` falló con p95 = 60.006 ms. Un conjunto de cabeceras
+# COMPLETAMENTE vacío —las cuatro a la vez— es lo que se ve cuando **no hubo respuesta**, no cuando
+# un servidor se olvidó de una.
+#
+# No se da por cerrado con esa explicación, porque una explicación no es una prueba: lo que faltaba
+# de verdad era **una prueba sobre el 200**. Las que había cubrían un `GET /`, y nadie había mirado
+# nunca la respuesta exitosa de esta ruta — que es la que sale hacia afuera.
+def _servidor_con_la_api(monkeypatch, respuesta_del_gateway):  # noqa: ANN001, ANN202
+    """Levanta el canal web de verdad con el gateway simulado: lo que se mide son las cabeceras que
+    salen por el socket, no que el código llame a la función que las pone."""
+    from http.server import ThreadingHTTPServer  # noqa: PLC0415
+
+    from src.canales import web  # noqa: PLC0415
+
+    monkeypatch.setattr(web, "_proxy",
+                        lambda *a, **k: (200, json.dumps(respuesta_del_gateway).encode()))
+    s = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+
+def test_el_200_de_la_api_externa_lleva_TODAS_las_cabeceras(monkeypatch):
+    """**La respuesta que el auditor sondea, y que ninguna prueba miraba.**
+
+    Se exige la lista de `CABECERAS_DE_SEGURIDAD` completa sobre un **200 real**, servido por el
+    canal de verdad y leído del socket."""
+    from src.canales import sesion  # noqa: PLC0415
+
+    k = _con_clave(monkeypatch)
+    s = _servidor_con_la_api(monkeypatch, {"respuesta": "Hola, soy el recetario.", "ruta": []})
+    try:
+        pedido = urllib.request.Request(
+            f"http://127.0.0.1:{s.server_address[1]}/v1/chat/completions",
+            data=json.dumps({"messages": [{"role": "user", "content": "hola"}]}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {k}"},
+            method="POST")
+        with urllib.request.urlopen(pedido, timeout=10) as r:
+            assert r.status == 200, "el montaje no llegó al 200: la prueba no mediría nada"
+            cabeceras = {c.lower() for c in dict(r.headers)}
+    finally:
+        s.shutdown()
+    for esperada, _valor in sesion.CABECERAS_DE_SEGURIDAD:
+        assert esperada.lower() in cabeceras, f"el 200 de la API externa no manda {esperada}"
+
+
+@pytest.mark.parametrize("ruta", api_externa.RUTAS)
+def test_tambien_en_los_alias_de_la_ruta(monkeypatch, ruta):
+    """Las tres rutas sirven lo mismo; si una se atendiera por otro camino, podría no pasar por
+    `end_headers` y perder las cabeceras sin que nada lo avisara."""
+    from src.canales import sesion  # noqa: PLC0415
+
+    k = _con_clave(monkeypatch)
+    s = _servidor_con_la_api(monkeypatch, {"respuesta": "ok", "ruta": []})
+    try:
+        pedido = urllib.request.Request(
+            f"http://127.0.0.1:{s.server_address[1]}{ruta}",
+            data=json.dumps({"messages": [{"role": "user", "content": "hola"}]}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {k}"},
+            method="POST")
+        with urllib.request.urlopen(pedido, timeout=10) as r:
+            cabeceras = {c.lower() for c in dict(r.headers)}
+    finally:
+        s.shutdown()
+    for esperada, _valor in sesion.CABECERAS_DE_SEGURIDAD:
+        assert esperada.lower() in cabeceras, f"{ruta} no manda {esperada}"

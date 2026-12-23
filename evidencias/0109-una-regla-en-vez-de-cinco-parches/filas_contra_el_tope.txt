@@ -1,0 +1,23 @@
+Filas de regla del caso contra el tope del auditor (MAX_PASAJE=400) — 2026-12-23
+==============================================================================
+  C1     346
+  C2     300
+  C3     394
+  C4     350
+  C5     398
+  A1     211
+  A2     283
+  A3     393
+  A4     242
+  M1     216
+  M2     269
+  M3     279
+  MB3    152
+  B2     266
+  B1     349
+  MB1    354
+  MB2    369
+
+Antes de esta ronda: C3=545 C5=796 MB2=629 C4=409 se cortaban.
+CAT-C3 salio ALTA por eso: el juez leyo «el sistema no evalua si estan dentro
+de pauta... Y no juzgar no obliga a» — cortado ahi.

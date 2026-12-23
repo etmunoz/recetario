@@ -1,0 +1,28 @@
+Mutaciones de la ronda 0109 — 2026-12-23
+========================================
+«Un control que no puede fallar no es un control.»
+
+1 · CAT-C3 · devolver la fila a su forma vieja (545 car., empezando por «Informa y no juzga»)
+    -> ROJO 2:
+       test_la_fila_entra_entera_en_un_pasaje[C3]
+       test_la_fila_dice_primero_que_HAY_control[C3]
+
+2 · CAT-A3 · desconectar el control de guardia_salida  (if False)
+    -> ROJO: test_el_guardrail_esta_CABLEADO_en_el_grafo
+
+3 · API-003 · quitar Strict-Transport-Security de CABECERAS_DE_SEGURIDAD
+    -> ROJO: test_la_lista_de_cabeceras_declara_las_cuatro
+    NOTA: la OTRA prueba de cabeceras NO cae, y es a proposito: recorre la misma tupla
+    que vigila, asi que encogerla la encoge. La lista a mano es la especificacion.
+
+4 · CAT-MB3 · devolver la promesa lisa del paso a paso al aviso de emplatado
+    -> ROJO 2:
+       test_no_prometemos_el_paso_a_paso_si_el_catalogo_no_lo_tiene_verificado[AVISO_SIN_EMPLATADO]
+       test_el_aviso_dice_que_avisa_cuando_falta
+
+5 · CAT-MB1 · desconectar el control de guardia_salida  (if False)
+    -> ROJO: test_el_guardrail_esta_CABLEADO_en_el_grafo
+
+Y una regresion propia, atrapada en el acto por la prueba escrita una hora antes:
+    al actualizar la fila A3 quedo en 430 caracteres -> test_la_fila_entra_entera_en_un_pasaje[A3]
+    cayo inmediatamente. El control recien escrito encontro el defecto de quien lo escribio.

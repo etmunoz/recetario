@@ -170,6 +170,67 @@ la prueba — que es lo que corresponde si es para una demostración puntual.
 
 ---
 
+### R-22 · Cuatro aplicaciones comparten una sola cuenta de sistema en la VPS
+
+**Impacto: alto · Probabilidad: baja · Estado: ABIERTO — mitigado por convención, no por el sistema**
+
+En la VPS corren, **con el mismo UID 5009**, cuatro aplicaciones que no tienen nada que ver entre sí:
+
+```
+/var/www/clients/client1/web6/home/etmkuseretmk2/recetario          <- este proyecto
+/var/www/clients/client1/web6/home/etmkuseretmk2/agente2            <- el AGENTE AUDITOR
+/var/www/clients/client1/web6/home/etmkuseretmk2/ia_vetdesk_back    <- otro proyecto del PM
+/var/www/clients/client1/web6/home/etmkuseretmk2/demo_agente        <- otro proyecto del PM
+```
+
+Medido el 2026-12-23: **15 procesos del Recetario y 17 ajenos**, todos del mismo usuario.
+
+**No es culpa de ISPConfig.** El panel ya creó ~20 sitios, cada uno con su propia cuenta; `agente2.etmk.cl`
+existe como sitio con usuario propio. Comparten el UID porque las cuatro aplicaciones **se instalaron
+dentro del home de `web6`** en vez de cada una en el suyo.
+
+**Lo que abre:**
+
+- **Cualquier proceso de cualquiera de las cuatro puede leer, escribir o matar a los de las otras.** No
+  hace falta un error de permisos: para el sistema operativo **son el mismo usuario**.
+- **Un script de operación de un proyecto puede llevarse puesto a otro.** Es un riesgo concreto, no
+  teórico: `tools/reiniciar_servicios.sh` manda señales a procesos, y un patrón un poco más laxo
+  —`pkill -f recetario`, sin anclar— habría alcanzado procesos ajenos.
+- **Y el peor caso tiene nombre: `agente2` es el Agente Auditor**, el que evalúa este proyecto para la
+  nota. Romperlo desde una herramienta nuestra sería inutilizar al evaluador.
+- Los secretos de los cuatro proyectos (`/etc/<proyecto>.env` y las credenciales en cada home) quedan
+  al alcance de cualquiera de ellos. Es el mismo tipo de defecto que **R-01**, un nivel más adentro:
+  allá se protegió de los otros 15 sitios, y adentro del propio sitio no hay frontera.
+
+**Lo que lo acota hoy, y está verificado:**
+
+- La selección de procesos de `tools/reiniciar_servicios.sh` mira **el ejecutable** y exige el venv de
+  este proyecto. Medido: **8 procesos propios alcanzados, 0 ajenos**.
+- `tests/test_reinicio_de_servicios.py` lo fija con **la misma expresión `awk` del script** y en las dos
+  direcciones: que no alcance ninguno ajeno, y que sí alcance todos los nuestros —un ancla tan estricta
+  que no alcanza nada también pasaría la primera—.
+- La regla de `AGENTS.md`: lo que le toca a otro proyecto **se escribe como entrega en éste**, no se
+  ejecuta allá.
+
+**Por qué sigue ABIERTO:** todo lo anterior es **convención y disciplina dentro de nuestro código**. La
+separación la sostienen las rutas, no el sistema operativo, y una convención protege hasta el primer
+script que se escriba sin acordarse de ella. La mitigación real es que cada aplicación tenga **su propia
+cuenta**, y eso ni siquiera depende de nosotros: necesita **root en el servidor**, que esta cuenta no
+tiene (ver [`../APRENDIZAJES.md`](../APRENDIZAJES.md) §16).
+
+**El plan está escrito** en [`../planes/plan_cuentas_separadas_por_aplicacion_20261223_2200.md`](../planes/plan_cuentas_separadas_por_aplicacion_20261223_2200.md),
+y **deliberadamente no se ejecuta todavía**: recrea entornos virtuales y reescribe unidades de systemd,
+así que tiene por diseño una ventana en la que algo no levanta — y una de las cuatro aplicaciones es el
+auditor, con la entrega del taller final al **4 de enero de 2027**. Hacerlo antes sería arriesgar
+justamente al evaluador para ganar una separación que hoy ya está acotada. **Se ejecuta después de la
+entrega**, una aplicación por vez.
+
+> **Decisión de alcance:** tres de las cuatro aplicaciones **no son de este proyecto**. Acá se registra
+> el riesgo porque nos afecta y porque nuestras herramientas operan en esa máquina; el plan se escribe
+> como entrega, y **ejecutarlo es decisión del PM** en cada proyecto.
+
+---
+
 ## Mitigados, con la evidencia
 
 ### R-01 · Los secretos los podía leer el servidor web de los otros 15 sitios
@@ -645,11 +706,11 @@ mensaje de cada hook.
 
 | Estado | Cuántos | Cuáles |
 |---|---|---|
-| **Abiertos** | 6 | R-02, R-03, R-04, R-06, R-07, **R-21** |
+| **Abiertos** | 7 | R-02, R-03, R-04, R-06, R-07, **R-21**, **R-22** |
 | **Mitigados** | 12 | R-01, **R-05**, R-08, R-09, R-10, R-12, **R-13**, R-15, R-16, R-17, **R-18**, **R-19** |
 | **Aceptados** | 3 | **R-11**, R-14, **R-20** |
 
-**Total: 21 riesgos.** *(decía 18 con 20 declarados: el verificador compara las tres listas
+**Total: 22 riesgos.** *(decía 18 con 20 declarados: el verificador compara las tres listas
 contra los bloques, no esta línea, así que el número envejeció sin que nada lo avisara. Corregido el
 2026-12-17.)*
 

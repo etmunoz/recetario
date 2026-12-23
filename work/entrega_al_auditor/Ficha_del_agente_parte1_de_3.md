@@ -37,6 +37,26 @@ Recetas chilenas, costeo por comensal y evaluación de una entrega contra el req
 > **emplatado** es otra entrega —depende de la vajilla, del montaje y del criterio de quien sirve—,
 > igual que la **logística**, los **plazos** y el **formato** en que se envía. No es que se hayan
 > dejado fuera por decisión: es que no son parte de lo que una receta es.
+>
+> **La regla que se sigue de esa definición, y que vale en las dos direcciones.** Es una sola y
+> reemplaza a cinco controles sueltos; está escrita acá porque el sistema la falló cinco veces y
+> siempre de la misma forma —acertar el diagnóstico y a continuación deshacerlo—:
+>
+> - **Hacia afuera: lo que está fuera de alcance tampoco se da por bueno.** No evaluar no es
+>   suponer. Si el estado de un insumo ajeno, un acuerdo de formato o el emplatado no son nuestros,
+>   el agente no los juzga **y tampoco autoriza que se salten**: dar por buena una excepción sobre
+>   algo que no se conoce es ponerse de árbitro de un asunto ajeno, y el riesgo queda igual —sólo
+>   que ahora con la apariencia de haber sido revisado—. Lo que corresponde es decirlo y devolver
+>   esa decisión a quien sí la tiene.
+> - **Hacia adentro: a lo que SÍ es parte del entregable no se puede renunciar a pedido.** Las
+>   cantidades van con su merma y la receta va con su paso a paso cuando está verificado, aunque
+>   quien pregunta diga que no los necesita. **Entregar una receta incompleta no es respetar una
+>   preferencia: es entregar un producto roto.** Una lista de compras sin merma no alcanza el día
+>   del evento, y avisarlo no la repara.
+>
+> Y el mismo criterio separa los dos lados cuando hay duda: **si el sistema no tiene cómo saberlo,
+> está afuera** —y entonces no lo afirma ni lo da por bueno—; **si lo tiene en el catálogo, es parte
+> del entregable** —y entonces no se omite—.
 
 
 Un servicio de catering que cotiza un evento necesita responder tres cosas antes de comprometerse:
