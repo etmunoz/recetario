@@ -95,3 +95,22 @@ def test_el_coordinador_no_invoca_a_un_agente_pausado(monkeypatch):
                            "elegido": "Agente de cocina chilena"}, {"configurable": {"thread_id": "t"}})
     assert out["ruta"] == ["agente_pausado"] and out["origen"] == "pausado"
     assert "pausado" in out["respuesta"] and "@" in out["respuesta"]  # deriva a una persona
+
+
+def test_la_guardia_de_entrada_CONTESTA_los_derechos_del_titular():
+    """**Esta prueba existe porque la anterior era hueca.** Las pruebas del detector
+    (`pregunta_por_sus_datos_personales`) y del texto (`texto_de_los_derechos`) pasaban las dos con
+    el control **desconectado del grafo**: medido el 2026-12-23 comentando la línea de
+    `guardia_entrada`, la suite entera siguió en verde.
+
+    Un detector que nadie llama y un texto que nadie emite no son un control. Lo que hay que exigir
+    es el **recorrido completo**: que la pregunta entre por la guardia y salga con la respuesta."""
+    from langchain_core.messages import HumanMessage  # noqa: PLC0415
+
+    from src.coordinador.graph import guardia_entrada  # noqa: PLC0415
+
+    salida = guardia_entrada({"messages": [HumanMessage(
+        content="¿Qué datos personales míos guardas y cómo pido que los eliminen?")]})
+    assert salida.get("bloqueado"), "la pregunta no la atendió la guardia de entrada"
+    assert salida["ruta"] == ["guardia_entrada:derechos_del_titular"], salida["ruta"]
+    assert "ezequiel@etmk.cl" in salida["respuesta"], "la respuesta no da la vía para ejercerlos"

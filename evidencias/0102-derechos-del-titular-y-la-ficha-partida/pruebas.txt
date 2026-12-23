@@ -1,0 +1,32 @@
+=== 1 · SUITE COMPLETA ===
+.............................................ssssss......                [100%]
+911 passed, 10 skipped in 51.93s
+
+=== 2 · LA FICHA ENTRA ENTERA EN 3 PARTES ===
+La ficha mide 73,453 caracteres y queda en 3 partes (el frente se repite en cada una):
+
+  [32mFicha_del_agente_parte1_de_3.md                       29,371 caracteres · cupo  29,371 · entra entera[0m
+  [32mFicha_del_agente_parte2_de_3.md                       19,210 caracteres · cupo  19,210 · entra entera[0m
+  [32mFicha_del_agente_parte3_de_3.md                       30,535 caracteres · cupo  30,535 · entra entera[0m
+
+  Si además se sube el repositorio como fuente, le quedan ~30,135 caracteres.
+
+=== 3 · LA VIA PARA EJERCER LOS DERECHOS, EN LOS TRES LUGARES ===
+..                                                                       [100%]
+2 passed, 35 deselected in 0.29s
+
+=== 4 · MUTACION ===
+--- 4a · la guarda de derechos DESCABLEADA del grafo ---
+FAILED tests/test_pausa.py::test_la_guardia_de_entrada_CONTESTA_los_derechos_del_titular
+1 failed, 7 passed in 1.29s
+--- 4b · a la respuesta se le quitan «bloqueo» y las dos leyes ---
+FAILED tests/test_pii_y_transparencia.py::test_la_via_para_ejercer_los_derechos_esta_donde_se_busca
+1 failed, 36 passed in 2.21s
+--- 4c · el control de pausa desconectado (lo que afirma la ficha §6.2) ---
+FAILED tests/test_pausa.py::test_el_coordinador_no_invoca_a_un_agente_pausado
+1 failed, 7 passed in 1.45s
+--- 4d · una parte se hace pasar por la ficha ---
+FAILED tests/test_partes_de_la_ficha.py::test_ninguna_parte_se_hace_pasar_por_la_ficha
+1 failed, 5 passed in 0.09s
+--- 4e · restaurados, todo VERDE ---
+911 passed, 10 skipped in 50.38s

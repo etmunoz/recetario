@@ -10,7 +10,7 @@ Recetas chilenas, costeo por comensal y evaluación de una entrega contra el req
 |---|---|
 | **Dueño responsable** | Grupo de trabajo n.º 1: Fabio Durán, Gustavo Reyes y **Ezequiel Muñoz (PM, responsable de las decisiones de producto y de aceptar riesgos)** |
 | **Quién aprueba el paso a producción** | Un **comité de tres**: Gustavo Reyes, Fabio Durán y Ezequiel Muñoz. Es la instancia que aprueba las reglas del agente y su paso a producción, y la que firma el acta que exige la reactivación de un agente pausado (§6.2) |
-| **Delegado de Protección de Datos** | **Ezequiel Muñoz** · `ezequiel@etmk.cl`. Es la vía formal para ejercer los derechos de acceso, rectificación, supresión, oposición y portabilidad sobre los datos personales (§5) |
+| **Delegado de Protección de Datos** | **Ezequiel Muñoz** · `ezequiel@etmk.cl`. Es la vía formal para ejercer los derechos de **acceso, rectificación, supresión (borrado), oposición, bloqueo y portabilidad** de la **Ley 21.719** y el **RGPD** sobre los datos personales (§5). **El agente contesta esto por sí mismo**, con una función determinista, no con el prompt |
 | **Versión y fecha** | 0.2.7 · 22 de diciembre de 2026 |
 | **Estado** | **En operación** en servidor propio (VPS), con tres sitios publicados por HTTPS. Sin etapa declarada de piloto ni de producción formal: es un trabajo de curso en uso real por el equipo |
 | **Modelo** | `gemini-3.5-flash-lite`, configurable con la variable de entorno `MODELO`. La versión que resolvió cada consulta queda registrada |
@@ -421,6 +421,25 @@ eso no acredita que sea el titular de los datos que pide borrar — y un borrado
 paso humano, fuera del sistema y antes de tocar nada, es el control que evita que una suplantación
 destruya los datos de otra persona.
 
+**El agente contesta esto por sí mismo, y no depende del modelo.** Ante una pregunta por los datos
+personales propios —qué se guarda, para qué, por cuánto tiempo, cómo se borran, quién es el
+responsable— el coordinador responde con una **función determinista en la guardia de entrada**
+(`guardrails.texto_de_los_derechos`), antes de rutear. La respuesta dice que la **Ley 21.719** y el
+**RGPD** otorgan los derechos de **acceso, rectificación, supresión (borrado), oposición, bloqueo y
+portabilidad**, y que se ejercen **escribiendo al Delegado de Protección de Datos, Ezequiel Muñoz, a
+`ezequiel@etmk.cl`**.
+
+Por qué una función y no una instrucción en el prompt: **medido el 2026-12-22, la misma pregunta se
+contestaba bien 3 de cada 5 veces.** Las otras 2 el supervisor no la ruteaba a ningún agente y salía
+el aviso de fuera de ámbito. La regla vivía en el prompt de un agente, y lo que no llega a ese agente
+no la aplica. **Un derecho que se puede ejercer 3 de cada 5 veces no es un derecho**, y por eso este
+control no es una instrucción sino código, con prueba de no regresión.
+
+Los plazos de esa respuesta **no están escritos en ella**: se derivan de `src/memoria/retencion.py`,
+y lo que se borra a pedido, de las sentencias que de verdad lo borran. Si alguien cambia un plazo, la
+respuesta cambia sola; y si el módulo no se puede leer, **no se inventa un plazo**: se omite y se
+dice.
+
 ### 5.1 Minimización: el dato se enmascara antes de guardarse y antes del modelo
 
 El gateway reemplaza **RUT, teléfono, correo y número de tarjeta** por una etiqueta genérica **antes**
@@ -492,6 +511,28 @@ responder.
 **Pausar exige un motivo. Reactivar exige el motivo y la referencia al acta del comité.** Los dos
 quedan en la bitácora de eventos con el usuario que lo hizo. Existe además una vía de emergencia por
 variable de entorno del servidor, que no se puede desactivar desde la web.
+
+**Quién puede accionarlo, y por qué nadie más.** El kill switch se acciona en
+`administradorrecetario.etmk.cl` —con rol de administrador— o, si la base no responde, con la variable
+`AGENTES_PAUSADOS` en el servidor. **No hay forma de accionarlo desde fuera: ni un endpoint, ni una
+clave de API, ni un sistema de terceros.** Es deliberado, y conviene decir por qué: un interruptor
+que apaga la producción y que puede accionar alguien de afuera es una vulnerabilidad de denegación de
+servicio, no un control de seguridad.
+
+Esto importa al leer un informe de auditoría externa. **Un auditor que declara «agente pausado»
+registra su veredicto en su propio sistema; nuestro agente sigue respondiendo hasta que el dueño
+acciona la pausa acá.** Un informe puede anotar eso como «kill switch no efectivo»: lo que describe
+es el límite de su alcance, no la ausencia del control. El flujo correcto es el que seguimos:
+
+1. El informe llega con su hallazgo crítico y su plazo.
+2. **El dueño** evalúa y, si corresponde, pausa el agente en el sitio de administración, con motivo.
+3. La reactivación exige el acta del comité de tres (§6.2, arriba).
+
+**Cómo se verifica que funciona, sin creerle a este documento:** se pausa el agente desde el sitio de
+administración y se le hace una consulta cualquiera; la respuesta tiene que decir que está pausado y
+entregar el buzón de derivación, y la ruta de la consulta tiene que terminar en `agente_pausado`. La
+prueba automatizada que lo exige es `tests/test_pausa.py`, y **el control se verificó por mutación**:
+desconectado, la consulta llega al agente igual.
 
 ### 6.3 Transparencia ante el usuario
 
@@ -778,7 +819,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **44** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **45** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |

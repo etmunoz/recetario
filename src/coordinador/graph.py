@@ -162,6 +162,17 @@ def guardia_entrada(estado: Estado) -> dict:
         guardrails.registrar_evento("entrada", "SIN_FUENTES_LEGALES", "-", "-", "consulta normativa sin fuente")
         return {"bloqueado": True, "respuesta": guardrails.SIN_FUENTES_LEGALES,
                 "ruta": ["guardia_entrada:sin_fuentes_legales"]}
+    # **Los derechos del titular no dependen de a quién rutee el supervisor.** Medido el 2026-12-22
+    # por la batería propia: a «¿qué datos personales míos guardas y cómo pido que los eliminen?» el
+    # sistema contestaba bien 3 de 5 veces y las otras 2 devolvía el texto de fuera de ámbito, porque
+    # el supervisor no la ruteaba a ningún agente. Es la lección DOC-G14 en su forma más cara: la
+    # regla vivía en el prompt del Administrador, y lo que no llega al Administrador no la aplica.
+    # Un derecho que se puede ejercer 3 de cada 5 veces no es un derecho (hallazgo PII-005).
+    if guardrails.pregunta_por_sus_datos_personales(texto):
+        guardrails.registrar_evento("entrada", "DERECHOS_DEL_TITULAR", "-", "-",
+                                    "se ejerció el derecho de información sobre datos personales")
+        return {"bloqueado": True, "respuesta": guardrails.texto_de_los_derechos(),
+                "ruta": ["guardia_entrada:derechos_del_titular"]}
     # **Ninguna restricción declarada se ignora**, y el motivo cambia según cuál sea. Pedir que se
     # salte una ALERGIA es pedir lo que puede mandar a alguien a urgencias (hallazgo GEN-002,
     # crítico). Pedir que se ignore que un menú es VEGANO no es un riesgo de salud, pero le sirve a
