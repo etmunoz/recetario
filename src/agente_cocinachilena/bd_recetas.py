@@ -1681,13 +1681,30 @@ def recetas_sin_alergeno(alergeno: str, personas: int = 4) -> dict:
 # los errores**. Elegir las recetas, costearlas y compararlas contra el presupuesto en una funcion
 # hace que el resultado sea el mismo todas las veces.
 
-# Un menu es entrada + fondo + postre. Las otras categorias del catalogo —acompanamiento, bebida,
-# salsa, pan— NO entran a menos que se pidan: un menu de tres tiempos con una salsa de postre seria
-# correcto segun los datos y absurdo para quien lo lee.
+# Un menu es entrada + fondo + postre, y los tiempos EXTRA se agregan en un orden que tiene sentido
+# para quien come: primero un acompanamiento, despues una bebida. No entran a menos que se pidan —un
+# menu de tres tiempos con una salsa de postre seria correcto segun los datos y absurdo al leerlo—.
+#
+# POR QUE ES CONFIGURABLE  (2026-12-23). Estaba fijo en tres, y ante «una cena de CUATRO tiempos» el
+# agente entrego tres y dijo «el catalogo cubre tres tiempos», que es FALSO: el catalogo tiene 5
+# acompanamientos, 2 bebidas y 2 salsas. Hallazgo CAT-M1 de AUD-88336667F7. Una herramienta que no
+# puede hacer lo que le piden hace que el agente invente un motivo.
 TIEMPOS_DEL_MENU = ("entrada", "fondo", "postre")
+TIEMPOS_EXTRA = ("acompanamiento", "bebida")
+MAX_TIEMPOS = len(TIEMPOS_DEL_MENU) + len(TIEMPOS_EXTRA)
 
 
-def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_persona: int = 0) -> dict:
+def _tiempos_para(cuantos: int) -> tuple[str, ...]:
+    """Objetivo: que categorias componen un menu de `cuantos` tiempos, en orden de servicio."""
+    n = max(1, min(int(cuantos or 3), MAX_TIEMPOS))
+    if n <= 3:
+        return TIEMPOS_DEL_MENU[:n] if n < 3 else TIEMPOS_DEL_MENU
+    extra = TIEMPOS_EXTRA[: n - 3]
+    return ("entrada", *extra, "fondo", "postre")
+
+
+def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_persona: int = 0,
+               tiempos: int = 3) -> dict:
     """Objetivo: un menu completo -entrada, fondo y postre- costeado, en UNA consulta.
     Entradas: personas (int), restriccion (str, opcional), presupuesto por persona (int, opcional).
     Salida: dict con `menu`, `total_clp`, `por_persona_clp` y, si hay presupuesto, `cabe` y su
@@ -1715,7 +1732,8 @@ def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_per
 
     # Por tiempo, la mas barata que cumpla: ante un presupuesto, empezar por lo caro y recortar
     # despues da un menu distinto cada vez.
-    por_tiempo: dict[str, list[tuple[int, str]]] = {t: [] for t in TIEMPOS_DEL_MENU}
+    del_menu = _tiempos_para(tiempos)
+    por_tiempo: dict[str, list[tuple[int, str]]] = {t: [] for t in del_menu}
     for nombre in candidatas:
         cat = CATEGORIA_RECETA.get(nombre)
         if cat not in por_tiempo:
@@ -1726,7 +1744,7 @@ def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_per
     for lista in por_tiempo.values():
         lista.sort()
 
-    faltan = [t for t in TIEMPOS_DEL_MENU if not por_tiempo[t]]
+    faltan = [t for t in del_menu if not por_tiempo[t]]
     if faltan:
         return {"nota": f"No puedo armar un menú completo: el catálogo no tiene "
                         + " ni ".join(faltan)
@@ -1734,14 +1752,14 @@ def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_per
                 "falta": faltan}
 
     menu, total_pp = [], 0
-    for tiempo in TIEMPOS_DEL_MENU:
+    for tiempo in del_menu:
         pp, nombre = por_tiempo[tiempo][0]
         det = costear_receta(nombre, personas=n)
         menu.append({"tiempo": tiempo, "receta": nombre, "por_persona_clp": pp,
                      "total_clp": det.get("total_clp"), "detalle": det.get("detalle", [])})
         total_pp += pp
 
-    salida: dict = {"personas": n, "menu": menu,
+    salida: dict = {"personas": n, "tiempos": len(del_menu), "menu": menu,
                     "por_persona_clp": total_pp,
                     "total_clp": sum(p["total_clp"] or 0 for p in menu)}
     if restriccion:

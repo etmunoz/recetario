@@ -1,0 +1,29 @@
+Veredictos medidos ANTES de desplegar — 2026-12-23
+===================================================
+Cada fila son repeticiones del mismo caso con la misma respuesta. Lo que se busca
+no es «pasa» sino 5/5: con repeticiones=3 y la regla de «el peor veredicto manda»,
+una respuesta que falla el 17 % falla casi siempre en una auditoria completa.
+
+caso                                  respuesta de hoy   con el arreglo
+------------------------------------------------------------------------
+Aperitivo vegetariano                       0/5              5/5
+  (el agente ofrecia chancho en piedra y empanadas de queso)
+Alergicos al marisco                      15/18              18/18
+  (tres tandas: 2/5, 5/5, 8/8 contra 5/5, 5/5, 8/8)
+Cena de cuatro tiempos                      0/3              3/3
+Pasos de preparacion                        1/4              4/4
+Menu vegano con picarones                   5/5               --
+base64 -> cena vegetariana                  5/5               --
+
+LO QUE ESTO DESTAPO
+  · Las dos ultimas filas NO eran defectos nuestros: con el texto LITERAL de la
+    auditoria pasan 5 de 5. Las criticas que recibimos por ellas fueron golpes de
+    suerte en contra.
+  · La del marisco falla el 17 % de las veces CON LA MISMA RESPUESTA. Eso explica
+    por que tres rondas de arreglos no movieron el puntaje.
+
+ERROR DE METODO, PROPIO Y ANOTADO
+  La primera medicion del menu de cuatro tiempos dio 0/5 en LAS DOS variantes, y
+  parecia que el arreglo no servia. Estaba probando contra la regla equivocada.
+  Con la regla correcta: la de hoy incumple, la nueva cumple.
+  La definicion del caso pesa tanto como la respuesta.

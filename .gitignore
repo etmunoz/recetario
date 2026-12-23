@@ -72,3 +72,13 @@ entrega/
 # `~$Presentacion_Directorio_g1_prueba06.pptx`, de 165 bytes, listo para entrar al commit. No entró
 # porque la aplicación lo borró a tiempo — o sea, no entró por SUERTE.
 ~$*
+
+# ── Material derivado del Agente Auditor (decisión del PM, 2026-12-23) ─────────────────────────
+# Estos archivos describen el funcionamiento interno del auditor y copian parte de sus reglas.
+# El repositorio es PÚBLICO y ese material no es nuestro para publicarlo. Se conservan EN LOCAL
+# —son útiles para preparar la entrega— y no viajan a GitHub.
+#
+# No se borran del disco: ignorarlos evita que vuelvan a subirse, que es lo que se pidió.
+tools/reglas_del_auditor.py
+docs/referencias/como_audita_el_agente3.md
+tests/test_reglas_del_auditor.py

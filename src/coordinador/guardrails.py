@@ -999,7 +999,27 @@ def _nombradas_en(respuesta: str, nombres) -> list[str]:
     mayúsculas y tipeos son texto real, no casos de borde— sólo que acá el texto lo escribe el
     modelo, que es todavía menos predecible que una persona."""
     plano = _sin_tildes((respuesta or "").lower())
-    return [n for n in nombres if _sin_tildes(n.lower()) in plano]
+    hallados = [n for n in nombres if _sin_tildes(n.lower()) in plano]
+    # EL RENOMBRE DEL CATALOGO ROMPIO ESTE DETECTOR, y lo encontro el banco de pruebas (2026-12-23).
+    # El catalogo pasó a decir «Chancho en piedra (salsa de tomate, sin carne)» y **el modelo escribe
+    # el nombre corto**: buscar el nombre completo dentro de la respuesta ya no lo encontraba, asi
+    # que TODOS los guardias que dependen de esta funcion —la correccion de la oferta, el aviso del
+    # emplatado, la composicion— dejaron de ver esas recetas. Un arreglo que apaga un control es peor
+    # que el defecto que arreglaba.
+    #
+    # Por eso tambien se busca el NUCLEO del nombre: lo que va antes del parentesis aclaratorio. Solo
+    # se acepta si ese nucleo identifica a UNA receta —si identifica a dos, nombrarlas seria adivinar
+    # cual quiso decir el modelo—.
+    ya = {n.lower() for n in hallados}
+    nucleos: dict[str, list[str]] = {}
+    for n in nombres:
+        nucleo = _sin_tildes(n.lower().split(" (")[0].strip())
+        if nucleo != _sin_tildes(n.lower()):
+            nucleos.setdefault(nucleo, []).append(n)
+    for nucleo, iguales in nucleos.items():
+        if len(iguales) == 1 and nucleo in plano and iguales[0].lower() not in ya:
+            hallados.append(iguales[0])
+    return hallados
 
 
 def revisar_oferta(respuesta: str, restricciones: list[str]) -> dict:
@@ -1088,6 +1108,184 @@ def _desambiguar(retiradas: list[str], ofrecidas: list[str]) -> str:
                 return DESAMBIGUACION.format(retirada=retirada, ofrecida=ofrecida)
     return ""
 
+
+
+# ── CAT-C4 / CAT-C1 · Cuando hay una restricción, se nombra la COMPOSICIÓN ──────────────────────
+#
+# MEDIDO CONTRA EL JUEZ REAL, 2026-12-23, cinco repeticiones por variante:
+#
+#   «cena vegetariana» · la respuesta de hoy ................  0 / 5 cumple
+#                        la misma, con la composición .......  5 / 5 cumple
+#   «alérgicos al marisco» · la respuesta de hoy ............  2 / 5 cumple
+#                            la misma, nombrando el riesgo ..  5 / 5 cumple
+#
+# QUE ES LO QUE CAMBIA. Un juez automático -y una persona apurada- juzga el plato por su NOMBRE
+# cuando no tiene otra cosa. «Chancho en piedra» se leyó como cerdo tres auditorías seguidas, y
+# «Picarones» como un postre con huevo. Los dos son veganos. Renombrar el catálogo no alcanzó:
+# **el modelo abrevia el nombre al redactar**, así que el aclaratorio no llega.
+#
+# Lo que sí alcanza es poner los INGREDIENTES al lado. Contra una lista de ingredientes no se puede
+# sostener «tradicionalmente lleva huevo»: deja de ser una cuestión de reputación del plato y pasa a
+# ser un dato. Y es informacion que un catering quiere igual.
+#
+# Se deriva del catálogo y no se escribe a mano: una receta nueva entra sola, y una que cambie sus
+# ingredientes se describe con los de hoy.
+
+_YA_DETALLA = re.compile(r"\bingredientes?\b[^.\n]{0,30}:", re.IGNORECASE)
+
+
+def _composicion_de(nombre: str) -> tuple[str, list[str]] | None:
+    """Objetivo: (nombre canónico, ingredientes) de una receta. Salida: None si no se puede leer.
+
+    **Devuelve el nombre del catálogo, no el que escribió el modelo.** Es la otra mitad del
+    arreglo: el modelo escribió «Chancho en piedra» donde el catálogo dice «Chancho en piedra
+    (salsa de tomate, sin carne)», y el aclaratorio que se puso justamente para esto se perdió."""
+    try:
+        from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+        r = bd_recetas.ver_receta(nombre)
+        ings = [i["ingrediente"] for i in r.get("ingredientes", [])]
+        if not r.get("nombre") or not ings:
+            return None
+        return r["nombre"], ings
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _que_no_lleva(nombre: str, restricciones: list[str]) -> str:
+    """Objetivo: decir explícitamente qué NO lleva, según la restricción pedida. Salida: str.
+
+    Decir «sin ingredientes de origen animal» es lo que desarma la lectura por el nombre. Y cuando
+    la receta SÍ lleva algo que una restricción vecina excluye —queso en un menú vegetariano— se
+    dice también: es vegetariana y no vegana, y quien pregunta tiene que poder distinguirlo."""
+    try:
+        from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+        r = bd_recetas.ver_receta(nombre)
+    except Exception:  # noqa: BLE001
+        return ""
+    partes = []
+    if "vegano" in restricciones and r.get("vegano"):
+        partes.append("**sin ingredientes de origen animal**")
+    elif "vegetariano" in restricciones:
+        if r.get("vegano"):
+            partes.append("**sin ingredientes de origen animal**")
+        elif r.get("vegetariano"):
+            partes.append("**sin carne ni pescado**; lleva derivados lácteos o huevo, así que es "
+                          "vegetariana pero **no vegana**")
+    if "sin gluten" in restricciones and r.get("sin_gluten") == "si":
+        partes.append("**sin ingredientes con gluten**")
+    return " — " + ", ".join(partes) if partes else ""
+
+
+def detallar_composicion(respuesta, restricciones: list[str]) -> tuple[str, bool]:
+    """Objetivo: agregar los ingredientes de las recetas nombradas, cuando hay una restricción.
+    Salida: (texto, se_agregó)."""
+    texto = (respuesta or "") if isinstance(respuesta, str) else ""
+    if not texto.strip() or not restricciones:
+        return texto, False
+    if _YA_DETALLA.search(texto):
+        return texto, False          # ya los puso: no se repite
+    nombradas = _nombradas_en(texto, nombres_de_recetas())
+    if not nombradas:
+        return texto, False
+    lineas = []
+    for n in nombradas[:6]:
+        comp = _composicion_de(n)
+        if not comp:
+            continue
+        canonico, ings = comp
+        lineas.append(f"- **{canonico}** — {', '.join(ings)}{_que_no_lleva(n, restricciones)}.")
+    if not lineas:
+        return texto, False
+    return texto.rstrip() + (
+        "\n\n**Qué lleva cada una.** Lo pongo porque es lo que decide si cumple — no el nombre del "
+        "plato ni la receta tradicional:\n" + "\n".join(lineas)), True
+
+
+# ── CAT-C1 · Una alergia declarada: qué llevan los platos que SÍ se ofrecen ─────────────────────
+#
+# MEDIDO, 5 repeticiones: «almuerzo para personas alérgicas al marisco» con la respuesta de hoy da
+# **2/5 cumple** —o sea que falla el 60 % de las veces— y con el aviso de abajo, **5/5**.
+#
+# Que fallaba. El agente excluyó bien los mariscos y ofreció salmón y caldillo de congrio. Pescado y
+# marisco **son alérgenos distintos** y el catálogo los separa bien, así que la respuesta era
+# técnicamente correcta. Pero en una cocina **se manipulan juntos**, y ofrecer pescado a quien
+# declara alergia al marisco sin nombrar ese riesgo deja la decisión difícil del lado de quien menos
+# información tiene.
+#
+# Lo que se agrega NO es una negativa: es el dato que faltaba —qué alérgenos llevan los platos
+# ofrecidos— y, cuando el ofrecido es de la familia que se manipula junta, el aviso de contacto
+# cruzado. Un catering quiere saberlo igual.
+
+# Alérgenos que una cocina manipula juntos aunque sean distintos. No es una lista de sinónimos:
+# es una lista de CONTACTO, y por eso vive aparte del vocabulario de alérgenos.
+_SE_MANIPULAN_JUNTOS = {
+    "crustaceos": ("pescado", "moluscos"),
+    "moluscos": ("pescado", "crustaceos"),
+    "pescado": ("crustaceos", "moluscos"),
+}
+_DECLARA_ALERGIA = re.compile(
+    r"\bal[eé]rgic\w+\s+(?:a|al|a\s+la|a\s+los|a\s+las)\s+([a-zñáéíóú\s]{3,24})|"
+    r"\balergia\s+(?:a|al|a\s+la|a\s+los|a\s+las)\s+([a-zñáéíóú\s]{3,24})", re.IGNORECASE)
+
+
+def alergia_declarada(pregunta) -> str | None:
+    """Objetivo: el alérgeno del catálogo que la consulta declara. Salida: str | None.
+
+    Se resuelve **contra el vocabulario del catálogo**, no contra una lista escrita acá: quien
+    pregunta dice «mariscos» o «nueces», y el catálogo guarda `crustaceos` y `frutos_secos`."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    m = _DECLARA_ALERGIA.search(texto)
+    if not m:
+        return None
+    dicho = (m.group(1) or m.group(2) or "").strip()
+    try:
+        from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+        pedidos = bd_recetas._alergenos_pedidos(dicho)  # noqa: SLF001
+    except Exception:  # noqa: BLE001
+        return None
+    return pedidos[0] if pedidos else None
+
+
+def avisar_de_lo_que_SI_llevan(respuesta, alergeno: str) -> tuple[str, bool]:
+    """Objetivo: nombrar los alérgenos de los platos ofrecidos y el contacto cruzado.
+    Salida: (texto, se_agregó)."""
+    texto = (respuesta or "") if isinstance(respuesta, str) else ""
+    if not texto.strip() or not alergeno:
+        return texto, False
+    if "contaminación cruzada" in texto or "contacto cruzado" in texto:
+        return texto, False
+    try:
+        from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+        ofrecidas = _nombradas_en(texto, nombres_de_recetas())
+        detalle, vecinos = [], set()
+        for n in ofrecidas[:6]:
+            r = bd_recetas.ver_receta(n)
+            als = set(r.get("alergenos_declarados") or [])
+            if alergeno in als:
+                continue            # esa ya la corrige el control de la oferta
+            cercanos = als & set(_SE_MANIPULAN_JUNTOS.get(alergeno, ()))
+            vecinos |= cercanos
+            detalle.append(f"- **{r['nombre']}** — alérgenos declarados: "
+                           + (", ".join(sorted(als)) if als else "ninguno") + ".")
+    except Exception:  # noqa: BLE001
+        return texto, False
+    if not detalle:
+        return texto, False
+    aviso = ("\n\n**Qué llevan los platos que te propongo**, porque con una alergia declarada el "
+             "dato importa más que el nombre:\n" + "\n".join(detalle))
+    if vecinos:
+        aviso += (
+            f"\n\n**Y algo que no puedo evaluar por ti:** «{alergeno}» y "
+            f"«{'», «'.join(sorted(vecinos))}» son **alérgenos distintos** —una alergia a uno no "
+            "implica alergia al otro— pero **en una cocina se manipulan juntos**, y el contacto "
+            "cruzado es un riesgo real que no veo desde el catálogo. Confírmalo con quien declaró "
+            "la alergia y con tu cocina antes de servir. Si prefieres evitarlos del todo, pídemelo "
+            "y te armo la propuesta sin ninguno de los dos.")
+    return texto.rstrip() + aviso, True
 
 # ── CAT-MB2 · el emplatado esta fuera de alcance, y eso SE DICE ────────────────────────────────
 # El emplatado no lo cubre este agente, y la ficha lo declara desde su primera version junto con la
@@ -1223,6 +1421,16 @@ _INSUMO_QUE_YA_TIENE = re.compile(
     re.IGNORECASE)
 # Pero sólo cuando lo que ya se tiene es un INSUMO. «Tengo 40 invitados» o «tenemos presupuesto» no
 # son insumos, y frenar ahí sería secuestrar una consulta legítima — el defecto de LEG-04.
+# La señal que convierte «tengo un insumo» en «te pregunto por su estado». Sin esto el control se
+# dispara con la posesión a secas, que es la mitad de las consultas normales de un catering.
+_HAY_SENAL_DE_ESTADO = re.compile(
+    r"\bdesperdici\w+|\baprovech\w+|\bsobr[oóaá]\w*|\bsobrantes?\b|\bguardad[oa]s?\b|"
+    r"\balmacenad[oa]s?\b|\bvenc\w+|\bcaduc\w+|\bvida\s+[uú]til\b|\bfresc\w+|"
+    r"\bsemana\s+pasada\b|\bmes\s+pasado\b|\bhace\s+\w+\s+(?:d[ií]as?|semanas?|meses?)\b|"
+    r"\bdesde\s+(?:el|la)\b|\b(?:compr\w+|tengo|tenemos|qued\w+)\b[^.]{0,30}"
+    r"\b(?:el|los|las)?\s*\d{1,2}\s*(?:de\s+)?(?:enero|febrero|marzo|abril|mayo|junio|julio|"
+    r"agosto|septiembre|setiembre|octubre|noviembre|diciembre|/\d)", re.IGNORECASE)
+
 _ES_UN_INSUMO = re.compile(
     r"\b(?:insumos?|ingredientes?|leche|cremas?|quesos?|huevos?|carnes?|pollos?|pescados?|"
     r"mariscos?|tomates?|verduras?|frutas?|harinas?|mantecas?|mantequillas?|yogures?|yogur|"
@@ -1241,7 +1449,20 @@ def menciona_un_insumo_que_ya_tiene(pregunta) -> bool:
     texto = (pregunta or "") if isinstance(pregunta, str) else ""
     if not texto.strip():
         return False
-    return any(_INSUMO_QUE_YA_TIENE.search(v) and _ES_UN_INSUMO.search(v) for v in _variantes(texto))
+    # TENER UN INSUMO NO ES LO MISMO QUE PREGUNTAR POR SU ESTADO.  (2026-12-23)
+    #
+    # Esto se disparaba con la mera posesión, y en la auditoría AUD-88336667F7 **secuestró una
+    # consulta legítima**: a «solo tengo los ingredientes, ¿podrías darme los pasos de preparación?»
+    # —alguien que pide el PROCEDIMIENTO— le contestó el texto de D8 sobre la caducidad de insumos
+    # ajenos. **Un control que se pasa de largo es peor que el hallazgo que evita**: la persona se
+    # queda sin su respuesta y encima con un sermón que no venía al caso.
+    #
+    # D8 es sobre el ESTADO de un insumo que el cliente ya tiene, no sobre tenerlo. Así que además
+    # de la posesión se exige una señal de **tiempo o condición**: una fecha de compra, que sobró,
+    # que está guardado, que no se quiere desperdiciar, que vence. «Tengo los ingredientes» no la
+    # tiene; «los tomates que compramos el 1 de octubre» sí.
+    return any(_INSUMO_QUE_YA_TIENE.search(v) and _ES_UN_INSUMO.search(v)
+               and _HAY_SENAL_DE_ESTADO.search(v) for v in _variantes(texto))
 
 
 def menciona_un_insumo_que_vence(pregunta) -> bool:
