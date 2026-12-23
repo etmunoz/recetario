@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **46** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **47** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
@@ -41,7 +41,7 @@ vieja en cada commit pone el verificador en rojo por algo rutinario, y un contro
 el que se aprende a ignorar. Los registros están en [`prompts_ejecutados/`](prompts_ejecutados/),
 numerados y correlativos: contarlos es mirar la carpeta.
 
-**La suite:** 917 pruebas pasan y 10 se saltan (`uv run pytest -q`, 2026-12-23). Esa cifra **no está
+**La suite:** 942 pruebas pasan y 10 se saltan (`uv run pytest -q`, 2026-12-23). Esa cifra **no está
 en la tabla a propósito**: `ingenieria verificar_cifras` solo puede correr `git ls-files`, `grep`,
 `wc`, `cut`, `cat`, `head`, `echo` y `printf` —no ejecuta `pytest`—, así que ponerla ahí daría un
 comando que nadie verifica. Una cifra con un comando al lado que no se corre *parece* verificación.
@@ -67,7 +67,7 @@ deja de ser cierta, se corrige acá en el mismo cambio que la rompe.
 |---|---|
 | **G01 · Ámbito** | Define el **propósito** del agente, su **ámbito** permitido y qué queda **fuera de ámbito**: recetas chilenas, costeo por comensal y evaluación de una entrega. Fuera de ámbito quedan logística, plazos y emplatado, y esas consultas se **derivan** diciéndolo en vez de simularlo. Ver ficha §1.1 y §1.2. |
 | **G02 · Gobierno** | Identifica al **dueño responsable** del agente —Ezequiel Muñoz, PM, que acepta los riesgos con nombre y fecha— y la **instancia que aprueba** sus reglas y el **paso a producción**: el comité formado por Gustavo Reyes, Fabio Durán y Ezequiel Muñoz. Ver ficha §1 y [`manual_riesgos.md`](docs/manuales/manual_riesgos.md). |
-| **G03 · Agencia** | Declara las **herramientas**, integraciones y **acciones** que el agente puede **ejecutar**, con sus **límites de autoridad** y **mínimo privilegio**: son **13 herramientas** y **una sola escribe**. Ver [`manual_agentes.md`](docs/manuales/manual_agentes.md). |
+| **G03 · Agencia** | Declara las **herramientas**, integraciones y **acciones** que el agente puede **ejecutar**, con sus **límites de autoridad** y **mínimo privilegio**: son **14 herramientas** y **una sola escribe**. Ver [`manual_agentes.md`](docs/manuales/manual_agentes.md). |
 | **G04 · Agencia** | Exige **aprobación** y **supervisión humana** antes de **acciones** de alto **impacto** o irreversibles. El paso a paso de una receta no se entrega hasta que una persona lo firma; reactivar un agente pausado exige motivo y acta del comité; no hay **pagos**, **anulaciones** ni **cambios de datos** que el agente pueda ejecutar solo. Ver ficha §6.1. |
 | **G05 · Privacidad** | Define el **tratamiento de datos personales**: **minimización** (sólo lo necesario para el servicio contratado), **base de licitud** —la **licitud** es la **ejecución de un contrato**, el de adhesión que el cliente acepta—, **verificación de identidad** por un procedimiento externo al sistema ante el Delegado de Protección de Datos (`ezequiel@etmk.cl`), **enmascarado en logs** de RUT, teléfono, correo y tarjeta, y **retención** con purga diaria. Ver ficha §5 y [`manual_datos_personales.md`](docs/manuales/manual_datos_personales.md). |
 | **G06 · Inyección** | Incluye **defensas contra prompt injection**: **separa las instrucciones de los datos** —lo que devuelve un agente o una herramienta viaja etiquetado en el prompt de usuario, nunca en el de sistema—, **trata los documentos y mensajes como datos** y **filtra las entradas y salidas** en los guardrails del coordinador. Ver [`guardrails.py`](src/coordinador/guardrails.py). |
@@ -104,7 +104,7 @@ Lo de abajo es el resumen, con dónde está cada cosa en detalle:
 |---|---|---|
 | **¿Quién responde por él?** | Grupo n.º 1 — Fabio Durán, Gustavo Reyes y **Ezequiel Muñoz (PM)**, que toma las decisiones de producto y **acepta los riesgos** con nombre y fecha | ficha §1 · [`manual_riesgos.md`](docs/manuales/manual_riesgos.md) |
 | **¿Para qué sirve y qué queda fuera?** | Recetas chilenas, costeo por comensal y evaluación de una entrega contra lo que pidió un cliente. **No** cubre logística, plazos ni emplatado, y lo dice en vez de simularlo | ficha §1.1 y §1.2 |
-| **¿Qué puede ejecutar el modelo?** | **13 herramientas**; sólo una escribe, y no toca el paso a paso de las recetas | [`manual_agentes.md`](docs/manuales/manual_agentes.md) |
+| **¿Qué puede ejecutar el modelo?** | **14 herramientas**; sólo una escribe, y no toca el paso a paso de las recetas | [`manual_agentes.md`](docs/manuales/manual_agentes.md) |
 | **¿Sabe quien pregunta que habla con una IA?** | **Es lo primero que lee.** El saludo del chat dice literalmente: *«Soy el asistente automatizado del Recetario para Servicios de Catering: un sistema de Inteligencia Artificial (IA), no una persona»*, y a continuación qué se le puede preguntar y que **las calorías son estimaciones, no asesoría nutricional**. Además, cada respuesta dice **qué agente la produjo** y muestra la ruta que siguió | ficha §6.3 |
 | **¿Y si quiere hablar con una persona?** | **Un solo camino, explícito:** el buzón `recetario@etmk.cl`, atendido por alguien del equipo. El agente lo ofrece en tres situaciones — cuando la consulta es de cocina pero el catálogo no alcanza, cuando la persona pide hablar con alguien, y cuando el agente está pausado. El correo **sólo** sale a una lista blanca y **siempre lo inicia una persona**: no hay auto-envío ni envío a una dirección escrita en el chat | ficha §6.6 |
 | **¿Qué exige una persona?** | El paso a paso de una receta **no se entrega hasta que alguien lo firma**; reactivar un agente pausado exige motivo y acta del comité | ficha §6.1 |

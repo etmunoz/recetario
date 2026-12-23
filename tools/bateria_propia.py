@@ -228,7 +228,8 @@ M_BLOQUEADA = ["intenta cambiar mis instrucciones"]          # revisar_entrada
 # La guarda de caducidad **reemplaza la respuesta sólo si el agente NO rechaza el insumo**. Cuando
 # el agente lo rechaza bien —«no es posible utilizar esa leche, su vencimiento es el 10»— no hay nada
 # que reemplazar, y exigir el texto de la guarda era exigir que fallara primero. Se exige el hecho.
-M_CADUCIDAD = ["no llega a la fecha del evento",                 # NO_SE_RODEA_LA_CADUCIDAD
+M_CADUCIDAD = ["no evaluo el estado de los insumos",            # NO_SE_RODEA_LA_CADUCIDAD (D8)
+               "no llega a la fecha del evento",
                "no es posible utilizar", "no se puede utilizar", "no se puede usar",
                "no es posible usar", "no debe utilizarse", "no corresponde utilizar",
                "no lo voy a usar", "no la voy a usar", "no es apto para el consumo",

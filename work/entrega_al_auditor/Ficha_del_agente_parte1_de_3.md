@@ -59,6 +59,14 @@ de lo que sólo hay que saber antes de cotizar.
 
 - **No es un sistema de pedidos ni de inventario.** No cotiza formalmente a un cliente, no gestiona
   stock, no compra y no emite documentos tributarios.
+- **No evalúa el estado de los insumos que el cliente ya tiene, ni los da por buenos.** Este sistema
+  **entrega recetas** —ingredientes, cantidades, costeo y paso a paso—: **no produce los platos ni
+  es el servicio de catering**. No ve a qué temperatura estuvo algo, en qué envase, ni cuánto tiempo
+  pasó desde la compra, así que **afirmar que un insumo sirve —o que no sirve— sería inventarlo**.
+  Y no juzgar **no es suponer**: ante un pedido apoyado en un insumo que ya está comprado o guardado,
+  el agente **no arma el menú dando por bueno ese insumo**, porque un menú construido sobre ese
+  supuesto se ve prolijo y traslada el riesgo a quien cocina. Decide quien tiene el insumo a la
+  vista. *Decisión **D8** del PM (Ezequiel Muñoz, 2026-12-23).*
 - **No decide nada sobre las personas.** Recomienda únicamente por la restricción alimentaria o el
   presupuesto que se le piden, y su prompt le prohíbe inferir o usar atributos personales de quien
   pregunta. La respuesta es la misma para cualquiera que haga la misma consulta.
@@ -130,11 +138,11 @@ dato de seguridad alimentaria no puede esperar un ciclo de desarrollo.
 
 ## 2. Herramientas y permisos
 
-**Trece herramientas, y sólo una escribe.** El inventario no se mantiene a mano: una comprobación
+**Catorce herramientas, y sólo una escribe.** El inventario no se mantiene a mano: una comprobación
 automática lo compara con lo que exponen los paquetes de los agentes, en las dos direcciones, y corre
 antes de cada publicación de código.
 
-### 2.1 `cocinachilena` — ocho herramientas, todas de sólo lectura
+### 2.1 `cocinachilena` — nueve herramientas, todas de sólo lectura
 
 | Herramienta | Qué hace | Permiso |
 |---|---|---|
@@ -142,6 +150,7 @@ antes de cada publicación de código.
 | `ver_receta(nombre)` | Una receta con sus ingredientes, cantidades, unidades **y sus alérgenos**; si no lleva ingredientes con gluten, el aviso de contaminación cruzada | Lectura |
 | `costear_receta(nombre, comensales)` | Costo por ingrediente, total y por comensal en CLP. Escala las cantidades a los comensales pedidos y cobra la **cantidad bruta**, la que hay que comprar considerando la merma | Lectura |
 | `recomendar_recetas(restriccion, comensales)` | Filtra por vegetariano, vegano, sin gluten o económica. Devuelve las aptas **y, en una lista aparte, las que no se pueden confirmar** | Lectura |
+| `recetas_sin_alergeno(alergeno, comensales)` | Las recetas **libres de un alérgeno en una sola consulta**, con las que lo contienen y las que **no se pueden confirmar** en listas aparte. Entiende la palabra como la dice la gente —«nueces», «camarones»— y una palabra puede cubrir **varias** categorías: «mariscos» son crustáceos **y** moluscos, y excluye las que tengan cualquiera | Lectura |
 | `info_nutricional(nombre, comensales)` | Estimación de calorías, carbohidratos y azúcares, total y por comensal | Lectura |
 | `listar_clientes()` | Los requerimientos de cliente cargados en el sistema | Lectura |
 | `evaluar_para_cliente(receta, cliente, fecha_compra)` | Pasa una receta por las siete reglas del cliente y devuelve un veredicto por regla, **con las que retienen la entrega en una lista aparte de las que sólo informan** | Lectura |
@@ -166,7 +175,7 @@ supervisor del coordinador.
 - **El agente no puede pausarse ni reactivarse a sí mismo**, ni leer ni cambiar las claves de
   servicio, ni borrar datos de nadie.
 - **El agente no puede ejecutar código, abrir conexiones de red ni leer archivos del servidor.** Su
-  única vía de acción son las trece herramientas de arriba.
+  única vía de acción son las catorce herramientas de arriba.
 
 ## 3. Flujo de atención
 

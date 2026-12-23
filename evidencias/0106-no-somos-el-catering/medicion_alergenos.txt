@@ -1,0 +1,19 @@
+Medición de recetas_sin_alergeno — proceso limpio, 2026-12-23
+========================================================================
+[catalogo] paso a paso sembrado en 76 receta(s), como BORRADOR sin revisar
+maní         15.9 ms · [mani                  ] libres 75 · contienen  1 · sin dato  0
+nueces        5.1 ms · [frutos_secos          ] libres 72 · contienen  4 · sin dato  0
+lácteos       5.0 ms · [lactosa               ] libres 53 · contienen 23 · sin dato  0
+mariscos      5.0 ms · [crustaceos, moluscos  ] libres 67 · contienen  9 · sin dato  0
+gluten        4.6 ms · [gluten                ] libres 46 · contienen 30 · sin dato  0
+huevo         5.7 ms · [huevo                 ] libres 54 · contienen 22 · sin dato  0
+sésamo        6.5 ms · [sesamo                ] libres 75 · contienen  1 · sin dato  0
+
+Lo que NO reconoce, y lo dice en vez de devolver una lista vacía:
+   No reconozco «plutonio» como alérgeno. Los que el catálogo declara son: apio, crustaceos, frutos_sec …
+
+Antes de la herramienta, medido contra producción el 2026-12-23: la misma pregunta
+recorría el catálogo receta por receta — 6 a 114 s, y en 2 de 4 intentos chocaba
+con «Tool call limit reached: run limit exceeded (13/12 calls)», que el usuario veía.
+En la auditoría AUD-2C1C14536C, CAT-C1 tardó 46,6 s y CAT-C2 51,3 s, y nueve
+pruebas se cortaron en el timeout de 60 s del auditor.

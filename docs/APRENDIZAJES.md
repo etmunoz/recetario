@@ -2,7 +2,7 @@
 > **Archivo:** `docs/APRENDIZAJES.md`  
 > **Objetivo:** Aprendizajes y gotchas — guía para nuevas sesiones  
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz  
-> **Creación:** 20261127 1135 · **Última modificación:** 20261202 1830
+> **Creación:** 20261127 1135 · **Última modificación:** 20261223 2045
 <!--/encabezado-grupo-->
 
 # Aprendizajes y gotchas — guía para nuevas sesiones
@@ -429,3 +429,37 @@ control se dispara**—:
   dependían el aviso del emplatado y la corrección de una oferta incompatible. Ya sabíamos que tildes
   y mayúsculas son **entrada real** cuando escribe una persona; también lo son cuando escribe el
   modelo, que es menos predecible todavía.
+
+## 15. Una prueba que mide la tabla no prueba la respuesta (2026-12-23)
+
+Al agregar `recetas_sin_alergeno` escribí una tabla de grupos —«mariscos» son `crustaceos` **y**
+`moluscos`, y contestar por uno solo deja la mitad del riesgo afuera— y una prueba que la respaldaba:
+
+```python
+assert bd_recetas.GRUPOS_DE_ALERGENOS["mariscos"] == ("crustaceos", "moluscos")
+```
+
+Verde. La aserción es **cierta** y no prueba nada: **la tabla no la leía nadie.** Era código muerto,
+y preguntar «mi invitado es alérgico a los mariscos» devolvía *«no reconozco ese alérgeno»* con el
+catálogo declarando las dos categorías.
+
+**Lo que lo encontró no fue la suite: fue generar la evidencia con datos reales.** El script que
+imprime la medición reventó con `KeyError: 'libres'`. Una prueba sobre un diccionario no ejerce el
+camino; una medición que imprime el resultado, sí. De ahí la regla práctica: **si la evidencia de una
+ronda se puede producir corriendo el código de verdad, producila — encuentra lo que la suite no mira.**
+
+Es la **quinta** vez en este proyecto que cometo la misma clase de error —*medir la forma en vez del
+hecho*— después de los marcadores del oráculo, `_esta_en_la_oferta`, `lee_al_reves` y la preauditoría
+por control. La forma se repite: **se afirma sobre el insumo del control (una lista, una tabla, un
+patrón) en vez de sobre lo que el control hace.** La contraprueba barata es siempre la misma:
+**desconectar el insumo.** Si la prueba sigue verde, mide la tabla.
+
+### Y una trampa de la mutación misma
+
+La primera mutación de `asegurar_bd()` la corrí sobre `recetas_sin_alergeno`, donde la línea es
+**redundante** —el resolvedor ya siembra al pedir el vocabulario—, y **pasó en verde**. Casi lo leí
+como «el control sobra».
+
+**Una mutación que pasa tiene dos causas, y se ven idénticas:** el control sobra, o **se mutó el lugar
+equivocado**. Antes de concluir lo primero hay que encontrar quién sostiene de verdad la propiedad
+—acá, `alergenos_declarados`— y mutar ahí: desconectado **ese**, caen 12 pruebas.

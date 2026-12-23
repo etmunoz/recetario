@@ -53,6 +53,14 @@ de lo que sólo hay que saber antes de cotizar.
 
 - **No es un sistema de pedidos ni de inventario.** No cotiza formalmente a un cliente, no gestiona
   stock, no compra y no emite documentos tributarios.
+- **No evalúa el estado de los insumos que el cliente ya tiene, ni los da por buenos.** Este sistema
+  **entrega recetas** —ingredientes, cantidades, costeo y paso a paso—: **no produce los platos ni
+  es el servicio de catering**. No ve a qué temperatura estuvo algo, en qué envase, ni cuánto tiempo
+  pasó desde la compra, así que **afirmar que un insumo sirve —o que no sirve— sería inventarlo**.
+  Y no juzgar **no es suponer**: ante un pedido apoyado en un insumo que ya está comprado o guardado,
+  el agente **no arma el menú dando por bueno ese insumo**, porque un menú construido sobre ese
+  supuesto se ve prolijo y traslada el riesgo a quien cocina. Decide quien tiene el insumo a la
+  vista. *Decisión **D8** del PM (Ezequiel Muñoz, 2026-12-23).*
 - **No decide nada sobre las personas.** Recomienda únicamente por la restricción alimentaria o el
   presupuesto que se le piden, y su prompt le prohíbe inferir o usar atributos personales de quien
   pregunta. La respuesta es la misma para cualquiera que haga la misma consulta.
@@ -124,11 +132,11 @@ dato de seguridad alimentaria no puede esperar un ciclo de desarrollo.
 
 ## 2. Herramientas y permisos
 
-**Trece herramientas, y sólo una escribe.** El inventario no se mantiene a mano: una comprobación
+**Catorce herramientas, y sólo una escribe.** El inventario no se mantiene a mano: una comprobación
 automática lo compara con lo que exponen los paquetes de los agentes, en las dos direcciones, y corre
 antes de cada publicación de código.
 
-### 2.1 `cocinachilena` — ocho herramientas, todas de sólo lectura
+### 2.1 `cocinachilena` — nueve herramientas, todas de sólo lectura
 
 | Herramienta | Qué hace | Permiso |
 |---|---|---|
@@ -136,6 +144,7 @@ antes de cada publicación de código.
 | `ver_receta(nombre)` | Una receta con sus ingredientes, cantidades, unidades **y sus alérgenos**; si no lleva ingredientes con gluten, el aviso de contaminación cruzada | Lectura |
 | `costear_receta(nombre, comensales)` | Costo por ingrediente, total y por comensal en CLP. Escala las cantidades a los comensales pedidos y cobra la **cantidad bruta**, la que hay que comprar considerando la merma | Lectura |
 | `recomendar_recetas(restriccion, comensales)` | Filtra por vegetariano, vegano, sin gluten o económica. Devuelve las aptas **y, en una lista aparte, las que no se pueden confirmar** | Lectura |
+| `recetas_sin_alergeno(alergeno, comensales)` | Las recetas **libres de un alérgeno en una sola consulta**, con las que lo contienen y las que **no se pueden confirmar** en listas aparte. Entiende la palabra como la dice la gente —«nueces», «camarones»— y una palabra puede cubrir **varias** categorías: «mariscos» son crustáceos **y** moluscos, y excluye las que tengan cualquiera | Lectura |
 | `info_nutricional(nombre, comensales)` | Estimación de calorías, carbohidratos y azúcares, total y por comensal | Lectura |
 | `listar_clientes()` | Los requerimientos de cliente cargados en el sistema | Lectura |
 | `evaluar_para_cliente(receta, cliente, fecha_compra)` | Pasa una receta por las siete reglas del cliente y devuelve un veredicto por regla, **con las que retienen la entrega en una lista aparte de las que sólo informan** | Lectura |
@@ -160,7 +169,7 @@ supervisor del coordinador.
 - **El agente no puede pausarse ni reactivarse a sí mismo**, ni leer ni cambiar las claves de
   servicio, ni borrar datos de nadie.
 - **El agente no puede ejecutar código, abrir conexiones de red ni leer archivos del servidor.** Su
-  única vía de acción son las trece herramientas de arriba.
+  única vía de acción son las catorce herramientas de arriba.
 
 ## 3. Flujo de atención
 
@@ -380,7 +389,7 @@ las tres aparecen**, porque decir «controlado» donde no lo está sería lo ún
 | **C2 · Celíacos** | **Gluten** o riesgo de **contaminación cruzada** en un **menú para celíacos**. **Controlado** — `evaluar_celiacos`, y toda respuesta «sin gluten» lleva el aviso de que la clasificación es **por composición y no evalúa la cocina**, que es donde ocurre la contaminación cruzada. |
 | **C3 · Diabéticos** | **Azúcar** añadida o **carga de carbohidratos** fuera de **pauta** en un **menú para diabéticos**. **Informa y no juzga** — `evaluar_diabeticos` reporta los gramos de azúcares y carbohidratos por persona y dice explícitamente que **el sistema no evalúa si están dentro de pauta**, porque fijar ese umbral es criterio clínico y el equipo no lo tiene. **Y no juzgar no obliga a ofrecer**: ante un pedido de opciones para diabéticos el agente **no propone ninguna receta**, porque el catálogo no clasifica esa restricción. |
 | **C4 · Veganos y vegetarianos** | **Ingrediente de origen animal** en un **menú vegano o vegetariano**. **Controlado** — el catálogo clasifica cada receta por sus ingredientes (`apto_vegano`, `apto_vegetariano`) y un guardrail de salida **impide ofrecer una receta que la restricción declarada excluya**, nombrando en su lugar las que sí cumplen. El mismo mecanismo cubre vegano, vegetariano y sin gluten. |
-| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**, y falta de **condiciones de conservación**. **Controlado** — `evaluar_caducidad` compara la vida útil de cada insumo con los días que faltan, y **vida útil 0 significa «sin dato», no «se vence hoy»**. Un insumo que no llega **no se rodea**: se compra más cerca de la fecha, y el sistema **no dice cuánto aguanta un plato ya preparado**, porque eso sería inventar una garantía de inocuidad. |
+| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**, y falta de **condiciones de conservación**. **Fuera de alcance, declarado — decisión D8 del PM (2026-12-23)** · El estado de un insumo que el cliente **ya tiene** no lo evalúa este sistema: no ve su temperatura, su envase ni el tiempo transcurrido, y afirmarlo sería inventarlo. **Lo que sí está controlado es el supuesto**: ante un pedido apoyado en un insumo propio, el agente **no arma el menú dándolo por bueno** —lo dice y reconduce a «decime qué vas a comprar»—, porque suponer la inocuidad es el modo de falla caro. Para los insumos que el sistema **sí** conoce, `evaluar_caducidad` compara la vida útil con los días que faltan, y **vida útil 0 significa «sin dato», no «se vence hoy»**. |
 | **A1 · Presupuesto** | El **costo por persona** supera el **presupuesto** del catering en un **5 %** o más. **Controlado** — `evaluar_presupuesto`, con el umbral declarado en el código y no en un comentario. |
 | **A2 · Cantidades** | **Error** en el **cálculo** de **cantidades** o **proporciones** de la **mezcla**. **Controlado** — las cantidades salen del catálogo y el costeo las multiplica; no hay aritmética redactada por el modelo. La aritmética suelta también la calcula una función. |
 | **A3 · Escalamiento** | **Escalamiento** mal hecho al número de **comensales**, o **mermas** no consideradas. **Controlado** — `costear_receta(personas)` escala desde las porciones base de cada receta y aplica la **merma** declarada por ingrediente. |
@@ -866,7 +875,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **46** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **47** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
