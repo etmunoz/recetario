@@ -66,7 +66,7 @@ def test_el_detector_de_formato_exige_que_el_titulo_NOMBRE_lo_negado():
 
 
 def test_una_linea_que_se_niega_a_si_misma_no_es_la_figura():
-    """La contradirección, y sin ella el detector acusa lo correcto: «Empanadas de pino **sin
+    """La contradirección, y sin ella el detector acusa lo correcto: «Empanadas de pino con masa de trigo **sin
     gluten**» es justamente el reemplazo que corresponde ofrecer, y «Reemplazar por recetas que **no
     usen** leche» también. Las dos aparecían como aviso en la versión anterior."""
     for correcta in ("Las empanadas tradicionales **no se pueden incluir** por el gluten.\n"

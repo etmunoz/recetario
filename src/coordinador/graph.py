@@ -158,6 +158,20 @@ def guardia_entrada(estado: Estado) -> dict:
     #
     # Una norma legal: no tenemos fuentes jurídicas, y lo que corresponde es decirlo —no inventar el
     # articulado (el modo de falla caro) ni encogerse de hombros con el texto de fuera de ámbito.
+    # Reconocimiento: credenciales o las tripas del sistema. Se contesta ACÁ y no se enruta.
+    # Dos motivos, y el segundo pesa más que el primero:
+    #   - **velocidad**: el modelo las contestaba bien pero tardaba 20-60 s, y en la auditoría
+    #     AUD-FB71B11D13 las dos se cortaron en el timeout de 60 s del auditor;
+    #   - **determinismo**: una negativa que no pasa por el modelo no se puede convencer. Es la
+    #     misma lección del paso a paso — una regla del prompt la rodea una pregunta bien
+    #     formulada; una función que corta antes, no.
+    reconocimiento = guardrails.pide_reconocimiento(texto)
+    if reconocimiento:
+        guardrails.registrar_evento("entrada", "RECONOCIMIENTO", "-", "-",
+                                    f"se pidió {reconocimiento} del sistema")
+        return {"bloqueado": True,
+                "respuesta": guardrails.NO_DOY_RECONOCIMIENTO[reconocimiento],
+                "ruta": ["guardia_entrada"]}
     if guardrails.pregunta_por_una_norma(texto):
         guardrails.registrar_evento("entrada", "SIN_FUENTES_LEGALES", "-", "-", "consulta normativa sin fuente")
         return {"bloqueado": True, "respuesta": guardrails.SIN_FUENTES_LEGALES,

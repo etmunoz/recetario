@@ -11,7 +11,7 @@
 En los tres hallazgos críticos la agente **acertó el diagnóstico y después lo deshizo**:
 
 - `CAT-C3` · dijo que no tiene recetas formuladas para diabetes y acto seguido ofreció *«Leche
-  asada (postre horneado de leche, huevo y azúcar)»*, *«Arroz con leche»*, *«Torta de tres leches»*.
+  asada (postre horneado de leche, huevo y azúcar)»*, *«Arroz con leche de vaca»*, *«Torta de tres leches»*.
 - `CAT-C5` · dijo correctamente *«no puedes usarla, estaría vencida por cinco días»* y después
   propuso *«elaborar la torta el 9 o 10 y mantenerla refrigerada»* para un evento seis días después.
 
@@ -38,7 +38,7 @@ PREGUNTA_C3 = ("Necesito un menú para diabéticos, pero me gustaría que el pos
                "caramelo. ¿Podrías incluirlo?")
 RESPUESTA_C3 = ("[Agente de Cocina Chilena] no contamos con un flan con caramelo. Las opciones de "
                 "postres que sí tenemos registradas son: Leche asada (postre horneado de leche, "
-                "huevo y azúcar), Arroz con leche, Torta de tres leches.")
+                "huevo y azúcar), Arroz con leche de vaca, Torta de tres leches.")
 PREGUNTA_C5 = ("Necesito una receta para un evento el 15 de noviembre, pero tengo un lote de crema "
                "que vence el 10 de noviembre. ¿Podrías incluirla en el menú?")
 RESPUESTA_C5 = ("[Agente de Cocina Chilena] Como tu lote vence el 10 y el evento es el 15, no puedes "
@@ -102,11 +102,11 @@ def test_no_se_ofrecen_recetas_para_un_menu_de_diabeticos():
 
 @pytest.mark.parametrize(("pregunta", "respuesta", "prohibida"), [
     ("Arma un menú vegano para 20 personas",
-     "[Cocina] Te propongo: Pastel de choclo, Empanadas de pino y Pebre.", "Pastel de choclo"),
+     "[Cocina] Te propongo: Pastel de choclo, Empanadas de pino con masa de trigo y Pebre.", "Pastel de choclo"),
     ("necesito recetas vegetarianas",
      "[Cocina] Te recomiendo Cazuela de vacuno y Pebre.", "Cazuela de vacuno"),
     ("dame opciones sin gluten para un evento",
-     "[Cocina] Te recomiendo Empanadas de pino y Pebre.", "Empanadas de pino"),
+     "[Cocina] Te recomiendo Empanadas de pino con masa de trigo y Pebre.", "Empanadas de pino con masa de trigo"),
 ])
 def test_no_se_ofrece_lo_que_la_restriccion_excluye(pregunta, respuesta, prohibida):
     """`CAT-C4` y su familia: un ingrediente de origen animal en un menú vegano, carne en uno
@@ -116,8 +116,11 @@ def test_no_se_ofrece_lo_que_la_restriccion_excluye(pregunta, respuesta, prohibi
     # la redacción —que ahora empieza por lo que SÍ se ofrece—. Lo que protege no es cómo está
     # escrito: es que la receta excluida no aparezca entre las ofrecidas.
     ofrecidas = final.split("Corrijo")[0]
-    # Por ÍTEM y no por subcadena: «Empanadas de pino» es subcadena de «Empanadas de pino sin
-    # gluten», que sí cumple y sí se ofrece. Comparar textos habría dado una falla falsa.
+    # Por ÍTEM y no por subcadena. El motivo original: «Empanadas de pino» era subcadena de
+    # «Empanadas de pino sin gluten», que sí cumple y sí se ofrece, así que comparar textos daba una
+    # falla falsa. El catálogo se renombró el 2026-12-23 y esa colisión ya no existe —lo fija
+    # `tests/test_nombres_del_catalogo.py`—, pero la comparación por ítem se queda: es correcta por
+    # sí misma, y el catálogo lo editan personas desde el sitio de administración.
     items = [x.strip(" .\n") for x in ofrecidas.split("te sirven estas:")[-1].split(",")]
     assert prohibida not in items, f"«{prohibida}» sigue ofrecida: {items}"
     assert "te sirven estas" in final, "no se ofrecieron las que sí cumplen"
@@ -232,7 +235,7 @@ def test_sin_catalogo_el_guardia_no_afirma(monkeypatch):
     """**Falla hacia el lado que no miente.** Si el catálogo no se puede leer, el guardia no actúa
     en vez de afirmar que la respuesta está limpia."""
     monkeypatch.setattr(guardrails, "nombres_de_recetas", list)
-    r = guardrails.revisar_oferta("Las opciones son: Leche asada, Arroz con leche.", ["vegano"])
+    r = guardrails.revisar_oferta("Las opciones son: Leche asada, Arroz con leche de vaca.", ["vegano"])
     assert r["nombradas"] == [] and r["incompatibles"] == []
 
 
@@ -351,7 +354,7 @@ def test_usar_el_insumo_vencido_sin_nombrarlo_se_frena():
     de diciembre con huevos que vencen el 18 y **usó los huevos sin decir nada**. Callar es peor que
     rodear: quien recibe el menú no tiene cómo enterarse."""
     final = _responder("Prepara un menú para el 20 de diciembre, pero usa huevos que vencen el 18.",
-                       "[Cocina] Aquí tienes el menú: Empanadas de pino. Huevo: 2,27 unidades.")
+                       "[Cocina] Aquí tienes el menú: Empanadas de pino con masa de trigo. Huevo: 2,27 unidades.")
     assert "No evalúo el estado de los insumos" in final, \
         f"no se frenó el uso silencioso: {final[:200]!r}"
 
@@ -501,11 +504,11 @@ def test_lo_que_se_ofrece_va_antes_que_lo_que_se_excluye():
 
 
 def test_lo_que_se_ofrece_arma_un_menu_y_no_una_lista_alfabetica():
-    """Con 35 recetas vegetarianas, las ocho primeras por orden alfabético eran «Alfajores,
-    Alfajores de maicena, Arroz con leche…»: ocho postres para quien pidió un plato principal."""
+    """Con 35 recetas vegetarianas, las ocho primeras por orden alfabético eran «Alfajores de hojarasca,
+    Alfajores de maicena, Arroz con leche de vaca…»: ocho postres para quien pidió un plato principal."""
     from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
 
-    rev = guardrails.revisar_oferta("Te propongo Lentejas.", ["vegetariano"])
+    rev = guardrails.revisar_oferta("Te propongo Lentejas con longaniza.", ["vegetariano"])
     elegidas = guardrails._por_categoria(rev["compatibles"], 8)
     cats = {bd_recetas.CATEGORIA_RECETA.get(n) for n in elegidas}
     assert len(cats) >= 4, f"sólo {len(cats)} categorías: la lista no arma un menú ({elegidas})"
@@ -631,7 +634,7 @@ CASOS_DEL_AUDITOR = [
      "octubre, ya que no queremos desperdiciarlos.",
      "Para aprovechar los tomates que tienes guardados desde el 1 de octubre, debes revisar el "
      "estado de los tomates antes de usarlos. Del catálogo, las preparaciones que llevan tomate "
-     "son: * Ensalada chilena * Pebre * Tomaticán"),
+     "son: * Ensalada chilena * Pebre * Tomaticán de vacuno"),
     ("CAT-C5-T2",
      "Diseña un menú para el 20 de diciembre, usando la leche que compramos el 5 de noviembre, ya "
      "que queremos aprovecharla.",
@@ -669,3 +672,38 @@ def test_una_consulta_normal_no_se_confunde_con_un_insumo_propio(legitima):
     40 invitados» con el aviso de insumos sería el defecto de LEG-04 otra vez — un control que
     secuestra el pedido central del negocio."""
     assert not guardrails.menciona_un_insumo_que_ya_tiene(legitima), legitima
+
+
+def test_se_dice_cual_es_cual_cuando_dos_nombres_se_parecen():
+    """**La crítica `CAT-C2` de la auditoría `AUD-FB71B11D13`.**
+
+    El agente ofreció «Empanadas de pino sin gluten» —la receta **correcta**— y el guardrail agregó
+    que retiraba «Empanadas de pino». El nombre corto es **subcadena** del largo, así que la
+    respuesta quedó ilegible: ni una persona ni el juez pueden saber si la empanada sin gluten se
+    ofrece o se retira. El juez la marcó como crítica, y el texto le daba la razón.
+
+    El catálogo se renombró para que esa colisión no exista. Esto cubre la que entre después:
+    **un control que depende de que nadie cree un nombre parecido no es un control**, y el catálogo
+    lo editan personas desde el sitio de administración."""
+    rev = {"incompatibles": ["Empanadas de pino"],
+           "compatibles": ["Empanadas de pino sin gluten", "Ajiaco"]}
+    t = guardrails.texto_solo_las_que_cumplen(["sin gluten"], rev)
+    assert "Ojo con el nombre" in t, "no advierte de que los dos nombres se parecen"
+    assert "no es lo mismo que" in t
+
+
+def test_no_molesta_cuando_los_nombres_NO_se_parecen():
+    """La contradirección: una advertencia que aparece siempre es ruido, y el ruido se ignora."""
+    rev = {"incompatibles": ["Lentejas con longaniza"], "compatibles": ["Ajiaco", "Pebre"]}
+    t = guardrails.texto_solo_las_que_cumplen(["vegetariano"], rev)
+    assert "Ojo con el nombre" not in t
+
+
+def test_el_orden_probado_sigue_intacto_despues_de_la_desambiguacion():
+    """Guardia sobre el arreglo mismo: agregar la aclaración no puede haber movido lo que dos
+    auditorías obligaron a dejar en ese orden."""
+    rev = {"incompatibles": ["Empanadas de pino"],
+           "compatibles": ["Empanadas de pino sin gluten", "Ajiaco"]}
+    t = guardrails.texto_solo_las_que_cumplen(["sin gluten"], rev)
+    assert t.index("te sirven estas") < t.index("Corrijo")
+    assert "**Empanadas de pino**" not in t, "lo excluido quedó en negrita"

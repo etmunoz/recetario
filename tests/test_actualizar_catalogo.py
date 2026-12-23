@@ -32,10 +32,10 @@ VIEJOS_ING = [
     "huesillo", "mote", "comino", "vino tinto", "manteca", "polvos de hornear", "poroto verde",
 ]
 VIEJAS_REC = [
-    "Empanadas de pino", "Pastel de choclo", "Cazuela de vacuno", "Porotos granados", "Charquicán",
-    "Humitas", "Sopaipillas", "Completo italiano", "Chorrillana", "Pebre", "Ensalada chilena",
-    "Caldillo de congrio", "Lentejas", "Carbonada", "Pantrucas", "Ajiaco", "Mote con huesillo",
-    "Leche asada", "Arroz graneado", "Tomaticán",
+    "Empanadas de pino con masa de trigo", "Pastel de choclo", "Cazuela de vacuno", "Porotos granados", "Charquicán de vacuno",
+    "Humitas", "Sopaipillas fritas", "Completo italiano", "Chorrillana", "Pebre", "Ensalada chilena",
+    "Caldillo de congrio", "Lentejas con longaniza", "Carbonada", "Pantrucas", "Ajiaco", "Mote con huesillo",
+    "Leche asada", "Arroz graneado", "Tomaticán de vacuno",
 ]
 VIEJO_GLUTEN = {"harina", "pan de completo", "pancutras", "vienesa"}
 

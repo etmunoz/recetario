@@ -206,7 +206,7 @@ crítico que el auditor busca.
 > - **E4 ✅** — `ingrediente_sinonimos` con **82 nombres** comerciales y regionales (salchicha→vienesa,
 >   frijoles→porotos, manjar→leche condensada, cubito de caldo→caldo de verduras…), más **resiliencia
 >   a cómo escribe la gente**: «Charquican» sin tilde, en mayúsculas o con una letra cambiada resuelve
->   a «Charquicán». En ingredientes **no** hay coincidencia por parecido, a propósito: resolver mal un
+>   a «Charquicán de vacuno». En ingredientes **no** hay coincidencia por parecido, a propósito: resolver mal un
 >   plato devuelve el plato equivocado, resolver mal un ingrediente devuelve una afirmación equivocada
 >   sobre un alérgeno.
 >

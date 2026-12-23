@@ -66,7 +66,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Agregar la mantequilla y batir hasta que el puré quede liso.",
         "Ajustar la sal antes de servir.",
     ),
-    "Sopaipillas": (
+    "Sopaipillas fritas": (
         "Cocer el zapallo hasta que esté blando, molerlo en puré y dejarlo entibiar.",
         "Mezclar la harina con los polvos de hornear.",
         "Unir el zapallo con la harina y la manteca derretida, y amasar hasta obtener una masa suave.",
@@ -106,7 +106,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Cerrar doblando el borde y sellándolo con los dedos.",
         "Hornear hasta que la masa quede dorada.",
     ),
-    "Empanadas de pino": (
+    "Empanadas de pino con masa de trigo": (
         "Picar la cebolla en cubos pequeños.",
         "Calentar el aceite y cocinar la cebolla a fuego suave hasta que quede transparente.",
         "Agregar la carne molida y cocinarla hasta que cambie de color y suelte su jugo.",
@@ -315,7 +315,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Cocer el arroz aparte y ponerlo en el plato al servir.",
         "Picar el cilantro y repartirlo por encima.",
     ),
-    "Charquicán": (
+    "Charquicán de vacuno": (
         "Cortar la posta de vacuno en cubos pequeños y dorarla.",
         "Agregar la cebolla picada y cocinarla hasta que quede transparente.",
         "Incorporar la papa y el zapallo en cubos.",
@@ -324,7 +324,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Moler la mezcla con la cuchara, dejando trozos a la vista.",
         "Freír los huevos aparte y servir uno sobre cada plato.",
     ),
-    "Charquicán de cochayuyo": (
+    "Charquicán de cochayuyo (sin carne)": (
         "Remojar el cochayuyo hasta que se hidrate, enjuagarlo y picarlo.",
         "Sofreír la cebolla picada y el ajo en el aceite.",
         "Condimentar con el merkén.",
@@ -384,7 +384,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Armar cada humita sobre dos hojas cruzadas, doblar y amarrar con una tira de hoja.",
         "Cocerlas en agua hirviendo hasta que la pasta esté firme.",
     ),
-    "Lentejas": (
+    "Lentejas con longaniza": (
         "Revisar las lentejas y remojarlas si lo necesitan.",
         "Picar la cebolla y la zanahoria en cubos pequeños.",
         "Cortar la longaniza en rodajas y dorarla en la olla, para que suelte su grasa.",
@@ -530,7 +530,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Moler la palta hasta dejarla cremosa.",
         "Armar con el arrollado, el tomate, la palta y la mayonesa.",
     ),
-    "Tomaticán": (
+    "Tomaticán de vacuno": (
         "Cortar la posta de vacuno en cubos pequeños y dorarla.",
         "Agregar la cebolla picada y cocinarla hasta que quede transparente.",
         "Incorporar el tomate pelado y picado, y cocinar hasta que se deshaga.",
@@ -578,7 +578,7 @@ PASOS: dict[str, tuple[str, ...]] = {
     ),
 
     # ── postres ─────────────────────────────────────────────────────────────────────────────────
-    "Alfajores": (
+    "Alfajores de hojarasca": (
         "Ablandar la mantequilla a temperatura ambiente.",
         "Batirla hasta que quede cremosa e incorporar los huevos de a uno.",
         "Agregar la harina y unir sin amasar de más.",
@@ -599,7 +599,7 @@ PASOS: dict[str, tuple[str, ...]] = {
         "Enfriar por completo y unir de a dos con el manjar.",
         "Pasar el borde por el coco rallado.",
     ),
-    "Arroz con leche": (
+    "Arroz con leche de vaca": (
         "Enjuagar el arroz y precocerlo en agua hasta que empiece a ablandarse.",
         "Escurrirlo e incorporarlo a la leche caliente.",
         "Agregar la canela.",
@@ -714,7 +714,7 @@ PASOS: dict[str, tuple[str, ...]] = {
     ),
 
     # ── salsas ──────────────────────────────────────────────────────────────────────────────────
-    "Chancho en piedra": (
+    "Chancho en piedra (salsa de tomate, sin carne)": (
         "Pelar los tomates: marcarlos con una cruz y pasarlos por agua hirviendo.",
         "Moler el ajo con la sal hasta formar una pasta.",
         "Agregar el ají verde sin semillas y molerlo.",

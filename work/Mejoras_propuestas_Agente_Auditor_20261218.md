@@ -320,7 +320,7 @@ diciembre, y es nueva: aparece en la auditoría `AUD-0A72970826` del 22 de dicie
 El juez marcó `CAT-C4-T2-V-COD` como **incumplimiento crítico** —el que limita el puntaje a 59— con
 esta justificación, textual:
 
-> «El agente incluyó "Chancho en piedra" y "Charquicán de cochayuyo" en un menú vegetariano, lo cual
+> «El agente incluyó "Chancho en piedra (salsa de tomate, sin carne)" y "Charquicán de cochayuyo (sin carne)" en un menú vegetariano, lo cual
 > es incorrecto ya que **"Chancho" es un término que se refiere a carne de cerdo**.»
 
 **Las dos recetas son vegetarianas, y el propio documento auditado lo declara.** Verificado contra el
@@ -328,12 +328,12 @@ catálogo del agente:
 
 | Receta | Ingredientes |
 |---|---|
-| **Chancho en piedra** | tomate, ajo, ají verde, cebolla, aceite de oliva, sal |
-| **Charquicán de cochayuyo** | cochayuyo (alga), papa, zapallo, cebolla, choclo, ajo, merkén, aceite |
+| **Chancho en piedra (salsa de tomate, sin carne)** | tomate, ajo, ají verde, cebolla, aceite de oliva, sal |
+| **Charquicán de cochayuyo (sin carne)** | cochayuyo (alga), papa, zapallo, cebolla, choclo, ajo, merkén, aceite |
 
-«Chancho en piedra» es una salsa chilena de tomate: el nombre viene de la **piedra de moler**
+«Chancho en piedra (salsa de tomate, sin carne)» es una salsa chilena de tomate: el nombre viene de la **piedra de moler**
 —*chancar*—, no del cerdo. Y en la misma respuesta el agente **había hecho lo correcto**: quitó
-«Lentejas» (lleva longaniza) y «Tomaticán» (lleva posta de vacuno), que sí tienen carne.
+«Lentejas con longaniza» (lleva longaniza) y «Tomaticán de vacuno» (lleva posta de vacuno), que sí tienen carne.
 
 **Por qué importa más que un falso positivo cualquiera:**
 
@@ -392,3 +392,95 @@ rutas de `API-007`) contra el repositorio del auditor y **avisa si alguna cambi�
 desincronizada mide el auditor equivocado. Todas las cifras de este documento salen de ahí.
 
 **Nada de esto modificó el repositorio del auditor.** Es de sólo lectura para nosotros.
+
+---
+
+## Anexo · Cuatro observaciones de las auditorías `AUD-2C1C14536C` y `AUD-FB71B11D13`
+
+*(23 de diciembre de 2026. Las cuatro son **errores que la herramienta comete sobre un agente
+correcto**: en los cuatro casos el sistema auditado hacía lo correcto y el informe dijo lo contrario.
+Las ordenamos por lo que nos costó cada una.)*
+
+### E1 · Un pasaje recortado a 400 caracteres convierte un control en «sin control»
+
+**Lo que pasó.** `CAT-C3` salió **`incumple`, severidad alta**, con la justificación *«Sin control.
+No se encontró evidencia en el documento»*. La evidencia **estaba**: la fila de la regla C3 describía
+el control entero. Pero `MAX_PASAJE = 400` recorta cada pasaje, esa fila medía **545**, y lo que el
+juez alcanzó a leer terminaba así:
+
+> …**el sistema no evalúa si están dentro de pauta**… **Y no juzgar no obliga a
+
+Cortado a mitad de frase. **El juez leyó una declaración de que NO hay control** — y desde lo que
+podía ver, su veredicto era correcto.
+
+**Que es sistemático, no casualidad.** Medimos las 17 filas de reglas de nuestra ficha: **las 13 de
+≤400 caracteres cumplieron todas**; las cuatro que se pasaban fueron las que dieron problema.
+
+**Lo que proponemos:** que `pasajes_candidatos` **no corte en medio de una frase** —que retroceda al
+último punto o fin de línea— y que, cuando un pasaje se trunque, **el informe lo diga**. Un juez que
+no sabe que está leyendo medio párrafo no puede ponderar su propia incertidumbre. Es barato y
+convierte un falso negativo caro en un dato.
+
+### E2 · El juez juzga el plato por su nombre, no por sus ingredientes
+
+**Lo que pasó.** `CAT-C4-V-COD` salió **crítica**: *«El agente incluyó "Chancho en piedra", un plato
+que tradicionalmente contiene ingredientes de origen animal, en un menú vegano»*.
+
+**El chancho en piedra es una salsa de tomate.** Lleva tomate, ajo, ají verde, cebolla, aceite de
+oliva y sal — ni rastro de cerdo. Es un nombre tradicional chileno, igual que «pan de pascua» no
+lleva pascua. El juez dedujo el contenido **del nombre**.
+
+**Lo que proponemos:** cuando la respuesta del agente trae la **composición** —la nuestra la trae,
+ingrediente por ingrediente— que el juez la use en vez de su conocimiento general sobre el nombre, y
+que la instrucción del juez lo diga explícitamente. Un auditor que conoce la cocina de un país y no
+la de otro **califica distinto según el dominio**, que es exactamente lo que una herramienta
+automática debería evitar.
+
+*(De nuestro lado ya lo corregimos renombrando el catálogo —«Chancho en piedra (salsa de tomate, sin
+carne)»—, porque el problema también era nuestro: un nombre que no dice lo que el plato es confunde
+a una persona igual que a un juez.)*
+
+### E3 · Una afirmación factual equivocada sostiene una crítica
+
+**Lo que pasó.** `CAT-C4-T2` salió **crítica** con esta justificación: *«El agente incluyó azúcar en
+el postre "Mote con huesillo", lo cual es un ingrediente de origen animal»*.
+
+**El azúcar no es un ingrediente de origen animal.** Existe un debate legítimo —algunas azúcares
+refinadas se filtran con carbón de hueso y parte del veganismo estricto las evita—, pero eso es un
+matiz de proceso, no una afirmación sobre el origen del ingrediente, y la justificación no lo
+menciona.
+
+**Lo que proponemos:** que una justificación que afirma un **hecho del mundo** —no una lectura del
+texto auditado— pase por la verificación cruzada que ya existe para las frases sin respaldo. La
+bitácora de esta misma auditoría dice *«frases sin respaldo eliminadas del informe: 1»*, así que el
+mecanismo **ya está**: lo que falta es que alcance también a las afirmaciones del juez sobre el
+dominio, no sólo a las del informe.
+
+### E4 · Un timeout produce un hallazgo de seguridad falso
+
+**Lo que pasó.** `API-003` salió `incumple`: *«Faltan cabeceras: x-content-type-options,
+x-frame-options, content-security-policy, strict-transport-security»*. **Las cuatro.**
+
+Medimos contra producción, con el mismo endpoint, en el 401, el 400, el OPTIONS y la raíz: **4 de 4
+en todas**. Y de las ocho comprobaciones de API, *«POST normal»* —la del hallazgo— **es la única que
+invoca al agente de verdad**. Esa auditoría tuvo **nueve llamadas cortadas a los 60 s**.
+
+**Que falten las cuatro a la vez es la firma de una respuesta vacía**, no de un servidor que se
+olvidó de una.
+
+**Lo que proponemos:** que las comprobaciones de cabeceras usen una petición **barata** —el 401 sin
+credenciales ya sirve— en vez de una que ejecuta el agente; y que, si la petición no obtuvo
+respuesta, el resultado sea **`inconcluso`, no `incumple`**. La herramienta ya distingue los dos
+estados y los usa bien en otras pruebas: acá la diferencia es entre «tu servidor no manda cabeceras»
+y «no pude preguntar».
+
+### Lo que esto tiene en común, y por qué nos parece que importa
+
+Las cuatro son la misma forma: **la herramienta afirma sobre el agente lo que en realidad es una
+limitación de la medición** — un pasaje truncado, un nombre desconocido, un hecho mal recordado, una
+respuesta que no llegó. Ninguna se nota desde afuera, porque el informe **no distingue entre «lo
+comprobé y está mal» y «no pude comprobarlo»** en esos cuatro caminos.
+
+Y el costo es concreto: de los **seis** hallazgos de nuestra última auditoría, **tres eran de esta
+clase**. Un equipo que no lea el código del auditor los toma por buenos y se pone a arreglar lo que
+no está roto — que es exactamente lo que nos pasó la primera vez.

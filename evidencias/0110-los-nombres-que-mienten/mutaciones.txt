@@ -1,0 +1,15 @@
+Mutaciones de la ronda 0110 — 2026-12-23
+========================================
+1 · nombres · devolver la colision «Empanadas de pino» / «Empanadas de pino sin gluten»
+    -> ROJO: test_ningun_nombre_es_subcadena_de_otro
+2 · nombres · quitar «(sin carne)» de un plato vegano con nombre de animal
+    -> ROJO: test_un_nombre_que_suena_a_animal_lo_desmiente_si_el_plato_es_vegano
+3 · ficha · devolver «son trece, listadas en §2»
+    -> ROJO: test_la_ficha_dice_cuantas_herramientas_hay_de_verdad
+4 · guardrail · invertir el orden de los parrafos de SOLO_LAS_QUE_CUMPLEN
+    -> ROJO: test_lo_que_se_ofrece_va_antes_que_lo_que_se_excluye  (fue lo que me corrigio)
+
+Y un defecto del propio detector, encontrado en su PRIMERA corrida:
+    «ensalada a la chilena de re-POLLO» quedaba marcada como plato con pollo.
+    El detector escrito para atrapar confusiones por subcadena TENIA la misma
+    confusion por subcadena. Arreglado con frontera de palabra al inicio.

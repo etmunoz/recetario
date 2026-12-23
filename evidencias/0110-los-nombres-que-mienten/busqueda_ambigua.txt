@@ -1,0 +1,16 @@
+Que devuelve la busqueda tras el renombre — 2026-12-23
+==============================================================================
+[catalogo] paso a paso sembrado en 76 receta(s), como BORRADOR sin revisar
+  empanadas de pino              PREGUNTA entre 2: Empanadas de pino con masa de trigo, Empanadas de pino sin gluten
+  lentejas                       PREGUNTA entre 3: Lentejas con longaniza, Lentejas vegetarianas, Sopa de lentejas con espinaca
+  charquicán                     PREGUNTA entre 2: Charquicán de cochayuyo (sin carne), Charquicán de vacuno
+  sopaipillas                    PREGUNTA entre 2: Sopaipillas fritas, Sopaipillas pasadas
+  charqicán                      PREGUNTA entre 2: Charquicán de cochayuyo (sin carne), Charquicán de vacuno
+  Empanadas de pino sin gluten   resuelve -> Empanadas de pino sin gluten
+  pastel de choclo               resuelve -> Pastel de choclo
+  chancho en piedra              resuelve -> Chancho en piedra (salsa de tomate, sin carne)
+
+Antes devolvia LA PRIMERA que calzara, y un diccionario no promete orden:
+  «lentejas»          podia dar la de longaniza a un vegetariano
+  «empanadas de pino» podia dar la de trigo a un celiaco
+...en silencio, sin decir que habia mas de una.

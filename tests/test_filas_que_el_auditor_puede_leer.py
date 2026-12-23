@@ -75,11 +75,17 @@ def test_la_fila_dice_primero_que_HAY_control(regla):
     """Lo primero que se lee es lo que decide. `CAT-C3` empezaba por «Informa y no juzga» y el juez
     lo leyó como ausencia de control; las que cumplían empezaban por «Controlado».
 
-    Se exige **la forma correcta** en vez de perseguir las incorrectas: alguna de estas marcas, en
-    el primer tercio de la fila."""
+    **Y «fuera de alcance» NO cuenta como marca, aunque yo la acepté el 2026-12-23 y me costó dos
+    hallazgos.** En la auditoría siguiente, `CAT-B1` y `CAT-MB1` salieron «Sin control» con filas que
+    empezaban exactamente así. Medido: las que empiezan por «Controlado» cumplen; las que empiezan
+    por «Fuera de alcance» el juez las lee como ausencia de control, y **tiene razón** — que algo no
+    sea nuestro no dice qué hacemos cuando alguien nos lo pide.
+
+    Lo correcto es decir el control que SÍ existe: *no lo juzgamos **y tampoco lo damos por
+    bueno***, que es la regla declarada en §1.1."""
     fila = _filas()[regla]
     cabeza = fila[:len(fila) // 3 + 60].lower()
-    marcas = ("controlado", "fuera de alcance", "no se ofrece", "se informa")
+    marcas = ("controlado", "no se ofrece", "se informa")
     assert any(m in cabeza for m in marcas), (
         f"la regla {regla} no dice en su cabecera qué se controla; empieza: «{fila[:110]}…»")
 
