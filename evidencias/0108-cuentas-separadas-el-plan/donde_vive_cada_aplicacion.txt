@@ -1,0 +1,10 @@
+Dónde vive cada aplicación — medido el 2026-12-23:
+/var/www/clients/client1/web6/home/etmkuseretmk2/agente2
+/var/www/clients/client1/web6/home/etmkuseretmk2/ia_vetdesk_back
+/var/www/clients/client1/web6/home/etmkuseretmk2/recetario
+
+Sitios que ISPConfig ya creó, cada uno con su cuenta:
+   23 sitios
+
+Rutas absolutas DENTRO del venv (por eso no se mueve, se recrea):
+#!/var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python
