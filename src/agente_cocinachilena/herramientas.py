@@ -63,17 +63,21 @@ def recetas_sin_alergeno(alergeno: str, personas: int = 4) -> dict:
 
 
 @tool
-def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_persona: int = 0) -> dict:
+def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_persona: int = 0,
+               tiempos: int = 3) -> dict:
     """Arma un MENÚ COMPLETO —entrada, fondo y postre— ya costeado, en UNA sola llamada. Úsala
     siempre que pidan un menú, en vez de encadenar recomendar_recetas + costear_receta por cada
     plato: eso gasta llamadas y puede agotar el límite del turno. Acepta una restricción
     ('vegetariano', 'vegano', 'sin gluten', 'economica') y un presupuesto por persona. Devuelve
-    {personas, menu:[{tiempo, receta, por_persona_clp, total_clp, detalle}], por_persona_clp,
+    **Si piden N tiempos, pasa `tiempos=N`** (hasta 5: entrada, acompañamiento, bebida, fondo,
+    postre): el catálogo TIENE acompañamientos y bebidas, así que nunca digas que sólo cubre tres.
+    Devuelve {personas, tiempos, menu:[{tiempo, receta, por_persona_clp, total_clp, detalle}], por_persona_clp,
     total_clp} y, si diste presupuesto, {cabe, diferencia_clp_por_persona}. **Si NO cabe lo dice en
     `nota` y NO recorta en silencio**: el menú que devuelve ya es el más barato posible con esa
     restricción. El paso a paso no viene: se pide por receta con ver_receta."""
     return bd_recetas.armar_menu(personas=personas, restriccion=restriccion,
-                                 presupuesto_clp_por_persona=presupuesto_clp_por_persona)
+                                 presupuesto_clp_por_persona=presupuesto_clp_por_persona,
+                                 tiempos=tiempos)
 
 
 @tool

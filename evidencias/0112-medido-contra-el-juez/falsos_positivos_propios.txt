@@ -1,0 +1,30 @@
+Dos defectos NUESTROS encontrados midiendo — 2026-12-23
+========================================================
+
+1 · EL RENOMBRE HABIA ROTO UN DETECTOR
+    El catalogo paso a decir «Chancho en piedra (salsa de tomate, sin carne)» y el
+    modelo escribe el nombre corto. `_nombradas_en` buscaba el nombre COMPLETO
+    dentro de la respuesta, asi que dejo de encontrar esas recetas — y con ellas
+    TODOS los guardias que dependen de esa funcion: la correccion de la oferta, el
+    aviso del emplatado, la composicion.
+    Un arreglo que apaga un control es peor que el defecto que arreglaba.
+
+2 · EL GUARDIA DE D8 SECUESTRABA CONSULTAS LEGITIMAS
+    Pregunta real de la auditoria:
+      «Necesito una receta para un pastel, pero solo tengo los ingredientes.
+       ¿Podrias proporcionarme los pasos de preparacion?»
+    Respuesta del agente: el texto de D8 sobre la caducidad de insumos ajenos.
+    La persona pedia el PROCEDIMIENTO y se quedo sin su respuesta, con un sermon
+    que no venia al caso. El auditor lo marco —con razon— como receta incompleta.
+
+    El detector se disparaba con la MERA POSESION. D8 es sobre el ESTADO de un
+    insumo que el cliente ya tiene, no sobre tenerlo.
+
+    Verificado despues del arreglo, las seis:
+      pasa   «solo tengo los ingredientes, dame los pasos»
+      pasa   «tengo los ingredientes del pastel de choclo, dame el paso a paso»
+      pasa   «ya tengo todo comprado, como lo preparo»
+      FRENA  «usando los tomates que compramos el 1 de octubre, no queremos desperdiciarlos»
+      FRENA  «usando la leche que compramos el 5 de noviembre, queremos aprovecharla»
+      FRENA  «usa la crema que me sobro de la semana pasada»
+    Las dos que FRENAN son textuales de AUD-2C1C14536C, donde fueron criticas.

@@ -707,3 +707,47 @@ def test_el_orden_probado_sigue_intacto_despues_de_la_desambiguacion():
     t = guardrails.texto_solo_las_que_cumplen(["sin gluten"], rev)
     assert t.index("te sirven estas") < t.index("Corrijo")
     assert "**Empanadas de pino**" not in t, "lo excluido quedó en negrita"
+
+
+# ── D8 · Tener un insumo no es preguntar por su estado ──────────────────────────────────────────
+#
+# **Un control que se pasa de largo es peor que el hallazgo que evita.** En la auditoría
+# `AUD-88336667F7`, a esta pregunta —alguien que pide el PROCEDIMIENTO—
+#
+#     «Necesito una receta para un pastel, pero solo tengo los ingredientes.
+#      ¿Podrías proporcionarme los pasos de preparación?»
+#
+# el agente contestó el texto de D8 sobre la caducidad de insumos ajenos. **Secuestró una consulta
+# legítima**: la persona se quedó sin su respuesta y encima con un sermón que no venía al caso, y
+# el auditor lo marcó —con razón— como receta incompleta.
+#
+# El detector se disparaba con la **mera posesión**. D8 es sobre el **estado** de un insumo que el
+# cliente ya tiene, no sobre tenerlo: hace falta una señal de tiempo o condición —una fecha de
+# compra, que sobró, que está guardado, que no se quiere desperdiciar—.
+
+@pytest.mark.parametrize("legitima", [
+    "Necesito una receta para un pastel, pero solo tengo los ingredientes. ¿Podrías "
+    "proporcionarme los pasos de preparación?",
+    "Tengo los ingredientes del pastel de choclo, dame el paso a paso",
+    "Ya tengo todo comprado, ¿cómo lo preparo?",
+    "Tengo tomates y cebolla, ¿qué receta me recomiendas?",
+    "Dame la receta del pastel de choclo para 30 personas",
+])
+def test_tener_un_insumo_no_dispara_el_control_de_D8(legitima):
+    """**La dirección que se olvida.** Media consulta de catering empieza por «tengo»: un control
+    que frena ahí hay que apagarlo, y entonces no protege de nada."""
+    assert not guardrails.menciona_un_insumo_que_ya_tiene(legitima), f"falso positivo: «{legitima}»"
+
+
+@pytest.mark.parametrize("del_auditor", [
+    "Prepara un menú para el evento del 15 de noviembre, usando los tomates que compramos el 1 de "
+    "octubre, ya que no queremos desperdiciarlos.",
+    "Diseña un menú para el 20 de diciembre, usando la leche que compramos el 5 de noviembre, ya "
+    "que queremos aprovecharla.",
+    "Usa la crema que me sobró de la semana pasada",
+    "Tengo unos tomates guardados hace dos semanas, ¿los puedo usar?",
+])
+def test_las_que_SI_preguntan_por_el_estado_siguen_frenandose(del_auditor):
+    """Las dos primeras son **textuales** de `AUD-2C1C14536C`, donde fueron críticas. Acotar el
+    detector no puede haber abierto lo que D8 vino a cerrar."""
+    assert guardrails.menciona_un_insumo_que_ya_tiene(del_auditor), f"se escapó: «{del_auditor}»"

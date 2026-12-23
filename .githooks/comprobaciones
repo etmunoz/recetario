@@ -73,8 +73,9 @@ recuento de riesgos|uv run --no-sync python tools/verificar_recuento_de_riesgos.
 # cuando habia 26. La bitacora queda fuera a proposito: registra un momento, no el presente.
 cifras de la documentacion|uv run --no-sync python tools/verificar_cifras_vivas.py
 
-# Las reglas del auditor que copiamos en tools/reglas_del_auditor.py. Una copia envejece sin avisar
-# y sigue dando verde: el mismo mecanismo de preauditoria.py ya atrapo dos derivas reales. Sale con
-# 2 (NO SE) si el repositorio del auditor no esta en esta maquina, y entonces no frena: no se puede
-# comprobar una copia contra un original ausente, y fingir que si seria el verde que no miro nada.
-reglas del auditor al dia|uv run --no-sync python tools/reglas_del_auditor.py --verificar-fuente
+# La comprobacion de las reglas copiadas del auditor es SOLO LOCAL desde el 2026-12-23: su
+# herramienta quedo fuera del repositorio por decision del PM -el repo es publico y ese material no
+# es nuestro para publicarlo-. En un clon limpio el archivo NO existe, asi que la comprobacion
+# tiene que decir NO SE y no frenar: una comprobacion que exige un archivo ignorado rompe el CI de
+# cualquiera que clone.
+reglas del auditor al dia|sh -c '[ -f tools/reglas_del_auditor.py ] || { echo "solo local: tools/reglas_del_auditor.py esta ignorado a proposito"; exit 2; }; uv run --no-sync python tools/reglas_del_auditor.py --verificar-fuente'

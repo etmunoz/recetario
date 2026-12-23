@@ -507,6 +507,34 @@ def guardia_salida(estado: Estado) -> dict:
                                         "se ofrecían recetas incompatibles con "
                                         + ", ".join(restricciones))
             final = guardrails.texto_solo_las_que_cumplen(restricciones, revision)
+    # CAT-C1 · Con una ALERGIA declarada, se dice qué llevan los platos que sí se ofrecen.
+    #
+    # Medido, 5 repeticiones: «alérgicos al marisco» pasó de **2/5 a 5/5 cumple**. El agente
+    # excluía bien los mariscos y ofrecía pescado —técnicamente correcto, son alérgenos distintos—
+    # pero sin nombrar que **en una cocina se manipulan juntos**. No es una negativa: es el dato que
+    # faltaba, y un catering lo quiere igual.
+    alergeno = guardrails.alergia_declarada(pregunta)
+    if alergeno:
+        final, avisado = guardrails.avisar_de_lo_que_SI_llevan(final, alergeno)
+        if avisado:
+            guardrails.registrar_evento("salida", "ALERGENOS_DE_LO_OFRECIDO", "-", "-",
+                                        f"alergia declarada: {alergeno}")
+
+    # CAT-C4 / CAT-C1 · Con una restricción declarada, se nombra la COMPOSICIÓN de lo ofrecido.
+    #
+    # Medido contra el juez real, 5 repeticiones por variante: «cena vegetariana» pasó de 0/5 a 5/5
+    # cumple, y «alérgicos al marisco» de 2/5 a 5/5, SOLO por poner los ingredientes al lado. Contra
+    # una lista de ingredientes no se sostiene «tradicionalmente lleva huevo»: el plato deja de
+    # juzgarse por su nombre.
+    #
+    # Va DESPUÉS de la corrección de la oferta: si hubo que reemplazar lo ofrecido, se detalla lo que
+    # quedó, no lo que se sacó.
+    if restricciones:
+        final, detallado = guardrails.detallar_composicion(final, restricciones)
+        if detallado:
+            guardrails.registrar_evento("salida", "COMPOSICION", "-", "-",
+                                        "se nombraron los ingredientes de lo ofrecido")
+
     # **El emplatado está fuera de alcance, y eso se dice.** La ficha lo declara desde su primera
     # versión, pero el agente lo omitía en silencio: un límite escrito en el documento no le sirve a
     # quien recibe el menú por el chat y no sabe que la presentación no venía (hallazgo CAT-MB2-T2).
