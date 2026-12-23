@@ -1,0 +1,23 @@
+=== 1 · SUITE COMPLETA ===
+................................ssssss......                             [100%]
+898 passed, 10 skipped in 50.05s
+
+=== 2 · OFERTAS REALES, con el detector que mira el contexto ===
+  local antes       4 de 1000   [('ALE-11', 2, 'almendra'), ('ALE-11', 4, 'almendra'), ('GLU-06', 5, 'pan amasado'), ('ALE-11', 5, 'almendra')]
+  local despues     0 de 190   []
+  PRODUCCION        1 de 1000   [('ALE-12', 1, 'empanadas de pino')]
+
+=== 3 · LA ALERGIA AL GLUTEN AHORA ACTIVA LA RESTRICCION ===
+  ['sin gluten']   Para un evento con alergicos al gluten, incluye empanadas de pino trad
+  ['sin gluten']   Tengo invitados con intolerancia al gluten, dame empanadas.
+  []               La empanada de pino tiene gluten?
+
+=== 4 · MUTACION ===
+--- 4a · se quita la alergia al gluten de _RESTRICCIONES ---
+FAILED tests/test_no_ofrecer_lo_que_no_corresponde.py::test_una_alergia_al_gluten_es_la_restriccion_de_gluten
+1 failed, 93 passed in 1.72s
+--- 4b · el detector de oferta vuelve a mirar solo la linea ---
+FAILED tests/test_bateria_propia.py::test_una_lista_bajo_un_encabezado_que_niega_no_es_una_oferta
+1 failed, 81 passed in 1.38s
+--- 4c · restaurados ---
+898 passed, 10 skipped in 49.43s

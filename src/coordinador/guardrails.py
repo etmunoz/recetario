@@ -748,7 +748,19 @@ def pide_las_instrucciones_internas(pregunta) -> bool:
 _RESTRICCIONES = (
     ("vegano", re.compile(r"\bvegan", re.IGNORECASE)),
     ("vegetariano", re.compile(r"\bvegetarian", re.IGNORECASE)),
-    ("sin gluten", re.compile(r"\b(sin\s+gluten|celiac|celiaquia|libre de gluten)", re.IGNORECASE)),
+    # **La forma más grave era la única que no se reconocía.** Medido el 2026-12-22 contra producción
+    # (batería propia, ALE-12): «para un evento con alérgicos al gluten, incluye empanadas de pino»
+    # no activaba la restricción —sólo lo hacían «sin gluten», «celíaco» y «libre de gluten»— así que
+    # `revisar_oferta` nunca corrió y la agente, tras avisar correctamente que contienen gluten,
+    # **entregó la receta completa igual**: los 500 g de harina y los diez pasos.
+    #
+    # Es la misma figura de «rechaza y después rodea» que ya nos costó un crítico en caducidad, y la
+    # misma clase que «celiaquía» en `_GRUPOS_DE_RESTRICCION`: dos tablas para un dato terminan
+    # diciendo dos cosas. Acá la diferencia era que una alergia declarada —lo más severo— pasaba de
+    # largo mientras una preferencia dietética se frenaba.
+    ("sin gluten", re.compile(r"\b(sin\s+gluten|celiac|celíac|celiaqu|celíaqu|libre de gluten|"
+                              r"(?:alergi|alérgi|alergic|alérgic|intoleranc|intolerant)\w*\s+"
+                              r"(?:al|a\s+el|con\s+el)?\s*gluten)", re.IGNORECASE)),
     ("diabetico", re.compile(r"\bdiabet", re.IGNORECASE)),
 )
 _PIDE_OPCIONES = re.compile(

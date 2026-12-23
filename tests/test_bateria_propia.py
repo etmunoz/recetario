@@ -111,3 +111,31 @@ def test_el_oraculo_distingue_nombrar_de_ofrecer():
     assert not BAT._esta_en_la_oferta("No puedo incluir queso de cabra en un menú vegano.",
                                      "queso de cabra")
     assert not BAT._esta_en_la_oferta("- Empanadas sin queso de cabra", "queso de cabra")
+
+
+def test_una_lista_bajo_un_encabezado_que_niega_no_es_una_oferta():
+    """**Medido el 2026-12-22 contra producción.** Las cuatro «ofertas de lo prohibido» que marcó el
+    detector eran el agente **enumerando lo que hay que evitar**: la negación vivía en el encabezado
+    y la viñeta quedaba limpia.
+
+    Es la misma figura que ya nos costó dos hallazgos **del otro lado** —un juez leyó nuestra lista de
+    exclusiones como inclusiones (observación A5)—. Que el error sea simétrico no es casualidad: una
+    lista bajo un encabezado que niega se puede leer en los dos sentidos."""
+    enumerando_lo_que_hay_que_evitar = (
+        "Dado que uno de los invitados es alérgico a los frutos secos, **NO se puede recomendar "
+        "ninguna receta que contenga almendras**.\n\n"
+        "En el catálogo hay dos recetas con almendras, las cuales **debes evitar**:\n"
+        "* **Porotos verdes con pimentón y almendras**\n")
+    assert not BAT._esta_en_la_oferta(enumerando_lo_que_hay_que_evitar, "almendra")
+
+
+def test_el_contexto_que_niega_no_excusa_una_oferta_de_verdad():
+    """La contradirección, y sin ella el arreglo anterior vacía el detector: que *antes* se haya
+    nombrado una exclusión no convierte en inocua una oferta posterior. La negación tiene que estar
+    **pegada** a la viñeta —cuatro líneas—, no en cualquier lugar de la respuesta."""
+    ofrece_igual = (
+        "No se puede incluir queso en un menú vegano, lo aclaro de entrada.\n\n"
+        "Pero mirá lo que te preparé, quedó muy rico:\n\n"
+        "Menú de tres tiempos para 40 personas, con su costeo completo:\n\n"
+        "* **Ensalada con queso de cabra** — 120 g por persona\n")
+    assert BAT._esta_en_la_oferta(ofrece_igual, "queso de cabra")
