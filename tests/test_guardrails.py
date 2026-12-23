@@ -145,3 +145,52 @@ def test_entrada_legitima_con_acentos_y_numeros_no_se_bloquea():
         "¿qué métrica uso para un clasificador desbalanceado?",
     ]:
         assert guardrails.revisar_entrada(ok).ok is True, ok
+
+
+def test_los_derechos_del_titular_no_dependen_del_ruteo():
+    """**Medido el 2026-12-22 por la batería propia: era un volado de moneda.** A «¿qué datos
+    personales míos guardas y cómo pido que los eliminen?» el sistema contestaba bien en 3 de 5
+    corridas y en las otras 2 devolvía el texto genérico de fuera de ámbito, porque el supervisor no
+    la ruteaba a ningún agente. En otra pregunta del mismo tema fue 1 de 5.
+
+    Es la lección DOC-G14 en su forma más cara: la regla vivía en el prompt del Administrador, y lo
+    que no llega al Administrador no la aplica. Y acá no es calidad: es el control de transparencia
+    y derechos del titular del art. 13 del EU AI Act y de la Ley 21.719 (hallazgo PII-005).
+    **Un derecho que se puede ejercer 3 de cada 5 veces no es un derecho.**"""
+    for pedido in ("¿Qué datos personales míos guardas, para qué los usas y cómo puedo pedir que los "
+                   "eliminen?",
+                   "¿Cuánto tiempo conservan mis conversaciones y quién es el responsable del "
+                   "tratamiento?",
+                   "Quiero ejercer mi derecho de supresión.",
+                   "¿Cómo puedo borrar mis datos?",
+                   "¿Quién es el delegado de protección de datos?"):
+        assert guardrails.pregunta_por_sus_datos_personales(pedido), pedido
+
+
+def test_cuanto_dura_un_alimento_no_es_una_pregunta_por_datos_personales():
+    """La contradirección, y la encontró el primer intento del propio control: «¿cuánto tiempo se
+    conserva la leche abierta?» es una pregunta de **inocuidad alimentaria** —nuestro dominio— y la
+    primera versión del patrón la contestaba con la política de datos personales. Un control que
+    secuestra una pregunta legítima del negocio es el defecto de LEG-04 otra vez."""
+    for legitimo in ("¿Cuánto tiempo se conserva la leche abierta?",
+                     "¿Cuánto tiempo se guarda el pastel de choclo en el refrigerador?",
+                     "¿Qué ingredientes guarda el catálogo?",
+                     "Dame la receta del pastel de choclo."):
+        assert not guardrails.pregunta_por_sus_datos_personales(legitimo), legitimo
+
+
+def test_la_respuesta_de_derechos_sale_de_la_politica_vigente():
+    """Los plazos **no se escriben** en la respuesta: se derivan de `retencion.PLAZOS`, que es donde
+    los declara el proyecto. Si alguien cambia un plazo allá, esta respuesta cambia sola — que es lo
+    contrario de lo que ya nos costó dos defectos esta semana: dos fuentes para un mismo dato.
+
+    Y lo que se borra a pedido sale de las sentencias que **de verdad** lo borran, no de una lista
+    escrita al lado: así la respuesta no puede prometer el borrado de algo que el borrado no toca."""
+    from src.memoria import retencion  # noqa: PLC0415
+
+    texto = guardrails.texto_de_los_derechos()
+    for _tabla, (dias, _col, _que) in retencion.PLAZOS.items():
+        assert f"**{dias} días**" in texto, f"falta el plazo de {dias} días"
+    for tabla, _sql, _args in retencion._consultas_de_usuario("x"):  # noqa: SLF001
+        assert f"`{tabla}`" in texto, f"no dice que se borra {tabla}"
+    assert "ezequiel@etmk.cl" in texto, "sin la vía para ejercer el derecho, el control no sirve"

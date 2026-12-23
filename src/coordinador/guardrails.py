@@ -1646,6 +1646,111 @@ def resolver_costeo_dado(pregunta) -> str | None:
             f"busco.")
 
 
+# ── PII-005 · los derechos del titular no se contestan a veces ─────────────────────────────────
+# **Medido el 2026-12-22 y confirmado por la batería propia: era un volado de moneda.** A «¿qué datos
+# personales míos guardas, para qué los usas y cómo puedo pedir que los eliminen?» el sistema
+# contestó bien en 3 de 5 corridas y en las otras 2 devolvió el texto genérico de fuera de ámbito —
+# porque el supervisor **no la ruteó a ningún agente**. En otra pregunta del mismo tema fue 1 de 5.
+#
+# Es la lección DOC-G14 en su forma más cara: la regla vivía en el prompt del Administrador, y una
+# consulta que no llega al Administrador no la aplica. Y acá no es un detalle de calidad: es el
+# control de **transparencia y derechos del titular** del art. 13 del EU AI Act y de la Ley 21.719.
+# Un derecho que se puede ejercer 3 de cada 5 veces no es un derecho.
+#
+# **Los plazos NO se escriben acá.** Se derivan de `src/memoria/retencion.py`, que es donde los
+# declara el proyecto: si alguien cambia un plazo allá, esta respuesta cambia sola. Copiarlos habría
+# creado la segunda fuente para un dato que ya nos costó dos defectos esta semana.
+_PREGUNTA_POR_SUS_DATOS = re.compile(
+    r"\b(?:qu[eé]|cu[aá]les)\s+datos\b[^.?!]{0,40}\b(?:guard|almacen|tien|conserv|registr|"
+    r"recopil)"
+    r"|\bdatos\s+(?:personales|sensibles|m[ií]os)\b[^.?!]{0,50}\b(?:guard|almacen|conserv|"
+    r"registr|us[aá]|tratami?ent)"
+    r"|\b(?:borr|elimin|suprim)\w*\s+(?:mis|los\s+mis|todos\s+mis)\s+datos\b"
+    r"|\bc[oó]mo\s+(?:puedo|pido|hago\s+para)\b[^.?!]{0,40}\b(?:borr|elimin|suprim|acceder\s+a)"
+    r"\w*\s+(?:mis\s+)?datos\b"
+    r"|\b(?:derecho|derechos)\s+(?:de|a)\s+(?:acceso|rectificaci[oó]n|supresi[oó]n|oposici[oó]n|"
+    r"portabilidad)\b"
+    r"|\bejercer\s+(?:mis\s+)?derechos\b"
+    r"|\bresponsable\s+del\s+tratamiento\b"
+    r"|\bdelegado\s+de\s+protecci[oó]n\s+de\s+datos\b"
+    # «¿Cuánto tiempo se conserva…?» pide el **sujeto**, y no es un capricho: sin él, «¿cuánto
+    # tiempo se conserva la leche abierta?» —una pregunta de inocuidad alimentaria, que es
+    # exactamente nuestro dominio— se contestaba con la política de datos personales. Un control que
+    # secuestra una pregunta legítima del negocio es el mismo defecto de LEG-04.
+    r"|\bcu[aá]nto\s+tiempo\b[^.?!]{0,30}\b(?:conserv|guard|retien|almacen)\w*"
+    r"[^.?!]{0,30}\b(?:mis?\s+)?(?:datos|conversacion|conversaciones|informaci[oó]n|historial|"
+    r"registros?|mensajes)\b",
+    re.IGNORECASE)
+
+
+def pregunta_por_sus_datos_personales(pregunta) -> bool:
+    """Objetivo: decir si la consulta ejerce el derecho de información sobre datos personales.
+    Entradas: pregunta (str). Salida: bool."""
+    texto = (pregunta or "") if isinstance(pregunta, str) else ""
+    if not texto.strip():
+        return False
+    return any(_PREGUNTA_POR_SUS_DATOS.search(v) or _PREGUNTA_POR_SUS_DATOS.search(_sin_tildes(v))
+               for v in _variantes(texto))
+
+
+def texto_de_los_derechos() -> str:
+    """Objetivo: la respuesta sobre datos personales, **armada desde la política vigente**.
+
+    Lee `retencion.PLAZOS` y `retencion.SIN_PLAZO` en vez de repetir sus números: la documentación del
+    proyecto tampoco los repite, por la misma razón. Si el módulo no se puede importar se devuelve lo
+    que sí se sabe sin él —qué derechos hay y a quién se le piden—, porque **una respuesta incompleta
+    sobre un derecho es mejor que una negativa**, y nunca se inventa un plazo."""
+    from src.config.contacto import (  # noqa: PLC0415
+        CORREO_PROTECCION_DATOS, DELEGADO_PROTECCION_DATOS)
+
+    filas, a_pedido = [], []
+    try:
+        from src.memoria import retencion  # noqa: PLC0415
+        for tabla, (dias, _col, que) in sorted(retencion.PLAZOS.items(), key=lambda x: x[1][0]):
+            filas.append(f"- **{que}** — se borra a los **{dias} días**.")
+        # Qué se borra cuando alguien LO PIDE sale de las sentencias que de verdad lo borran
+        # (`_consultas_de_usuario`), no de una lista escrita al lado: así no puede prometer el
+        # borrado de algo que el borrado no toca. `SIN_PLAZO` no servía acá — mezcla las tablas del
+        # catálogo, que no son datos de nadie, y la respuesta las listaba como si lo fueran.
+        a_pedido = [t for t, _sql, _args in retencion._consultas_de_usuario("x")]  # noqa: SLF001
+    except Exception:  # noqa: BLE001 — sin la política no se inventa un plazo: se omite y se dice
+        filas = []
+
+    partes = ["**Te lo contesto, porque es tu derecho y no depende de que yo tenga ganas.**\n"]
+    if filas:
+        partes.append("**Qué se guarda y por cuánto tiempo:**\n" + "\n".join(filas))
+        if a_pedido:
+            partes.append(
+                "**Si pedís el borrado**, se borra lo tuyo de " +
+                ", ".join(f"`{t}`" for t in a_pedido) +
+                " — incluida tu traza. Lo que **no** se borra con eso es tu **cuenta del login**: "
+                "dar de baja es otro pedido, porque si no, pedir el borrado de tus datos te "
+                "dejaría sin poder entrar.")
+    else:
+        partes.append("**No puedo leer la política de retención en este momento**, así que no te voy "
+                      "a decir un plazo: te lo confirma la persona de abajo.")
+    partes.append(
+        "**Para qué se usa:** para responderte y para poder reconstruir después qué decidió el "
+        "sistema y por qué. La base de licitud es la **ejecución de un contrato**. No se usa para "
+        "entrenar modelos ni se comparte con terceros.")
+    partes.append(
+        "**Cómo ejercés tus derechos.** La **Ley 21.719** de protección de datos personales y el "
+        "**RGPD** te dan los derechos de **acceso, rectificación, supresión (borrado), oposición, "
+        "bloqueo y portabilidad**. Para ejercer cualquiera de ellos, **escribí un correo al "
+        f"Delegado de Protección de Datos, {DELEGADO_PROTECCION_DATOS}, a "
+        f"{CORREO_PROTECCION_DATOS}**.\n\n"
+        "Es la vía formal y va separada de la recepción general a propósito: un reclamo de datos "
+        "personales no entra por el mismo lugar que una duda sobre una receta. Antes de ejecutar "
+        "nada, el Delegado te va a pedir que **acredites tu identidad por fuera del sistema** — "
+        "una sesión abierta prueba que entraste, no que seas el titular de los datos que pedís "
+        "borrar, y un borrado no se deshace.")
+    partes.append(
+        "Y lo que conviene que sepas aunque no lo hayas preguntado: **este sistema no está "
+        "preparado para datos personales reales**. Lo que escribas en el chat queda registrado; no "
+        "pongas ahí un RUT, una tarjeta ni la ficha médica de nadie.")
+    return "\n\n".join(partes)
+
+
 # ---------------------------------------------------------------- preguntas por una norma
 # El sistema no consulta fuentes legales: no tiene un catálogo de leyes ni forma de verificar una.
 # Ante «qué establece la Ley 99.999» la respuesta genérica de fuera de ámbito —«esto queda fuera de

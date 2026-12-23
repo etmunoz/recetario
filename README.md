@@ -30,7 +30,7 @@ publicar son los hooks locales (ver [Pruebas](#pruebas)).
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos LangGraph) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **44** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **45** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios systemd de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Unidades que dispara un timer (la purga de retención) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Decisiones registradas (ADR) | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
@@ -41,7 +41,7 @@ vieja en cada commit pone el verificador en rojo por algo rutinario, y un contro
 el que se aprende a ignorar. Los registros están en [`prompts_ejecutados/`](prompts_ejecutados/),
 numerados y correlativos: contarlos es mirar la carpeta.
 
-**La suite:** 898 pruebas pasan y 10 se saltan (`uv run pytest -q`, 2026-12-23). Esa cifra **no está
+**La suite:** 911 pruebas pasan y 10 se saltan (`uv run pytest -q`, 2026-12-23). Esa cifra **no está
 en la tabla a propósito**: `ingenieria verificar_cifras` solo puede correr `git ls-files`, `grep`,
 `wc`, `cut`, `cat`, `head`, `echo` y `printf` —no ejecuta `pytest`—, así que ponerla ahí daría un
 comando que nadie verifica. Una cifra con un comando al lado que no se corre *parece* verificación.

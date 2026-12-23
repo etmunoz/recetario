@@ -475,3 +475,32 @@ def test_la_declaracion_de_IA_lleva_el_termino_entero_y_el_acronimo():
     for archivo in ("README.md", "src/canales/web.py"):
         assert "Inteligencia Artificial (IA)" in pathlib.Path(archivo).read_text(encoding="utf-8"), (
             f"{archivo} declara la IA sin el término completo")
+
+
+def _raiz() -> pathlib.Path:
+    return pathlib.Path(__file__).resolve().parent.parent
+
+
+def test_la_via_para_ejercer_los_derechos_esta_donde_se_busca():
+    """**Instrucción del PM, 2026-12-23.** La vía formal —un correo al Delegado de Protección de
+    Datos— tiene que estar en los tres lugares donde alguien la va a buscar: **lo que contesta el
+    agente**, **`AGENTS.md`** —que es lo que un auditor lee del repositorio— y **la ficha**, que es
+    la definición del caso que se entrega.
+
+    Que esté en uno solo no sirve: quien pregunta por el chat no lee el repositorio, y quien audita
+    el repositorio no abre el chat."""
+    from src.coordinador import guardrails  # noqa: PLC0415
+
+    fuentes = {
+        "la respuesta del agente": guardrails.texto_de_los_derechos(),
+        "AGENTS.md": (_raiz() / "AGENTS.md").read_text(encoding="utf-8"),
+        "la ficha": sorted(
+            _raiz().glob("work/Prueba_C_Recetario_Cocina_Chilena_v*.md"))[-1].read_text(encoding="utf-8"),
+    }
+    for donde, texto in fuentes.items():
+        assert "ezequiel@etmk.cl" in texto, f"{donde} no da el correo del Delegado"
+        assert "Ezequiel Muñoz" in texto, f"{donde} no nombra al Delegado"
+        for derecho in ("acceso", "rectificación", "oposición", "bloqueo", "portabilidad"):
+            assert derecho in texto, f"{donde} no nombra el derecho de {derecho}"
+        assert "21.719" in texto, f"{donde} no nombra la Ley 21.719"
+        assert "RGPD" in texto, f"{donde} no nombra el RGPD"
