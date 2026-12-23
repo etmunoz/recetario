@@ -1,0 +1,5 @@
+[catalogo] paso a paso sembrado en 76 receta(s), como BORRADOR sin revisar
+borrador: 76 receta(s)
+
+Cero verificadas. Por eso el aviso que prometia «el paso a paso» era falso
+para TODAS las recetas, y aparecio al pie de una receta sin pasos en la auditoria.

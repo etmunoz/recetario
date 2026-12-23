@@ -155,8 +155,10 @@ def test_la_lista_de_cabeceras_declara_las_cuatro():
     lista **a mano, a propósito**: es la especificación, no un reflejo de la implementación. Si
     alguien quita una cabecera, tiene que venir a borrarla de acá — y entonces es una decisión."""
     nombres = {n for n, _v in sesion.CABECERAS_DE_SEGURIDAD}
+    # Las cuatro que el auditor nombra por su nombre en `API-003`, más Referrer-Policy.
     for exigida in ("X-Frame-Options", "X-Content-Type-Options",
-                    "Referrer-Policy", "Content-Security-Policy"):
+                    "Referrer-Policy", "Content-Security-Policy",
+                    "Strict-Transport-Security"):
         assert exigida in nombres, (
             f"falta {exigida} en CABECERAS_DE_SEGURIDAD. Si se quitó a propósito, bórrala también "
             "de esta lista: así queda como decisión y no como olvido.")

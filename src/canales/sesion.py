@@ -91,11 +91,20 @@ def _destinos_de_formulario() -> str:
 
 CSP = CSP.replace("form-action 'self'", f"form-action {_destinos_de_formulario()}")
 
+# HSTS la pone HOY el proxy inverso del servidor, y por eso faltaba acá. Se agrega igual, y el
+# motivo es que **una protección que depende de la configuración de otra capa se pierde en silencio**
+# cuando esa capa cambia: nadie vuelve a mirar las cabeceras de un sitio que funciona. Medido el
+# 2026-12-23 contra producción, llegaban 4 de 4 — pero tres salían de acá y ésta no.
+#
+# Sobre HTTP plano el navegador la ignora, así que mandarla siempre no rompe el desarrollo local.
+HSTS = "max-age=31536000; includeSubDomains"
+
 CABECERAS_DE_SEGURIDAD = (
     ("X-Frame-Options", "DENY"),
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "same-origin"),
     ("Content-Security-Policy", CSP),
+    ("Strict-Transport-Security", HSTS),
 )
 
 

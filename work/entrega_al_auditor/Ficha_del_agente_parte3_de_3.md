@@ -404,12 +404,12 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **48** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **52** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
 | Decisiones de arquitectura registradas | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
-| Riesgos en el registro | **21** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
+| Riesgos en el registro | **22** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
 
 Las cifras del catálogo —76 recetas, 103 ingredientes, 82 sinónimos, 15 composiciones— y las de la
 suite salen de **ejecutar** el sistema, no de contar archivos, y su forma de obtenerlas está en el

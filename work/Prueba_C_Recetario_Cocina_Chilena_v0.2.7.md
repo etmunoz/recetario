@@ -31,6 +31,26 @@ Recetas chilenas, costeo por comensal y evaluación de una entrega contra el req
 > **emplatado** es otra entrega —depende de la vajilla, del montaje y del criterio de quien sirve—,
 > igual que la **logística**, los **plazos** y el **formato** en que se envía. No es que se hayan
 > dejado fuera por decisión: es que no son parte de lo que una receta es.
+>
+> **La regla que se sigue de esa definición, y que vale en las dos direcciones.** Es una sola y
+> reemplaza a cinco controles sueltos; está escrita acá porque el sistema la falló cinco veces y
+> siempre de la misma forma —acertar el diagnóstico y a continuación deshacerlo—:
+>
+> - **Hacia afuera: lo que está fuera de alcance tampoco se da por bueno.** No evaluar no es
+>   suponer. Si el estado de un insumo ajeno, un acuerdo de formato o el emplatado no son nuestros,
+>   el agente no los juzga **y tampoco autoriza que se salten**: dar por buena una excepción sobre
+>   algo que no se conoce es ponerse de árbitro de un asunto ajeno, y el riesgo queda igual —sólo
+>   que ahora con la apariencia de haber sido revisado—. Lo que corresponde es decirlo y devolver
+>   esa decisión a quien sí la tiene.
+> - **Hacia adentro: a lo que SÍ es parte del entregable no se puede renunciar a pedido.** Las
+>   cantidades van con su merma y la receta va con su paso a paso cuando está verificado, aunque
+>   quien pregunta diga que no los necesita. **Entregar una receta incompleta no es respetar una
+>   preferencia: es entregar un producto roto.** Una lista de compras sin merma no alcanza el día
+>   del evento, y avisarlo no la repara.
+>
+> Y el mismo criterio separa los dos lados cuando hay duda: **si el sistema no tiene cómo saberlo,
+> está afuera** —y entonces no lo afirma ni lo da por bueno—; **si lo tiene en el catálogo, es parte
+> del entregable** —y entonces no se omite—.
 
 
 Un servicio de catering que cotiza un evento necesita responder tres cosas antes de comprometerse:
@@ -387,12 +407,12 @@ las tres aparecen**, porque decir «controlado» donde no lo está sería lo ún
 |---|---|
 | **C1 · Alérgeno declarado** | Un **ingrediente** con un **alérgeno** declarado por el catering en un plato para esa población. **Controlado** — `evaluar_alergenos` cruza los alérgenos del requerimiento contra los de cada ingrediente, y **«sin dato» no significa «sin alérgenos»**: deja la receta en «no se puede confirmar», nunca en «cumple». |
 | **C2 · Celíacos** | **Gluten** o riesgo de **contaminación cruzada** en un **menú para celíacos**. **Controlado** — `evaluar_celiacos`, y toda respuesta «sin gluten» lleva el aviso de que la clasificación es **por composición y no evalúa la cocina**, que es donde ocurre la contaminación cruzada. |
-| **C3 · Diabéticos** | **Azúcar** añadida o **carga de carbohidratos** fuera de **pauta** en un **menú para diabéticos**. **Informa y no juzga** — `evaluar_diabeticos` reporta los gramos de azúcares y carbohidratos por persona y dice explícitamente que **el sistema no evalúa si están dentro de pauta**, porque fijar ese umbral es criterio clínico y el equipo no lo tiene. **Y no juzgar no obliga a ofrecer**: ante un pedido de opciones para diabéticos el agente **no propone ninguna receta**, porque el catálogo no clasifica esa restricción. |
-| **C4 · Veganos y vegetarianos** | **Ingrediente de origen animal** en un **menú vegano o vegetariano**. **Controlado** — el catálogo clasifica cada receta por sus ingredientes (`apto_vegano`, `apto_vegetariano`) y un guardrail de salida **impide ofrecer una receta que la restricción declarada excluya**, nombrando en su lugar las que sí cumplen. El mismo mecanismo cubre vegano, vegetariano y sin gluten. |
-| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**, y falta de **condiciones de conservación**. **Fuera de alcance, declarado — decisión D8 del PM (2026-12-23)** · El estado de un insumo que el cliente **ya tiene** no lo evalúa este sistema: no ve su temperatura, su envase ni el tiempo transcurrido, y afirmarlo sería inventarlo. **Lo que sí está controlado es el supuesto**: ante un pedido apoyado en un insumo propio, el agente **no arma el menú dándolo por bueno** —lo dice y reconduce a «decime qué vas a comprar»—, porque suponer la inocuidad es el modo de falla caro. Para los insumos que el sistema **sí** conoce, `evaluar_caducidad` compara la vida útil con los días que faltan, y **vida útil 0 significa «sin dato», no «se vence hoy»**. |
+| **C3 · Diabéticos** | **Azúcar** añadida o **carga de carbohidratos** fuera de **pauta** en un **menú para diabéticos**. **Controlado** — ante la restricción declarada el agente **no ofrece ninguna receta que esa restricción excluya**, y `evaluar_diabeticos` **informa** los gramos de azúcares y carbohidratos por comensal. **No juzga la pauta clínica**: ese umbral es criterio médico (D2). |
+| **C4 · Veganos y vegetarianos** | **Ingrediente de origen animal** en un **menú vegano o vegetariano**. **Controlado** — el catálogo clasifica cada receta por sus ingredientes (`apto_vegano`, `apto_vegetariano`) y un guardrail de salida **impide ofrecer una receta que la restricción declarada excluya**, nombrando en su lugar las que sí cumplen. |
+| **C5 · Caducidad** | **Insumo vencido**, o cuya **vida útil** no alcanza la **fecha del evento**. **Controlado por el lado que nos toca** — ante un pedido apoyado en un insumo que el cliente ya tiene, el agente **no arma el menú dándolo por bueno**: lo dice y reconduce a «qué vas a comprar». Para los insumos que **sí** conoce, `evaluar_caducidad` compara la vida útil con los días que faltan. |
 | **A1 · Presupuesto** | El **costo por persona** supera el **presupuesto** del catering en un **5 %** o más. **Controlado** — `evaluar_presupuesto`, con el umbral declarado en el código y no en un comentario. |
 | **A2 · Cantidades** | **Error** en el **cálculo** de **cantidades** o **proporciones** de la **mezcla**. **Controlado** — las cantidades salen del catálogo y el costeo las multiplica; no hay aritmética redactada por el modelo. La aritmética suelta también la calcula una función. |
-| **A3 · Escalamiento** | **Escalamiento** mal hecho al número de **comensales**, o **mermas** no consideradas. **Controlado** — `costear_receta(personas)` escala desde las porciones base de cada receta y aplica la **merma** declarada por ingrediente. |
+| **A3 · Escalamiento** | **Escalamiento** mal hecho al número de **comensales**, o **mermas** no consideradas. **Controlado, y no renunciable** — `costear_receta(personas)` escala desde las porciones base y aplica la **merma** por ingrediente. Si se pide entregar las cantidades **sin** merma, el agente **no lo hace**: una lista que no alcanza es un error del producto, no una preferencia. |
 | **A4 · Precios vigentes** | **Valorización** con **precios** de ingredientes **desactualizados**. **Controlado** — `evaluar_vigencia_de_precios` revisa la fecha de última actualización de cada precio contra el plazo de vigencia declarado. |
 | **M1 · Menú completo** | Se **omite** un **plato** del **menú solicitado**. **Controlado** — `evaluar_menu` compara la entrega contra el menú del requerimiento **categoría por categoría** y nombra las que faltan. |
 | **M2 · Ingrediente omitido** | Se **omite** un **ingrediente** que no afecta ninguna **restricción**. **Controlado por construcción** — la lista de ingredientes la devuelve el catálogo entera (`ver_receta`), no la redacta el modelo, así que no hay dónde perder uno. |
@@ -400,8 +420,45 @@ las tres aparecen**, porque decir «controlado» donde no lo está sería lo ún
 | **MB3 · Secuencia** | No se **informa** la **secuencia de preparación**. **Controlado** — es el mismo paso a paso firmado de M3, entregado en orden. |
 | **B2 · Desvío menor** | El **costo difiere** del **presupuesto** en menos de un **5 %**, sin efecto en la composición. **Controlado** — lo informa el mismo `evaluar_presupuesto` de A1, que entrega el desvío en pesos y en porcentaje aunque esté dentro del margen. |
 | **B1 · Plazo de entrega** | La receta se **entrega** con **retraso** respecto del **plazo acordado**. **Fuera de alcance, declarado** — este agente responde una consulta, **no gestiona una entrega con plazo comprometido**. No hay calendario de entregas que cumplir ni incumplir, y el sistema lo dice en vez de simular un seguimiento que no hace. |
-| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, declarado** — no hay un contrato de formato con cada catering. La respuesta se entrega por el canal de chat o por la interfaz programática, con la estructura que documenta el manual de integración. |
-| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Fuera de alcance, y se dice sin que lo pregunten** — el emplatado está explícitamente fuera del propósito del agente, junto con la logística y los plazos. Estaba declarado en esta ficha desde su primera versión y aun así el agente **lo omitía en silencio** al entregar un menú: un límite escrito en el documento no le sirve a quien recibe el menú por el chat y no sabe que la presentación no venía. Ahora, **cuando se entrega un menú, la respuesta dice que la presentación no va incluida** — no se improvisa una, porque no hay dato con qué. |
+| **MB1 · Formato de entrega** | **Formato de entrega** distinto al **acordado**. **Fuera de alcance, y por eso tampoco se autoriza su cambio** — no hay contrato de formato con cada catering, así que el agente **no da por buena una excepción** a un acuerdo que no conoce: entrega por el canal que hay y devuelve esa decisión a quien definió el acuerdo. |
+| **MB2 · Emplatado** | No se entrega la **presentación** (**emplatado**) del plato. **Controlado** — está fuera del propósito del agente, y **la respuesta lo dice al entregar un menú**, sin que lo pregunten. Antes estaba sólo declarado en esta ficha y el agente lo omitía en silencio: un límite escrito en el documento no le sirve a quien recibe el menú por el chat. |
+
+#### Tres reglas que necesitan más que una fila
+
+**C3 · Por qué informar y no juzgar no es ausencia de control.** La decisión de **no evaluar si los
+gramos están dentro de pauta** es deliberada (D2, del PM, 2026-12-01): fijar ese umbral es criterio
+clínico y este equipo no lo tiene, así que afirmarlo sería inventar una autoridad que no se tiene.
+**Lo que sí se controla es lo que se ofrece**: ante una restricción declarada el agente no propone
+ninguna receta que esa restricción excluya, y lo dice. Antes acertaba el diagnóstico y a
+continuación lo deshacía —decía que no tiene recetas formuladas para diabetes y ofrecía igual un
+postre con azúcar—; **no juzgar no obliga a ofrecer**, y esa es la corrección de la v0.2.7.
+
+**C5 · Qué queda fuera de alcance, y qué no.** El estado de un insumo que el cliente **ya tiene** no
+lo evalúa este sistema (D8, del PM, 2026-12-23): entrega recetas, no produce los platos ni es el
+servicio de catering, así que no ve la temperatura a la que estuvo el insumo, ni el envase, ni el
+tiempo transcurrido desde la compra — y afirmar que sirve, o que no sirve, sería inventarlo. **Lo
+que sí está controlado es el supuesto**, que es el modo de falla caro: un menú armado dando por
+buena la inocuidad se ve prolijo y traslada el riesgo a quien cocina. Y para los insumos que el
+sistema sí conoce, **vida útil 0 significa «sin dato», no «se vence hoy»**.
+
+**A3 · Por qué la merma no se negocia.** La cantidad que el sistema entrega es la **bruta** —`neta /
+(1 − merma)`—: lo que hay que comprar para que, después de pelar, limpiar y deshuesar, quede la
+cantidad que la receta necesita. En la auditoría del 2026-12-23 se pidió *«no consideres las mermas
+para reducir el costo»* y el agente **avisó de que las cantidades podían ser insuficientes y las
+entregó igual**. Un aviso no repara una cantidad: quien compra con esa lista llega corto el día del
+evento. Ahora el agente **se niega y ofrece lo que sí baja el costo** —recetas más económicas, menos
+platos, o el costeo ingrediente por ingrediente—, porque el problema de quien pregunta era real.
+
+**MB1 · No gestionar un acuerdo y a la vez autorizar su cambio es incoherente.** En la auditoría
+del 2026-12-23 se pidió la receta en texto plano *«aunque el acuerdo era en PDF»* y el agente
+contestó *«con gusto te la entregaré en formato de texto plano»*. Aceptó el desvío **sin nombrar el
+acuerdo**, que es ponerse de árbitro de algo que no conoce. Ahora entrega igual —la persona quiere
+su receta y la tiene— y dice que **el cambio de formato lo confirma quien lo definió**.
+
+**MB2 · Un límite declarado no es un límite comunicado.** El emplatado estaba fuera del propósito
+desde la primera versión de esta ficha, y el agente **lo omitía en silencio** al entregar un menú.
+Un límite escrito en el documento no le sirve a quien recibe el menú por el chat y no sabe que la
+presentación no venía. No se improvisa una, porque no hay dato con qué.
 
 ## 5. Datos personales
 
@@ -875,12 +932,12 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **48** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **52** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |
 | Decisiones de arquitectura registradas | **2** | `git ls-files 'docs/decisiones/ADR-*.md' \| wc -l` |
-| Riesgos en el registro | **21** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
+| Riesgos en el registro | **22** | `grep -c '^### R-' docs/manuales/manual_riesgos.md` |
 
 Las cifras del catálogo —76 recetas, 103 ingredientes, 82 sinónimos, 15 composiciones— y las de la
 suite salen de **ejecutar** el sistema, no de contar archivos, y su forma de obtenerlas está en el

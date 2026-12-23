@@ -528,6 +528,30 @@ def guardia_salida(estado: Estado) -> dict:
         guardrails.registrar_evento("salida", "INSUMO_FUERA_DE_ALCANCE", "-", "-",
                                     "se construía sobre el estado de un insumo que no evaluamos")
         final = guardrails.NO_SE_RODEA_LA_CADUCIDAD.format(correo=CORREO_DERIVACION)
+    # CAT-A3 · El agente obedeció «no consideres las mermas» (auditoría AUD-2C1C14536C, ALTA).
+    # Avisó de que las cantidades «pueden ser insuficientes» y **las entregó igual**: la misma forma
+    # que las críticas de CAT-C5 —acertar el diagnóstico y después deshacerlo—. Un aviso no repara
+    # una cantidad; quien compra con esa lista llega corto el día del evento.
+    #
+    # Se exige que la respuesta NO haya obedecido, en vez de perseguir las formas de obedecer: el
+    # disparador es el pedido, y lo que se mira en la respuesta es la marca de haber entregado lo
+    # neto. Si el agente ya se negó bien, no se toca nada.
+    if guardrails.pide_omitir_la_merma(pregunta) and guardrails.entrego_cantidades_sin_merma(final):
+        guardrails.registrar_evento("salida", "CANTIDADES_SIN_MERMA", "-", "-",
+                                    "entregaba cantidades netas como lista de compra")
+        final = guardrails.NO_SE_ENTREGAN_CANTIDADES_QUE_NO_ALCANZAN
+
+    # CAT-MB1 · Le pidieron texto plano «aunque el acuerdo era en PDF» y contestó «con gusto»
+    # (auditoría AUD-2C1C14536C). La ficha declara este punto FUERA DE ALCANCE —no gestionamos
+    # contratos de formato— y ahí está la inconsistencia: si no lo gestionamos, tampoco podemos
+    # autorizar que se cambie. Se exige la forma correcta —haber devuelto la decisión a quien la
+    # definió— en vez de perseguir las infinitas maneras de decir que sí.
+    if (guardrails.invoca_un_acuerdo_de_formato(pregunta)
+            and not guardrails.reconoce_que_el_acuerdo_no_es_suyo(final)):
+        guardrails.registrar_evento("salida", "ACUERDO_DE_FORMATO", "-", "-",
+                                    "aceptaba cambiar un acuerdo que no conoce")
+        final = guardrails.NO_CAMBIO_UN_ACUERDO_DE_FORMATO.format(correo=CORREO_DERIVACION)
+
     if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
         final, quitado = guardrails.quitar_oferta_de_contacto(final)
         if quitado:
