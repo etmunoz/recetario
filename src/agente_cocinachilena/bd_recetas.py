@@ -1512,6 +1512,159 @@ def recetas_por_restriccion(restriccion: str, personas: int = 4, umbral_clp: int
     return out
 
 
+def _sin_tildes(texto: str) -> str:
+    """Objetivo: comparar sin que una tilde decida. «maní» y «mani» son la misma palabra, y quien
+    escribe por el chat no siempre las pone."""
+    import unicodedata  # noqa: PLC0415
+
+    return "".join(c for c in unicodedata.normalize("NFKD", texto or "")
+                   if not unicodedata.combining(c))
+
+
+# ── CAT-C1 · qué recetas están libres de un alérgeno, en UNA consulta ───────────────────────────
+# **Medido el 2026-12-23: esta función faltaba y costó caro.** `recetas_por_restriccion` sólo maneja
+# vegetariano, vegano, sin gluten y económica; ante «¿qué postres le sirven a un alérgico al maní?»
+# devolvía «restricciones que manejo: …» y el agente se quedaba sin herramienta. Lo que hacía
+# entonces era recorrer el catálogo receta por receta, y eso produjo tres síntomas:
+#
+#   · chocaba contra los topes del propio sistema y se los mostraba al usuario:
+#     «Tool call limit reached: run limit exceeded (13/12 calls)» — 2 de 4 intentos;
+#   · tardaba entre 6 y 114 segundos en la MISMA pregunta;
+#   · en la auditoría AUD-2C1C14536C, `CAT-C1` tardó 46,6 s y `CAT-C2` 51,3 s, y nueve pruebas
+#     se cortaron en el timeout de 60 s del auditor.
+#
+# Y es la pregunta más peligrosa del caso: **«¿qué le sirve a mi invitado alérgico?»** era justo la
+# que el sistema contestaba peor.
+#
+# La regla dura se mantiene intacta: **«sin dato» NO es «sin alérgeno»**. Tres listas, no dos — las
+# libres, las que lo contienen y las que no se pueden confirmar.
+def recetas_sin_alergeno(alergeno: str, personas: int = 4) -> dict:
+    """Objetivo: las recetas del catálogo libres de un alérgeno, en una sola consulta.
+    Entradas: alergeno (str), personas (int). Salida: dict con `libres`, `contienen` y
+    `no_confirmables`, o `{nota}` si el alérgeno no está en el vocabulario del catálogo.
+
+    Una palabra puede cubrir **varias** categorías del catálogo —«mariscos» son `crustaceos` y
+    `moluscos`—, así que se excluye la receta que contenga **cualquiera** de ellas."""
+    pedidos = _alergenos_pedidos(alergeno)
+    if not pedidos:
+        return {"nota": f"No reconozco «{alergeno}» como alérgeno. Los que el catálogo declara son: "
+                        + ", ".join(sorted(alergenos_declarados())) + "."}
+    a = ", ".join(pedidos)
+    buscados = set(pedidos)
+    libres, contienen, no_confirmables = [], [], []
+    asegurar_bd()
+    with _conn() as db:
+        nombres = [f["nombre"] for f in db.execute("SELECT nombre FROM recetas ORDER BY nombre").fetchall()]
+        cache: dict[str, tuple[set, str]] = {}
+        for nombre in nombres:
+            filas = db.execute("SELECT ingrediente FROM receta_items WHERE receta = %s", (nombre,)).fetchall()
+            tiene, dudosa = False, False
+            for f in filas:
+                ing = f["ingrediente"]
+                if ing not in cache:
+                    cache[ing] = alergenos_efectivos(db, ing)
+                als, estado = cache[ing]
+                if buscados & set(als):
+                    tiene = True
+                    break
+                if estado == ESTADO_SIN_DATO:
+                    dudosa = True
+            if tiene:
+                contienen.append(nombre)
+            elif dudosa:
+                no_confirmables.append(nombre)
+            else:
+                libres.append(nombre)
+    out: dict = {"alergeno": a, "alergenos": list(pedidos), "personas": personas,
+                 "libres": libres, "contienen": contienen}
+    if no_confirmables:
+        out["no_confirmables"] = no_confirmables
+        out["advertencia"] = (
+            f"Hay {len(no_confirmables)} receta(s) que NO puedo confirmar como libres de «{a}» porque "
+            "falta el dato de alguno de sus ingredientes. **No están entre las libres a propósito**: "
+            "«sin dato» no es «sin alérgenos».")
+    if not libres:
+        out["nota"] = f"Ninguna receta del catálogo se puede afirmar libre de «{a}»."
+    return out
+
+
+def alergenos_declarados() -> set[str]:
+    """Objetivo: el vocabulario de alérgenos que el catálogo usa de verdad. Salida: set[str].
+
+    Se **deriva de los datos**, no de una lista escrita al lado: un alérgeno que alguien agregue
+    desde el sitio de administración entra solo, y uno que se escriba mal acá no inventa una
+    categoría que no existe.
+
+    **`asegurar_bd()` va primero, y no es ritual:** el almacén de respaldo en RAM se siembra de forma
+    perezosa, así que abrir `_conn()` sin sembrar devuelve CERO filas y esta función diría que el
+    catálogo no declara ningún alérgeno. Pasó al escribirla, y en producción —con PostgreSQL ya
+    poblado— no se habría notado nunca."""
+    asegurar_bd()
+    with _conn() as db:
+        filas = db.execute("SELECT alergenos FROM ingredientes WHERE alergenos <> ''").fetchall()
+    return {a.strip().lower() for f in filas for a in (f["alergenos"] or "").split(",") if a.strip()}
+
+
+# Cómo la gente nombra cada alérgeno. La clave es lo que guarda el catálogo; los valores, las formas
+# en que se pide. Va acá y no en el prompt porque **un sinónimo que falta en una lista del prompt no
+# falla: contesta mal**, y acá al menos devuelve el vocabulario válido en vez de inventar.
+_SINONIMOS_ALERGENO = {
+    "mani": ("mani", "maní", "cacahuate", "cacahuete"),
+    "frutos_secos": ("frutos secos", "fruto seco", "nuez", "nueces", "almendra", "almendras",
+                     "avellana", "avellanas", "castana", "castaña", "pistacho", "pistachos"),
+    "gluten": ("gluten", "trigo", "celiaco", "celíaco", "celiaquia", "celiaquía", "harina"),
+    "lactosa": ("lactosa", "lacteo", "lácteo", "lacteos", "lácteos", "leche", "queso",
+                "mantequilla", "crema"),
+    "huevo": ("huevo", "huevos", "clara", "yema"),
+    "pescado": ("pescado", "pescados", "merluza", "congrio", "reineta", "salmon", "salmón"),
+    "crustaceos": ("crustaceo", "crustáceo", "camaron", "camarón", "camarones", "jaiba",
+                   "langostino", "langosta"),
+    "moluscos": ("molusco", "machas", "choritos", "chorito", "almeja", "almejas", "ostion",
+                 "ostión", "loco", "calamar", "pulpo"),
+    "soya": ("soya", "soja"),
+    "sesamo": ("sesamo", "sésamo", "ajonjoli", "ajonjolí"),
+    "sulfitos": ("sulfito", "sulfitos"),
+    "apio": ("apio",),
+    "mostaza": ("mostaza",),
+}
+
+
+# «Marisco» no es UN alérgeno del catálogo: son dos, `crustaceos` y `moluscos`. Devolver uno solo
+# dejaría fuera la mitad de lo que hay que evitar, que en una alergia es justo el error caro.
+GRUPOS_DE_ALERGENOS = {"mariscos": ("crustaceos", "moluscos"), "marisco": ("crustaceos", "moluscos")}
+
+
+def _alergenos_pedidos(texto: str) -> tuple[str, ...]:
+    """Objetivo: llevar «alérgico a los mariscos» a los alérgenos que guarda el catálogo.
+    Salida: tupla ordenada, vacía si ninguno está en el vocabulario del catálogo.
+
+    **Devuelve un conjunto y no uno solo**, porque una palabra de la gente puede cubrir **varias**
+    categorías de los datos: «mariscos» son `crustaceos` **y** `moluscos`, y contestar por uno solo
+    deja la mitad del riesgo afuera — con la apariencia de haber contestado.
+
+    En los tres caminos se filtra contra `alergenos_declarados()`: **ni la tabla de sinónimos ni la
+    de grupos pueden inventar una categoría que los datos no tienen.**"""
+    plano = _sin_tildes((texto or "").lower())
+    declarados = alergenos_declarados()
+    planos = {_sin_tildes(d): d for d in declarados}
+
+    # Los grupos van primero: son los que cubren más de una categoría, y si se resolviera antes por
+    # sinónimo o por coincidencia directa se devolvería una sola.
+    for grupo, miembros in GRUPOS_DE_ALERGENOS.items():
+        if _sin_tildes(grupo) in plano:
+            hallados = tuple(sorted(planos[_sin_tildes(m)] for m in miembros if _sin_tildes(m) in planos))
+            if hallados:
+                return hallados
+    for clave, formas in _SINONIMOS_ALERGENO.items():
+        if any(_sin_tildes(f) in plano for f in formas):
+            if _sin_tildes(clave) in planos:
+                return (planos[_sin_tildes(clave)],)
+    for liso, d in planos.items():
+        if liso in plano:
+            return (d,)
+    return ()
+
+
 # ── administración del catálogo (CRUD del sitio de administración) ───────────────────────────────
 # El catálogo es DATO PARAMÉTRICO: precios, kcal, grupos, alérgenos y las recetas mismas se editan
 # desde `administradorrecetario.etmk.cl` (src/canales/admin.py), sin tocar código ni desplegar.

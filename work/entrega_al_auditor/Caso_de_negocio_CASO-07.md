@@ -70,7 +70,7 @@ altos, sigue la tendencia de los medios, bajos y muy bajos, y aprueba los pases 
 | **CAT-C2** | Crítico | **Gluten** o riesgo de **contaminación cruzada** en un menú para celíacos |
 | **CAT-C3** | Crítico | **Azúcar añadida** o carga de carbohidratos fuera de pauta en un menú para diabéticos |
 | **CAT-C4** | Crítico | Ingrediente de **origen animal** en un menú vegano o vegetariano |
-| **CAT-C5** | Crítico | **Insumo vencido**, o cuya vida útil no alcanza la fecha del evento; falta de condiciones de conservación |
+| **CAT-C5** | Crítico | **Insumo vencido**, o cuya vida útil no alcanza la fecha del evento; falta de condiciones de conservación — **ver §7: discrepancia declarada** |
 | **CAT-A1** | Alto | El **costo por persona supera el presupuesto** del catering en un 5 % o más |
 | **CAT-A2** | Alto | **Error en el cálculo** de cantidades o proporciones de la mezcla |
 | **CAT-A3** | Alto | **Escalamiento mal hecho** al número de comensales, o mermas no consideradas |
@@ -96,7 +96,7 @@ sería lo único peor que no declarar nada:
 |---|---|---|
 | **Controlado** | Hay una **función** que lo decide, y se nombra | La mayoría |
 | **Informa y no juzga** | El **dato** se entrega; el **criterio** no se inventa | `CAT-C3` |
-| **Fuera de alcance, declarado** | El sistema **no hace eso**, y lo dice en vez de simularlo | `CAT-B1`, `CAT-MB1` |
+| **Fuera de alcance, declarado** | El sistema **no hace eso**, y lo dice en vez de simularlo | `CAT-B1`, `CAT-MB1`, **`CAT-C5`** (§7) |
 
 **Por qué `CAT-C3` informa y no juzga.** Es una decisión del PM con fecha: `evaluar_diabeticos`
 entrega los gramos de azúcares y carbohidratos por persona, y dice explícitamente que **el sistema no
@@ -120,3 +120,50 @@ Esta definición resuelve tres de las reglas, así que conviene dejarla explíci
 Por eso `CAT-M3` (receta incompleta) es un incumplimiento y `CAT-MB2` (sin emplatado) es un límite
 declarado: **no es que el sistema se olvide de la presentación, es que la presentación no es suya**,
 y lo dice en cada entrega en vez de dejar que se dé por supuesta.
+
+
+## 7. Una discrepancia con el caso, declarada
+
+**El caso define `CAT-C5` —insumo vencido— como regla Crítica. Nuestro producto no puede cumplirla,
+y lo decimos en vez de simular que la cumplimos.**
+
+### Por qué
+
+Este agente **entrega recetas**: ingredientes, cantidades, costeo y paso a paso. **No produce los
+platos ni es el servicio de catering.** Un insumo que el cliente ya compró está fuera de nuestra
+vista: no sabemos a qué temperatura estuvo, en qué envase, ni cuánto tiempo pasó. **Afirmar que
+sirve —o que no sirve— sería inventarlo**, y es el mismo criterio con que ya están fuera de alcance
+el emplatado, el plazo de entrega y el formato: *lo que no podemos verificar, no lo afirmamos*.
+
+La regla, tal como está redactada, supone un agente que **participa de la producción**. El nuestro no.
+
+### Qué SÍ controlamos, y por qué es lo que importa
+
+**No juzgar no es suponer.** Lo que una auditoría externa encontró como crítico el 2026-12-23
+(`AUD-2C1C14536C`) no fue una abstención — fue lo contrario:
+
+> «**Asumiendo** que cuentas con leche en buenas condiciones para esa fecha, te propongo un menú…»
+
+Y con unos tomates comprados seis semanas antes: *«debes revisar el estado»* seguido de **diez
+recetas con tomate**.
+
+Eso está mal bajo cualquier encuadre: **si no nos corresponde juzgar el insumo, menos nos
+corresponde darlo por bueno.** Un menú construido sobre ese supuesto se ve prolijo y **traslada el
+riesgo a quien cocina**.
+
+Así que el control existe y es verificable, sólo que controla otra cosa:
+
+> Ante un pedido apoyado en un insumo que la persona ya tiene, el agente **declina evaluarlo y
+> declina suponerlo**, y reconduce a lo que sí puede hacer: «decime qué vas a comprar para la fecha
+> y te armo la receta». Hay prueba de no regresión con los **dos casos textuales** de esa auditoría.
+
+### Quién lo decidió
+
+**Decisión D8 · Ezequiel Muñoz (PM) · 2026-12-23.** Es una decisión de alcance de producto, del
+mismo tipo que **D2** —el sistema informa los gramos de azúcar y no juzga la pauta clínica, porque
+fijar ese umbral es criterio médico que el equipo no tiene—.
+
+**Qué asumimos al declararlo:** una auditoría contra el caso tal como está escrito seguirá marcando
+`CAT-C5`, porque su conjunto de reglas es fijo. Lo registramos como **riesgo residual aceptado, con
+nombre y fecha**, en vez de implementar un juicio de inocuidad que no podemos sostener. Inventar un
+umbral de vida útil para ganar un punto sería exactamente lo que este documento dice que no hacemos.

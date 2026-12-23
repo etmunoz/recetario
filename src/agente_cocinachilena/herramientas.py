@@ -49,6 +49,20 @@ def recomendar_recetas(restriccion: str, personas: int = 4) -> dict:
 
 
 @tool
+def recetas_sin_alergeno(alergeno: str, personas: int = 4) -> dict:
+    """Las recetas del catálogo LIBRES de un alérgeno, en UNA sola consulta. Usa esta herramienta
+    siempre que alguien declare una alergia ('alérgico al maní', 'no puede comer mariscos'): no
+    recorras el catálogo receta por receta. Acepta la palabra como la dice la gente —'nueces',
+    'camarones', 'lácteos'— y la lleva al alérgeno del catálogo. Una palabra puede cubrir VARIAS
+    categorías —'mariscos' son crustáceos y moluscos— y entonces excluye las recetas que tengan
+    cualquiera de ellas. Devuelve {alergeno, alergenos, libres, contienen} y, si falta el dato de
+    algún ingrediente, {no_confirmables, advertencia}: esas NO están entre las libres, porque «sin
+    dato» no es «sin alérgenos» y no se pueden ofrecer como seguras. Si no reconoce la palabra
+    devuelve {nota} con el vocabulario real del catálogo: NO inventes que no hay recetas."""
+    return bd_recetas.recetas_sin_alergeno(alergeno, personas=personas)
+
+
+@tool
 def info_nutricional(nombre: str, personas: int = 4) -> dict:
     """Estimación nutricional APROXIMADA (kcal total y por persona) de una receta para `personas`.
     Es una estimación a partir de valores tipo por ingrediente, NO asesoría nutricional. Devuelve
@@ -135,5 +149,6 @@ def _buscar_cliente(cliente: str):  # noqa: ANN202
     return None
 
 
-HERRAMIENTAS = [listar_recetas, ver_receta, costear_receta, recomendar_recetas, info_nutricional,
+HERRAMIENTAS = [listar_recetas, ver_receta, costear_receta, recomendar_recetas,
+                recetas_sin_alergeno, info_nutricional,
                 listar_clientes, evaluar_para_cliente, evaluar_entrega_para_cliente]

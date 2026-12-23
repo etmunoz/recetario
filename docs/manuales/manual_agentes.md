@@ -12,7 +12,7 @@
 **Audiencia:** quien necesita saber **qué acciones puede desencadenar el modelo de lenguaje** — para evaluarlo, para auditarlo, o antes de agregarle una capacidad nueva.
 **Contesta:** ¿qué puede hacer el modelo en este sistema, qué no puede, y qué lo impide?
 **Fecha de creación:** 2026-11-29
-**Última actualización:** 2026-12-01 — las tres de cliente (`listar_clientes`, `evaluar_para_cliente`, `evaluar_entrega_para_cliente`), que faltaban desde las fases 1 y 2, y el inventario pasa a verificarse con `tools/verificar_herramientas_documentadas.py`. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: aviso de contaminación cruzada, merma en el costeo, kill switch y enmascarado de datos personales. Antes: 2026-11-29, primera versión. Cubre el hueco que el diagnóstico de adopción marcó: *«no está declarado qué puede disparar el modelo»*.
+**Última actualización:** 2026-12-23 — `recetas_sin_alergeno`, que faltaba: ante una alergia el agente recorría el catálogo receta por receta, tardaba hasta **114 s** y chocaba contra el tope de llamadas mostrando «Tool call limit reached» al usuario — en la pregunta más peligrosa del servicio. Antes: 2026-12-01 — las tres de cliente (`listar_clientes`, `evaluar_para_cliente`, `evaluar_entrega_para_cliente`), que faltaban desde las fases 1 y 2, y el inventario pasa a verificarse con `tools/verificar_herramientas_documentadas.py`. Antes: 2026-11-30 — remediación de la auditoría AUD-2E9A9EA757: aviso de contaminación cruzada, merma en el costeo, kill switch y enmascarado de datos personales. Antes: 2026-11-29, primera versión. Cubre el hueco que el diagnóstico de adopción marcó: *«no está declarado qué puede disparar el modelo»*.
 
 ---
 
@@ -22,7 +22,7 @@ Un sistema con un modelo de lenguaje adentro tiene una pregunta que no tienen lo
 del mundo real puede provocar el modelo?** Si no está escrita, nadie puede evaluar el riesgo, y la
 respuesta se descubre leyendo código.
 
-Acá está el inventario completo —**trece herramientas**, ninguna más— y los controles que lo acotan.
+Acá está el inventario completo —**catorce herramientas**, ninguna más— y los controles que lo acotan.
 
 **Lo que NO está en este manual:**
 
@@ -46,7 +46,7 @@ del catálogo y `consultar` lo invoca por A2A. El `administrador` es uno más de
 
 ## 2. Qué puede disparar el modelo — el inventario completo
 
-Son **trece** herramientas: ocho en `cocinachilena` y cinco en `administrador`. **Ninguna** borra,
+Son **catorce** herramientas: nueve en `cocinachilena` y cinco en `administrador`. **Ninguna** borra,
 cobra ni envía, y solo **una** escribe.
 
 > Este inventario **se verifica, no se mantiene a mano**: `tools/verificar_herramientas_documentadas.py`
@@ -55,7 +55,7 @@ cobra ni envía, y solo **una** escribe.
 > remediación agregaron las tres de cliente y esta página siguió diciendo *diez* durante
 > dos PR: una lista mantenida al lado de lo que enumera no falla, solo deja de ser verdad.
 
-### `cocinachilena` — ocho herramientas, todas de solo lectura
+### `cocinachilena` — nueve herramientas, todas de solo lectura
 
 | Herramienta | Qué hace | Efecto |
 |---|---|---|
@@ -63,6 +63,7 @@ cobra ni envía, y solo **una** escribe.
 | `ver_receta(nombre)` | una receta con sus ingredientes **y sus alérgenos** (desde 2026-11-30); si es sin gluten, trae `aviso_celiacos` | **lee** |
 | `costear_receta(nombre, personas)` | costo por ingrediente, total y por persona en CLP, sobre la cantidad **bruta** (con merma); `nota_merma` si no hay merma declarada | **lee** |
 | `recomendar_recetas(restriccion, personas)` | filtra por vegetariano, vegano, sin gluten, económica. Devuelve `recetas` **y `no_confirmables` aparte**; para «sin gluten», además `aviso_celiacos` | **lee** |
+| `recetas_sin_alergeno(alergeno, personas)` | las recetas **libres** de un alérgeno en **una sola consulta**, con `contienen` y `no_confirmables` aparte. Acepta la palabra como la dice la gente («nueces», «camarones») y la lleva al alérgeno del catálogo; una palabra puede cubrir **varias** categorías —«mariscos» son `crustaceos` **y** `moluscos`— y entonces excluye las recetas que tengan cualquiera (desde 2026-12-23) | **lee** |
 | `info_nutricional(nombre, personas)` | estimación en kcal, y los **gramos de carbohidratos y de azúcares** por porción (desde 2026-12-01) | **lee** |
 | `listar_clientes()` | los requerimientos de cliente cargados en `docs/requerimientos/clientes/` | **lee** |
 | `evaluar_para_cliente(receta, cliente, fecha_compra)` | pasa una receta por las reglas del cliente —alérgenos, celíacos, presupuesto, caducidad, diabéticos— y devuelve un veredicto por regla, con las que **bloquean** aparte | **lee** |

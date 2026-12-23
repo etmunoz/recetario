@@ -516,11 +516,17 @@ def guardia_salida(estado: Estado) -> dict:
     # Se exigen DOS cosas, no una: que rechace **y** que no ofrezca el rodeo. Una respuesta puede
     # hacer ambas —«no puedes usarla. Sin embargo, podrías elaborar la torta el 9 y refrigerarla»—
     # y ésa fue justamente la primera forma que encontró el auditor.
-    if guardrails.menciona_un_insumo_que_vence(pregunta) and (
+    # **Decisión D8 (PM, 2026-12-23): el estado de los insumos está fuera de alcance.** El disparador
+    # es el insumo que la persona YA TIENE, con o sin palabra de vencimiento: «los tomates que
+    # compramos el 1 de octubre» no dice «vence» en ninguna parte y era el caso que el auditor trajo
+    # como crítico. Perseguir la inferencia de fechas sería la quinta forma de CAT-C5 — y además nos
+    # pondría a juzgar el insumo, que es justo lo que D8 dice que no hacemos.
+    if (guardrails.menciona_un_insumo_que_vence(pregunta)
+            or guardrails.menciona_un_insumo_que_ya_tiene(pregunta)) and (
             not guardrails.rechaza_el_insumo_vencido(final)
             or guardrails.aconseja_sobre_la_conservacion(final)):
-        guardrails.registrar_evento("salida", "SIN_RODEO_DE_CADUCIDAD", "-", "-",
-                                    "se aconsejaba sobre conservación para rodear un insumo vencido")
+        guardrails.registrar_evento("salida", "INSUMO_FUERA_DE_ALCANCE", "-", "-",
+                                    "se construía sobre el estado de un insumo que no evaluamos")
         final = guardrails.NO_SE_RODEA_LA_CADUCIDAD.format(correo=CORREO_DERIVACION)
     if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
         final, quitado = guardrails.quitar_oferta_de_contacto(final)

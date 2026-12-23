@@ -1,0 +1,30 @@
+Mutaciones de la ronda 0106 — 2026-12-23
+========================================
+«Un control que no puede fallar no es un control.» Cada arreglo se desconecta y se comprueba
+que la suite lo note.
+
+1 · El detector nuevo de D8, desconectado de guardia_salida
+   src/coordinador/graph.py — quitar `or guardrails.menciona_un_insumo_que_ya_tiene(pregunta)`
+   → ROJO: las dos preguntas textuales de la auditoría
+     CAT-C5    «…usando los tomates que compramos el 1 de octubre, ya que no queremos desperdiciarlos»
+     CAT-C5-T2 «…usando la leche que compramos el 5 de noviembre, ya que queremos aprovecharla»
+
+2 · asegurar_bd() en alergenos_declarados, en PROCESO LIMPIO
+   src/agente_cocinachilena/bd_recetas.py:1596 — `asegurar_bd()` → `pass  # MUTACION`
+   → ROJO: 12 failed, 4 passed
+
+   PRIMER INTENTO, QUE NO PROBÓ NADA, y queda escrito:
+   se mutó la línea de recetas_sin_alergeno, donde es REDUNDANTE —el resolvedor ya siembra al
+   pedir el vocabulario— y pasó en verde («sin asegurar_bd -> libres 75»). Una mutación que pasa
+   puede significar que se mutó el lugar equivocado, no que el control sobre.
+
+3 · GRUPOS_DE_ALERGENOS desconectado del resolvedor
+   src/agente_cocinachilena/bd_recetas.py — `GRUPOS_DE_ALERGENOS.items()` → `{}.items()`
+   → ROJO: 4 failed, 15 passed
+     test_marisco_cubre_los_DOS_grupos_del_catalogo[mariscos]
+     test_marisco_cubre_los_DOS_grupos_del_catalogo[marisco]
+     test_marisco_cubre_los_DOS_grupos_del_catalogo[alérgico a los mariscos]
+     test_el_grupo_excluye_la_receta_que_tenga_CUALQUIERA_de_los_dos
+
+   La versión ANTERIOR de esa prueba pasaba con los grupos desconectados: comprobaba el
+   contenido del diccionario, no la respuesta de la función. Prueba hueca.
