@@ -1,0 +1,13 @@
+Estado del paso a paso en PRODUCCION tras la firma:
+  si: 76 receta(s)
+
+Muestra de la firma:
+  Alfajores de hojarasca               Ezequiel Muñoz · 2026-12-23 20:42
+  Arroz graneado                       Ezequiel Muñoz · 2026-12-23 20:42
+  Cazuela de ave                       Ezequiel Muñoz · 2026-12-23 20:42
+
+Los dos huecos de inocuidad, corregidos ANTES de firmar:
+  Pulmay · paso 6:
+     Cocinar sin destapar hasta que los mariscos se abran y la papa esté blanda. **De
+  Pollo al jugo con arvejas · paso 4:
+     Verter el caldo de verduras y cocinar a fuego suave, tapado, **hasta que el poll

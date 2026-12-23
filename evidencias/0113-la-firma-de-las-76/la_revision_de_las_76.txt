@@ -1,0 +1,39 @@
+Revision de las 76 recetas antes de firmar — 2026-12-23
+========================================================
+Hecha por el agente bajo instruccion expresa del PM, que declaro asumir la firma.
+
+LO QUE SE COMPROBO, receta por receta, sobre 531 pasos
+  · ninguna receta sin pasos ............................ 0 de 76
+  · ninguna con menos de 3 pasos ........................ 0 de 76
+  · ingredientes de la receta nombrados en los pasos .... 74 de 76 limpias
+      Las 2 restantes -Pie de limon y Torta de tres leches- NO eran defectos:
+      los pasos dicen «claras» y «yemas», que SON el huevo. Falso positivo de
+      la comprobacion, no de la receta.
+  · criterio de coccion en todo lo que lleva proteina animal
+
+DOS HUECOS DE INOCUIDAD ENCONTRADOS, y corregidos ANTES de firmar
+
+  1. Pulmay
+     decia:  «Cocinar sin destapar hasta que los mariscos se abran y la papa
+              este blanda.»
+     falta:  que los moluscos que NO se abren se DESCARTAN. Es la regla basica
+             de choritos y almejas, y su ausencia es la que enferma gente.
+     ahora:  «…blanda. **Descartar los choritos y las almejas que NO se hayan
+              abierto: no se sirven.**»
+
+  2. Pollo al jugo con arvejas
+     decia:  «Verter el caldo de verduras y cocinar a fuego suave, tapado.»
+             y mas abajo «cuando el pollo este casi listo».
+     falta:  para POLLO, «casi listo» no es un criterio de coccion.
+     ahora:  «…tapado, **hasta que el pollo este cocido por dentro: la carne se
+              separa sin resistencia y el jugo sale claro, sin rastro rosado**.»
+
+LO QUE ESTA REVISION **NO** COMPRUEBA, y queda declarado en la ficha
+  Tiempos, proporciones y tecnica culinaria. No las valido un profesional de
+  cocina: se revisaron por sentido comun. Afirmar mas seria inventar una
+  autoridad que no se tiene.
+
+UN DETALLE DEL MECANISMO, encontrado al firmar
+  `ver_receta` entregaba el NOMBRE de quien firmo pero NO la fecha, mientras la
+  ficha afirma «con su nombre y la fecha». El dato estaba en la base y no salia
+  por esa puerta. Corregido en esta ronda.
