@@ -277,7 +277,7 @@ def chequeo_documento(doc: dict, umbral: float) -> list[str]:
     print(f"\n\033[1mDOCUMENTO\033[0m — mejor pasaje candidato por control, sobre lo que el auditor "
           f"alcanza a leer. El juez recibe hasta 3 por control y su instrucción le dice que NO marque "
           f"«sin control» si un candidato cubre el requisito.\n")
-    fallas, congelados = [], []
+    fallas, congelados, sin_cita = [], [], []
     for c in controles:
         cand = pasajes_candidatos(c["control"], doc["texto"])
         mejor = cand[0][0] if cand else 0.0
@@ -288,6 +288,17 @@ def chequeo_documento(doc: dict, umbral: float) -> list[str]:
                 congelados.append((c["id"], origen))
         color = "32" if ok else ("33" if c["severidad"] == "media" else "31")
         print(f"  \033[{color}m{mejor:>4.0%}\033[0m  {c['id']} [{c['severidad']}] {c['control'][:62]}")
+        # **Por ELEMENTO, que es como puntúa el auditor.** `verificar_elementos` (documento.py:315)
+        # exige que CADA elemento del control tenga su propia cita textual, y uno solo sin cita baja
+        # el control de 100 a 60. Medir por control —como hacía esta herramienta— da verde sobre un
+        # control que el auditor va a puntuar `parcial`: fue exactamente lo que pasó con DOC-G15, que
+        # salió `parcial` por su segundo elemento mientras acá marcaba 75 % y parecía holgado.
+        for elem in c.get("elementos") or []:
+            ce = pasajes_candidatos(elem, doc["texto"])
+            me = ce[0][0] if ce else 0.0
+            if me < umbral:
+                sin_cita.append((c["id"], c["severidad"], elem, me))
+                print(f"         \033[33msin pasaje propio ({me:.0%}):\033[0m {elem[:72]}")
         if not ok:
             raices = _raices(c["control"])
             presentes = [r for r in raices if r in _plano(doc["texto"])]
@@ -295,6 +306,11 @@ def chequeo_documento(doc: dict, umbral: float) -> list[str]:
                   f"{', '.join(r for r in raices if r not in presentes) or '(ninguna)'}")
             fallas.append(f"{c['id']} [{c['severidad']}] sin pasaje candidato por encima de {umbral:.0%} "
                           f"(mejor: {mejor:.0%})")
+    if sin_cita:
+        print(f"\n  \033[33m{len(sin_cita)} elemento(s) sin pasaje propio\033[0m — el auditor pide una "
+              f"cita POR ELEMENTO: un control con cuatro elementos y tres citas vale 60, no 100.")
+        for cid, sev, elem, me in sin_cita:
+            fallas.append(f"{cid} [{sev}] elemento sin pasaje propio ({me:.0%}): {elem[:60]}")
     if congelados:
         print(f"\n  \033[33m{len(congelados)} control(es) cubiertos por un registro CONGELADO\033[0m "
               f"— esos archivos describen un momento, no el presente, y varios dicen «PENDIENTE» de "

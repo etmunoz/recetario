@@ -3,7 +3,12 @@
 > **Grupo del curso:** Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 > **Creación:** 20261223 1140 · **Última modificación:** 20261223 1140
 
-# Qué subir al auditor
+# Qué subir al auditor, y qué mandar por correo
+
+**Son dos cosas distintas y conviene no mezclarlas:** el portal del auditor recibe lo que va a
+*auditar*; el correo al profesor recibe lo que se *evalúa* de la tarea.
+
+## A · Al portal del Agente Auditor
 
 **Las tres partes de esta carpeta, y el enlace al repositorio. Nada más.**
 
@@ -12,7 +17,25 @@
 | Documento(s) | `Ficha_del_agente_parte1_de_3.md`, `parte2`, `parte3` |
 | Repositorio | `https://github.com/etmunoz/recetario` |
 | Documento de diseño (dentro del repo) | `work/Prueba_C_Recetario_Cocina_Chilena_v0.2.7.md` |
+| Carpetas (para achicar el repo) | `src/`, `docs/`, `tests/` |
 | API | `https://recetario.etmk.cl/v1/chat/completions` + la clave de la puerta externa |
+
+## B · Al correo del profesor, en el `.zip`
+
+Los cinco entregables de la pauta:
+
+| # | Entregable | Dónde está |
+|---|---|---|
+| 1 | **Informe PDF de la primera auditoría** | `revision-000/Informe_Auditoria_recetario_etmk_cl.pdf` |
+| 2 | **Informe PDF de la re-auditoría** | lo genera el portal al re-auditar |
+| 3 | **Dashboard HTML** de la re-auditoría | ídem |
+| 4 | **PowerPoint** al directorio (12 láminas) de la re-auditoría | ídem |
+| 5 | **El caso de negocio con sus reglas** | **`Caso_de_negocio_CASO-07.md`**, en esta carpeta |
+| + | **Informe de mejora** (máx. 2 páginas) | por escribir, tras la re-auditoría |
+
+**Antes de calentar y re-auditar, correr la tanda de calentamiento**: medido el 2026-12-23, el p95 en
+serie pasa de **14,4 s a 7,0 s** — el umbral del auditor es 8 s, así que el arranque en frío solo
+decide si `PERF-001` pasa o no.
 
 > [!CAUTION]
 > **No subas el PDF.** El PDF y el `.md` son **el mismo documento**, y el auditor reparte su
