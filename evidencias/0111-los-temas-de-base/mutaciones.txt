@@ -1,0 +1,9 @@
+Mutaciones de la ronda 0111 — 2026-12-23
+========================================
+1 · armar_menu · «siempre cabe» en el presupuesto
+    -> ROJO: test_cuando_NO_cabe_en_el_presupuesto_lo_dice
+2 · azucar · quitarle ficha_proveedor
+    -> ROJO: test_el_azucar_esta_declarada_como_producto_elaborado
+            test_una_receta_vegana_con_elaborados_dice_que_la_aptitud_depende_del_proceso
+3 · aviso de proveedor · dejarlo hablando solo de alergias
+    -> ROJO: test_una_receta_vegana_con_elaborados_dice_que_la_aptitud_depende_del_proceso

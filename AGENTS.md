@@ -74,7 +74,7 @@ Seis reglas duras. Las seis salen de algo que ya pasó o que ya costó caro.
 | Qué debe llegar a ser el sistema | [`analisis.md`](analisis.md) — brecha contra el punto 6, 39 requerimientos |
 | Qué hace hoy, y qué principios lo rigen | [`docs/requerimientos/`](docs/requerimientos/) — especificación (borrador) y constitución (preguntas al PM) |
 | Arquitectura técnica (viva) | [`docs/manuales/manual_tecnico.md`](docs/manuales/manual_tecnico.md) — **la única**; el diagrama ASCII de orientación rápida está en el [`README.md`](README.md) |
-| **Qué puede disparar el modelo** | [`docs/manuales/manual_agentes.md`](docs/manuales/manual_agentes.md) — las 14 herramientas, una sola escribe |
+| **Qué puede disparar el modelo** | [`docs/manuales/manual_agentes.md`](docs/manuales/manual_agentes.md) — las 15 herramientas, una sola escribe |
 | **Cómo se apaga el agente** (kill switch) | `src/config/pausa.py` · se acciona en el **sitio de administración** (`:8813`, rol admin) o con `AGENTES_PAUSADOS` en el servidor. **No es accionable desde fuera a propósito**: un interruptor que apaga la producción y que puede accionar un tercero es una denegación de servicio, no un control. El coordinador lo consulta en `consultar` **antes** de invocar al agente. Diseño en la ficha §6.2; prueba en `tests/test_pausa.py` |
 | Los manuales (nueve) | [`docs/manuales/`](docs/manuales/) — usuario · administrador · técnico · despliegue · agentes · resolución de problemas · seguridad · riesgos · **datos personales** |
 | **Qué se guarda de las personas, y cómo se borra** | [`docs/manuales/manual_datos_personales.md`](docs/manuales/manual_datos_personales.md) — plazos, purga automática y borrado a pedido |

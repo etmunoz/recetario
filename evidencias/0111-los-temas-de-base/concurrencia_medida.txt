@@ -1,0 +1,20 @@
+¿El sistema serializa bajo concurrencia? — medido en produccion, 2026-12-23
+============================================================================
+Mi hipotesis escrita en la ronda anterior era: «saturacion por concurrencia, SIN VERIFICAR».
+
+A · UNA sola, de referencia
+   HTTP 200 · 11.5s
+
+B · 2 EN PARALELO (usuarios distintos, para no tocar el limite de 20/usuario/60s)
+   codigos: [200, 200]
+   cada una: 3.3s, 5.2s
+   pared: 5.2s     · si SERIALIZARA seria 2 x 11.5 = 23.0s
+
+B · 4 EN PARALELO
+   codigos: [200, 200, 200, 200]
+   cada una: 4.3s, 6.0s, 8.6s, 10.3s
+   pared: 10.3s    · si SERIALIZARA seria 4 x 11.5 = 46.1s
+
+CONCLUSION: LA HIPOTESIS ERA FALSA. El sistema paraleliza bien.
+La lentitud no venia de la concurrencia: venia de CUANTAS VUELTAS AL MODELO
+necesita cada pregunta.
