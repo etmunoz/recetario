@@ -189,7 +189,12 @@ de Apache que sirve **15 sitios** en ese host compartido. Una falla de lectura d
 ```bash
 sudo chown root:root /etc/recetario.env
 sudo chmod 600 /etc/recetario.env
-sudo systemctl restart recetario-api recetario-web recetario-monitor recetario-admin recetario-fichas
+```
+
+Y reiniciar para que el nuevo contenido se lea (esto **no** necesita sudo):
+
+```bash
+bash tools/reiniciar_servicios.sh
 ```
 
 **Por qué eso no rompe los servicios:** `systemd` lee el `EnvironmentFile` **como root**, antes de

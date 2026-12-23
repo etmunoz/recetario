@@ -106,7 +106,7 @@ y deja **solo 2 agentes**.
   sudo -u postgres psql -c "CREATE DATABASE recetario OWNER recetario;"
   # luego rotar la clave a una aleatoria y escribir PG_DSN en /etc/recetario.env (sin pasarla por el chat)
   ```
-  Tras dejar `PG_DSN`, `sudo systemctl restart recetario-api`; el log muestra `[coordinador] checkpointer:
+  Tras dejar `PG_DSN`, reiniciar con `bash tools/reiniciar_servicios.sh`; el log muestra `[coordinador] checkpointer:
   postgres` en la primera `/consulta`. Ver [`../decisiones/ADR-0001-memoria-corto-plazo.md`](../decisiones/ADR-0001-memoria-corto-plazo.md).
   > **No queda ningún SQLite en disco.** `config.sqlite`, `usuarios.sqlite` y `data/recetas_cl.sqlite`
   > se retiraron: son tablas de PostgreSQL. El catálogo de recetas se siembra solo desde los

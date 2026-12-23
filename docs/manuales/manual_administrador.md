@@ -45,11 +45,15 @@ está en `origin`, o si este clon no tiene los hooks instalados. No es un obstá
 que la VPS corra código que no existe en ningún commit. Si de verdad hace falta forzarlo hay
 `--permitir-sucio`, que avisa en pantalla qué sube sin commitear.
 
-Después, **en la VPS y con sudo**, reiniciar solo lo que el cambio tocó:
+Después hay que reiniciar los servicios. **Desde tu máquina, y sin sudo:**
 
 ```bash
-sudo systemctl restart recetario-web recetario-api recetario-monitor recetario-langgraph recetario-fichas
+bash tools/reiniciar_servicios.sh
 ```
+
+Reinicia las seis unidades —derivadas de `deploy/systemd/`, no de una lista escrita al lado— y **verifica por cambio de PID** que cada una volvió. Intenta `systemctl` primero por si el operador sí tiene sudo, y si no lo hay manda la señal a los procesos del proyecto, que corren con **nuestro propio UID**; las seis unidades declaran `Restart=always`, así que systemd las levanta.
+
+> **Por qué no `sudo systemctl restart`:** en esta VPS no se puede. La cuenta de SSH (`etmkuseretmk2`) comparte el UID 5009 con `web6`, el usuario de sitio de ISPConfig, **con claves separadas**: `sudo` resuelve el UID a `web6` y pide *su* clave, y `web6` tiene `shell=/bin/false`, sólo el grupo `client1`, y no está en sudoers. **Ninguna clave lo abre.** La pregunta correcta no era cuál es la clave, sino de quién son los procesos.
 
 > **Si el cambio fue solo documentación, no reinicies.** El arranque de `recetario-langgraph` es
 > lento y reiniciar sin necesidad cuesta disponibilidad sin comprar nada. Para saber si cambió código:

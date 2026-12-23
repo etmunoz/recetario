@@ -1,0 +1,40 @@
+Servidor: etmkuseretmk2@etmk.cl · proyecto remoto: ~/recetario
+Unidades (6): recetario-admin recetario-api recetario-fichas recetario-langgraph recetario-monitor recetario-web
+  recetario-admin        -> src/canales/admin.py
+  recetario-api          -> uvicorn src.api.app:app
+  recetario-fichas       -> tools/configurar_fichas.py
+  recetario-langgraph    -> langgraph dev
+  recetario-monitor      -> src/canales/monitor.py
+  recetario-web          -> src/canales/web.py
+Ancla de los procesos propios: 'recetario/.venv/bin/'
+
+--- antes ---
+     606s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python src/canales/admin.py
+     605s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python src/canales/monitor.py
+     605s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python /var/www/clients/client1
+     605s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python src/canales/web.py
+     603s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python /var/www/clients/client1
+     602s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python -c from multiprocessing.
+     602s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python -c from multiprocessing.
+     597s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python tools/configurar_fichas.
+REINICIO: via senal -- sudo no esta disponible en esta cuenta.
+  (los procesos son nuestros: mismo uid. Restart=always los vuelve a levantar.)
+  senalados: 8 proceso(s) del proyecto
+  AVISO: tras 90s siguen vivos procesos senalados.
+--- despues (espere 90s) ---
+     695s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python /var/www/clients/client1
+     693s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python -c from multiprocessing.
+      88s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python src/canales/admin.py
+      88s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python src/canales/monitor.py
+      88s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python src/canales/web.py
+      88s  /var/www/clients/client1/web6/home/etmkuseretmk2/recetario/.venv/bin/python /var/www/clients/client1
+
+  [0;32mok[0m     recetario-admin        pid 2358000 -> 2359850
+  [0;32mok[0m     recetario-api          pid 2358002 -> 2359856
+  [0;32mok[0m     recetario-fichas       pid 2358217 -> 2360366
+  [0;32mok[0m     recetario-langgraph    pid 2358074 -> 2360202
+  [0;32mok[0m     recetario-monitor      pid 2358001 -> 2359851
+  [0;32mok[0m     recetario-web          pid 2358003 -> 2359852
+  (verificado tras esperar 2s mas)
+
+OK · las 6 unidades reiniciaron y responden.

@@ -108,6 +108,9 @@
 - [ ] Capturar acceso **permitido (200)** y **rechazado (401)** sin exponer la API_KEY.
 
 ## 7. Detener / reiniciar
+
+**Para el día a día, desde tu máquina y sin sudo:** `bash tools/reiniciar_servicios.sh` — reinicia las seis y verifica que volvieron. Lo de abajo es para la activación inicial, que la hace alguien **con root en el servidor**; la cuenta de SSH del proyecto **no tiene sudo** (comparte UID con `web6`, el usuario de sitio de ISPConfig).
+
 ```bash
 sudo systemctl restart recetario-api
 sudo systemctl stop recetario-monitor recetario-web recetario-api recetario-fichas recetario-langgraph

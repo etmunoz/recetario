@@ -1,0 +1,44 @@
+Hook de rama protegida — los cuatro caminos, 2026-12-23
+=======================================================
+1 · rama cualquiera (no debe frenar)
+   rc=0
+
+2 · main, el remoto SI protege
+[0;31m[pre-push] PUSH FRENADO -- apunta a la rama protegida main.[0m
+
+  [1mEl REMOTO protege esta rama, asi que NINGUNA variable local la abre.[0m
+  GitHub exige pull request y estos status checks: comprobaciones, instalador-en-windows.
+  Y enforce_admins esta activo: alcanza tambien al dueno de la repo.
+
+  Un push a esta rama SIEMPRE va a ser rechazado por el servidor. Por eso este hook
+  frena aca y no ofrece ninguna salida: frenarte ahora cuesta un segundo, y dejarte
+  pasar te cuesta la suite entera para que el rechazo llegue igual al final.
+
+  El camino, que es el unico que existe:
+
+      git push -u origin <tu-rama>
+      gh pr create --base main
+      gh pr checks <n>          # esperar los checks
+      gh pr merge <n> --merge
+
+   rc=1
+
+3 · main CON RECETARIO_PERMITIR_MAIN=1 (ya NO debe dejar pasar)
+[0;31m[pre-push] PUSH FRENADO -- apunta a la rama protegida main.[0m
+
+  [1mEl REMOTO protege esta rama, asi que NINGUNA variable local la abre.[0m
+  GitHub exige pull request y estos status checks: comprobaciones, instalador-en-windows.
+  Y enforce_admins esta activo: alcanza tambien al dueno de la repo.
+
+  Un push a esta rama SIEMPRE va a ser rechazado por el servidor. Por eso este hook
+  frena aca y no ofrece ninguna salida: frenarte ahora cuesta un segundo, y dejarte
+  pasar te cuesta la suite entera para que el rechazo llegue igual al final.
+
+  El camino, que es el unico que existe:
+
+      git push -u origin <tu-rama>
+      gh pr create --base main
+      gh pr checks <n>          # esperar los checks
+      gh pr merge <n> --merge
+
+   rc=1

@@ -203,8 +203,14 @@ echo "OK · codigo desplegado a la VPS ($SHA)."
 SERVICIOS=$(cd "$RAIZ/deploy/systemd" 2>/dev/null && grep -l '^WantedBy=' recetario-*.service 2>/dev/null | sed 's/\.service$//' | tr '\n' ' ')
 OMITIDAS=$(cd "$RAIZ/deploy/systemd" 2>/dev/null && grep -L '^WantedBy=' recetario-*.service 2>/dev/null | sed 's/\.service$//' | tr '\n' ' ')
 if [ -n "${SERVICIOS// /}" ]; then
-  echo "Reinicia los servicios afectados ($(echo $SERVICIOS | wc -w | tr -d ' ') unidades en deploy/systemd/):"
-  echo "  sudo systemctl restart $SERVICIOS"
+  # NO se imprime `sudo systemctl restart`: en esta maquina ESO NO SE PUEDE EJECUTAR, y se
+  # imprimio durante semanas. Medido el 2026-12-23: `web6` y el usuario de SSH comparten el uid
+  # 5009 con claves separadas, sudo pide la de `web6` -el usuario de sitio de ISPConfig, con
+  # shell=/bin/false y solo el grupo client1-, que no esta en sudoers y nunca va a estarlo.
+  # Costo media hora buscando una clave que no existia. La herramienta pregunta si hay sudo y,
+  # si no, manda la senal; y VERIFICA por cambio de PID que cada unidad haya vuelto.
+  echo "Reinicia y verifica ($(echo $SERVICIOS | wc -w | tr -d ' ') unidades en deploy/systemd/):"
+  echo "  bash tools/reiniciar_servicios.sh"
   if [ -n "${OMITIDAS// /}" ]; then
     echo "  (no se reinician, las dispara un timer: $OMITIDAS)"
   fi
@@ -212,6 +218,6 @@ else
   # Si el directorio no esta, se dice en vez de inventar una lista: una lista incompleta es peor
   # que ninguna, porque se copia sin mirar.
   echo "NO SE que servicios reiniciar: no encontre deploy/systemd/recetario-*.service." >&2
-  echo "  Reinicia con el patron, que no depende de ninguna lista:" >&2
-  echo "    sudo systemctl restart 'recetario-*'" >&2
+  echo "  Sin las unidades no hay de donde derivar ni que reiniciar ni como verificarlo." >&2
+  echo "    Recupera deploy/systemd/ antes de seguir." >&2
 fi
