@@ -86,7 +86,7 @@ que el gateway está protegido.
 **Cuándo sí es un problema:** si el **chat web** recibe 401. Entonces la `API_KEY` que tiene el BFF no
 coincide con la del gateway, porque uno de los dos se reinició con un entorno distinto.
 
-**Arreglo:** reiniciar los dos juntos — `sudo systemctl restart recetario-api recetario-web`.
+**Arreglo:** reiniciar los dos juntos con `bash tools/reiniciar_servicios.sh` (reinicia las seis y verifica). Si tienes sudo en el servidor, `sudo systemctl restart recetario-api recetario-web` hace lo mismo para esas dos; **la cuenta de SSH del proyecto no lo tiene** — ver la nota al final.
 
 ---
 
@@ -101,7 +101,7 @@ para que el sistema siga operando — a propósito —, pero **no persiste nada*
 postgres` cuando sí está durable.
 
 **Arreglo:** revisar `PG_DSN` en `/etc/recetario.env` y que PostgreSQL esté arriba. Después,
-`sudo systemctl restart recetario-api`.
+`bash tools/reiniciar_servicios.sh`.
 
 ### Y un caso que parece el mismo y no lo es: el login
 
@@ -263,3 +263,7 @@ nadie tenía ninguno de estos números: no había regresión, no había instrume
 | Reiniciar, actualizar, usuarios y claves | [`manual_administrador.md`](manual_administrador.md) |
 | Instalar desde cero | [`manual_despliegue.md`](manual_despliegue.md) |
 | Qué puede y qué no puede hacer el modelo | [`manual_agentes.md`](manual_agentes.md) |
+
+## Reiniciar los servicios, sin `sudo`
+
+> **Si no tienes `sudo` en esta máquina, no es un error tuyo:** la cuenta de SSH comparte el UID con `web6`, el usuario de sitio de ISPConfig, que no está en sudoers ni va a estarlo. Para reiniciar usa `bash tools/reiniciar_servicios.sh`, que intenta `systemctl` y, si no hay sudo, manda la señal a los procesos propios —son del mismo UID— y **verifica por cambio de PID** que cada unidad volvió.

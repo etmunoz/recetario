@@ -12,47 +12,139 @@
 # a su incorporacion no esta protegido, y ahi si se puede commitear en main. Este hook
 # cubre el paso que de verdad publica.
 #
-# El control que no dependeria de ningun clon es una branch protection rule en GitHub.
-# Medido el 2026-11-29: la API responde "Upgrade to GitHub Pro or make this repository
-# public to enable this feature" (403) para branch protection Y para rulesets, porque la
-# repo es privada y la cuenta no es Pro. Se decidio no pagar: hoy solo etmunoz tiene push.
+# POR QUE PREGUNTA AL REMOTO EN VEZ DE AFIRMAR DE MEMORIA  (2026-12-23)
+# Hasta hoy este archivo afirmaba, en un comentario del 2026-11-29, que GitHub NO podia
+# proteger la rama: "la API responde Upgrade to GitHub Pro (403) porque la repo es privada
+# y la cuenta no es Pro; se decidio no pagar". Sobre esa afirmacion se ofrecia una salida:
+# RECETARIO_PERMITIR_MAIN=1.
+#
+# Era falso. Medido hoy: la repo es PUBLICA, y main tiene proteccion completa -PR
+# obligatorio, los dos status checks, strict, y enforce_admins=true, que alcanza tambien al
+# dueno-. La salida NO PODIA FUNCIONAR, y costo una corrida entera de la suite (51 s) para
+# que el remoto rechazara igual. Una excepcion que no puede funcionar es peor que ninguna:
+# se ofrece, se usa, y el trabajo se pierde al final en vez de al principio.
+#
+# La forma del defecto: UN DATO SOBRE OTRO SISTEMA, COPIADO EN UN COMENTARIO. No falla
+# -sigue ahi, legible, con su fecha-; deja de ser verdad, y nada lo avisa. El arreglo no es
+# corregir el comentario: es PREGUNTAR, y decir NO SE cuando no se puede preguntar.
 #
 # Lee de stdin las lineas que git le pasa:  <ref local> <sha local> <ref remoto> <sha remoto>
 # El pre-push del manual NO lee stdin, asi que consumirlo aca no le quita nada.
 
 PROTEGIDAS="refs/heads/main refs/heads/master"
 HUBO=0
+REF_TOCADA=""
 
 while read -r _ref_local _sha_local ref_remoto _sha_remoto; do
     [ -z "$ref_remoto" ] && continue
     for p in $PROTEGIDAS; do
-        [ "$ref_remoto" = "$p" ] && HUBO=1
+        if [ "$ref_remoto" = "$p" ]; then
+            HUBO=1
+            REF_TOCADA="$ref_remoto"
+        fi
     done
 done
 
 [ "$HUBO" = "0" ] && exit 0
 
-if [ "${RECETARIO_PERMITIR_MAIN:-0}" = "1" ]; then
-    printf '\033[0;33m[pre-push] RECETARIO_PERMITIR_MAIN=1: empujo a una rama protegida a proposito.\033[0m\n'
-    exit 0
+RAMA="${REF_TOCADA#refs/heads/}"
+
+# ---------- Que dice el REMOTO, que es quien manda ----------
+# Tres respuestas, y la tercera no se disfraza de ninguna de las otras dos.
+REMOTO=no_se
+CHECKS=""
+ADMINS=""
+if command -v gh >/dev/null 2>&1; then
+    SLUG="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)"
+    if [ -n "$SLUG" ]; then
+        # UNA sola llamada: dos lineas, los checks exigidos y si alcanza a los admins.
+        # Se usa el --jq que trae gh y no el jq del sistema, que puede no estar instalado
+        # (no lo estaba en esta maquina hasta el 2026-12-23).
+        if INFO="$(gh api "repos/$SLUG/branches/$RAMA/protection" --jq '[(.required_status_checks.contexts // [] | join(", ")), (.enforce_admins.enabled // false | tostring)] | .[]' 2>/dev/null)"; then
+            REMOTO=si
+            CHECKS="$(printf '%s\n' "$INFO" | sed -n 1p)"
+            [ "$(printf '%s\n' "$INFO" | sed -n 2p)" = "true" ] && ADMINS=si
+        else
+            # Distinguir "no hay proteccion" de "no pude preguntar": un 404 es una
+            # respuesta; un fallo de red o de permisos NO lo es.
+            if gh api "repos/$SLUG" >/dev/null 2>&1; then
+                REMOTO=no
+            fi
+        fi
+    fi
 fi
 
-printf '\033[0;31m[pre-push] PUSH FRENADO -- apunta a una rama protegida.\033[0m\n'
-cat <<'AYUDA'
+printf '\033[0;31m[pre-push] PUSH FRENADO -- apunta a la rama protegida %s.\033[0m\n' "$RAMA"
+
+if [ "$REMOTO" = "si" ]; then
+    printf '\n'
+    printf '  \033[1mEl REMOTO protege esta rama, asi que NINGUNA variable local la abre.\033[0m\n'
+    printf '  GitHub exige pull request'
+    [ -n "$CHECKS" ] && printf ' y estos status checks: %s' "$CHECKS"
+    printf '.\n'
+    [ -n "$ADMINS" ] && printf '  Y enforce_admins esta activo: alcanza tambien al dueno de la repo.\n'
+    cat <<'AYUDA'
+
+  Un push a esta rama SIEMPRE va a ser rechazado por el servidor. Por eso este hook
+  frena aca y no ofrece ninguna salida: frenarte ahora cuesta un segundo, y dejarte
+  pasar te cuesta la suite entera para que el rechazo llegue igual al final.
+
+  El camino, que es el unico que existe:
+
+      git push -u origin <tu-rama>
+      gh pr create --base main
+      gh pr checks <n>          # esperar los checks
+      gh pr merge <n> --merge
+
+AYUDA
+    exit 1
+fi
+
+if [ "$REMOTO" = "no" ]; then
+    cat <<'AYUDA'
 
   La regla §8 de este proyecto: todo cambio entra por pull request. A main se llega
   FUSIONANDO el PR, no empujando.
 
-  Si lo que querias era publicar tu rama:
+  El REMOTO hoy NO protege esta rama -lo acabo de consultar-, asi que esta regla la
+  sostiene solo este hook. Si lo que querias era publicar tu rama:
 
       git push -u origin <tu-rama>
       gh pr create --base main
 
-  Excepcion deliberada, si de verdad hace falta:
+  Excepcion deliberada, si de verdad hace falta -y aca SI funciona:
 
       RECETARIO_PERMITIR_MAIN=1 git push origin main
 
   NO uses --no-verify: la regla §8 lo prohibe y apaga TAMBIEN las comprobaciones.
 
 AYUDA
+    if [ "${RECETARIO_PERMITIR_MAIN:-0}" = "1" ]; then
+        printf '\033[0;33m[pre-push] RECETARIO_PERMITIR_MAIN=1 y el remoto no protege %s: empujo a proposito.\033[0m\n' "$RAMA"
+        exit 0
+    fi
+    exit 1
+fi
+
+# ---------- NO SE: no se pudo preguntar ----------
+cat <<'AYUDA'
+
+  NO PUDE consultar si el remoto protege esta rama (sin `gh`, sin red o sin permisos),
+  asi que NO afirmo nada sobre lo que va a hacer el servidor.
+
+  La regla §8 de este proyecto vale igual: todo cambio entra por pull request.
+
+      git push -u origin <tu-rama>
+      gh pr create --base main
+
+  Si forzas con RECETARIO_PERMITIR_MAIN=1, este hook te deja pasar, pero el servidor
+  puede rechazarte igual DESPUES de correr la suite completa -ya paso el 2026-12-23-.
+
+  NO uses --no-verify: la regla §8 lo prohibe y apaga TAMBIEN las comprobaciones.
+
+AYUDA
+if [ "${RECETARIO_PERMITIR_MAIN:-0}" = "1" ]; then
+    printf '\033[0;33m[pre-push] RECETARIO_PERMITIR_MAIN=1: empujo sin saber que hara el remoto.\033[0m\n'
+    exit 0
+fi
 exit 1

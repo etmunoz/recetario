@@ -139,8 +139,11 @@ conviene la VPS; lo hermético (tests sin red/secretos) corre local.
   `*.sqlite`, `logs`, `.git`, `.venv`, y la **bitácora** (`prompts_ejecutados`/`respuestas`). **Ojo:
   NO excluye `evidencias/`** → si hay archivos grandes (videos), se suben al VPS. Para un deploy puntual,
   agregar `--exclude evidencias`.
-- **Después del rsync, el usuario reinicia** los servicios (sudo administrator):
-  `sudo systemctl restart <proyecto>-langgraph <proyecto>-fichas <proyecto>-api …`. **Tú no puedes.**
+- **Después del rsync hay que reiniciar**, y se hace con `bash tools/reiniciar_servicios.sh`.
+  Este renglón decía antes *«el usuario reinicia (sudo administrator)… **tú no puedes**»*, y **era una
+  media verdad de las caras**: el PM tampoco puede. Medido el 2026-12-23 —ver §16—, `sudo` no funciona
+  en esa cuenta con **ninguna** clave. Media hora buscando una que no existía, porque la nota afirmaba
+  que alguien sí podía.
 - **Orden de arranque:** `*-fichas` y `*-api` esperan a `:<puerto>/ok` de langgraph. Si un grafo falla
   al cargar (p. ej. el checkpointer), el server no levanta y `*-fichas` da **timeout** — revisar el log
   de langgraph corriéndolo a mano en un puerto alterno.
@@ -463,3 +466,46 @@ como «el control sobra».
 **Una mutación que pasa tiene dos causas, y se ven idénticas:** el control sobra, o **se mutó el lugar
 equivocado**. Antes de concluir lo primero hay que encontrar quién sostiene de verdad la propiedad
 —acá, `alergenos_declarados`— y mutar ahí: desconectado **ese**, caen 12 pruebas.
+
+## 16. Un servicio que no se puede reiniciar como dice el manual (2026-12-23)
+
+El manual de despliegue decía `sudo systemctl restart recetario-*`, y en esa máquina **eso no se puede
+ejecutar**. Lo que hay:
+
+```
+web6           uid=5009  shell=/bin/false   <- usuario de sitio de ISPConfig
+etmkuseretmk2  uid=5009  shell=/bin/bash    <- por donde entramos
+```
+
+**Dos entradas de `/etc/passwd` con el MISMO UID y claves separadas.** `sudo` resuelve el UID 5009 al
+primer nombre que encuentra —`web6`— y pide **la clave de `web6`**, que no es la del usuario de SSH.
+Y `web6` es el usuario de sitio: `shell=/bin/false`, sólo el grupo `client1`, **jamás en sudoers**.
+
+Se perdió media hora en el camino equivocado: cambiar la clave en ISPConfig. La pantalla de
+«Usuarios del SSH/SFTP» cambia la de `etmkuseretmk2`, que es **la otra entrada**; `sudo` iba a seguir
+rechazándola. **La pregunta correcta no era «¿cuál es la clave?» sino «¿de quién son estos
+procesos?»** — son del UID 5009, que es quien somos al entrar, así que se les manda una señal **sin
+clave de ningún tipo** y `Restart=always` los levanta.
+
+### Tres defectos que aparecieron escribiendo la herramienta, y los tres de la misma familia
+
+1. **El script se mataba a sí mismo.** `pkill -f` compara contra **toda la línea de comandos**, y la
+   del shell que corría el script **contenía el patrón** —se lo pasábamos como argumento—. Se cortaba
+   antes de verificar y el reinicio parecía haber fallado cuando había funcionado. Se arregla mirando
+   **el ejecutable** (`$2` de `args`), no la línea: el del servicio vive en el venv del proyecto, el de
+   un shell es `sh`. Y esa es además la **propiedad de seguridad**: la VPS es compartida —ahí corren
+   `agente2` (¡el Agente Auditor!), `ia_vetdesk_back` y `demo_agente` con el mismo UID—.
+2. **`ssh servidor sh -s -- a b c` junta los argumentos en UNA cadena**, que el shell remoto vuelve a
+   interpretar: el `|` que separaba las firmas se leyó como **tubería** y el remoto intentó *ejecutar*
+   `src/canales/monitor.py`. Van entre comillas simples.
+3. **La verificación dio un VERDE FALSO.** Preguntaba *«¿tiene menos de 300 segundos?»* y aprobó un
+   reinicio **que no ocurrió**: los procesos llevaban 130 s vivos de un reinicio anterior. **Un umbral
+   de edad inventado aprueba cualquier cosa reciente.** Lo que prueba el reinicio es que **el PID
+   cambió**, y eso no necesita umbral. Es la quinta vez en el proyecto que mido la forma en vez del
+   hecho (ver §15).
+
+Y una cuarta, de otra clase: **verificar no es sacar una foto.** `configurar_fichas` tarda ~30 s más
+que el resto y aparecía como «no volvió» cuando estaba arrancando; `langgraph dev` no muere al
+instante con `SIGTERM` y aparecía como «no reinició» porque se miraba antes de que muriera. Verificar
+es **esperar la condición con un límite**: un servicio que no vuelve en 90 s es un fallo; uno que
+tarda 30 s no lo es, y **una sola lectura no los distingue**.

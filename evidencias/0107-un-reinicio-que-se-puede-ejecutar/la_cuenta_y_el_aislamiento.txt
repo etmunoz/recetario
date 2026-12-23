@@ -1,0 +1,19 @@
+La cuenta, medida el 2026-12-23 — el dato que faltaba:
+uid=5009(web6) gid=5005(client1) groups=5005(client1)
+
+Las DOS entradas de /etc/passwd con el MISMO uid:
+  web6  uid=5009  shell=/bin/false
+  etmkuseretmk2  uid=5009  shell=/bin/bash
+
+sudo, sin clave:
+sudo: a password is required
+
+Procesos del uid, por proyecto (la VPS es COMPARTIDA):
+      5 agente2
+      4 demo_agente
+      8 ia_vetdesk_back
+     15 recetario
+
+Lo que el ancla recetario/.venv/bin/ alcanza:
+  procesos propios: 8
+  procesos AJENOS alcanzados: 0

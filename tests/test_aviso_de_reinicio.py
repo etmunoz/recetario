@@ -63,7 +63,19 @@ def test_el_aviso_nombra_todas_las_unidades_del_repo():
 
 def test_sin_el_directorio_dice_no_se_en_vez_de_inventar():
     """Una lista incompleta es peor que ninguna, porque se copia sin mirar. Si el directorio no
-    está, el script tiene que decirlo y ofrecer el patrón, que no depende de ninguna lista."""
+    está, el script tiene que **decirlo** en vez de inventar una lista.
+
+    **Esta prueba cambió el 2026-12-23, y el motivo importa.** Antes exigía que la rama del NO SÉ
+    ofreciera el patrón `sudo systemctl restart 'recetario-*'` «que no depende de ninguna lista».
+    Dependía de algo peor: de un `sudo` que **en esa máquina no existe** —la cuenta de SSH comparte
+    el UID con `web6`, el usuario de sitio de ISPConfig, que no está en sudoers—. O sea que la
+    prueba estaba **fijando una instrucción imposible de ejecutar**, y daba verde.
+
+    Sin `deploy/systemd/` no hay de dónde derivar las unidades **ni cómo verificar** que volvieron,
+    así que la respuesta honesta es decir que no se sabe y pedir recuperar el directorio. Ofrecer un
+    comodín sería volver a prometer algo que no funciona."""
     texto = SCRIPT.read_text(encoding="utf-8")
     assert "NO SE que servicios reiniciar" in texto, "falta la rama que admite no saber"
-    assert "'recetario-*'" in texto, "falta el patrón como alternativa que no depende de una lista"
+    assert "Recupera deploy/systemd/" in texto, "el NO SÉ no dice cómo salir de ahí"
+    assert "sudo systemctl restart 'recetario-*'" not in texto, \
+        "volvió el comodín con sudo, que en esta máquina no se puede ejecutar"
