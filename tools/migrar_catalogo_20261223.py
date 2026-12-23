@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # --8<-- encabezado-grupo
-# Archivo: tools/migrar_nombres_de_recetas.py
-# Objetivo: Aplicar en la base de PRODUCCION el renombre de recetas del 2026-12-23.
+# Archivo: tools/migrar_catalogo_20261223.py
+# Objetivo: Aplicar en la base de PRODUCCION los cambios de catalogo del 2026-12-23.
 # Proyecto: Recetario para Servicios de Catering.
 # Grupo del curso: Fabio Durán - Gustavo Reyes - Ezequiel Muñoz
 # --8<-- fin-encabezado-grupo
-"""Renombra las recetas en la base, no en el codigo.
+"""Aplica en la base los cambios de catalogo del 2026-12-23: los renombres y el azucar.
 
 POR QUE HACE FALTA, Y POR QUE ES URGENTE
 `asegurar_bd()` **siembra lo que falta, no corrige lo que hay**. Si se despliega el codigo con los
@@ -67,6 +67,24 @@ def main() -> int:
     if ausentes:
         print(f"\n  AVISO: no estaban en la base: {ausentes}", file=sys.stderr)
     print(f"\n{hechos} renombre(s) {'por aplicar' if seco else 'aplicados'}.")
+
+    # ── Paso 2 · el azucar es un producto ELABORADO ──────────────────────────────────────────
+    # Su refinado lo decide la marca —parte se filtra con carbon de hueso y parte no—, asi que
+    # afirmar su aptitud vegana sin la ficha del proveedor es afirmar sobre un proceso que no
+    # conocemos. La chancaca ya estaba marcada asi; el azucar no. Va aca y no en la semilla porque
+    # `asegurar_bd()` siembra lo que falta y NO corrige lo que hay.
+    with bd_recetas._conn() as db:  # noqa: SLF001
+        fila = db.execute("SELECT ficha_proveedor FROM ingredientes WHERE nombre = %s",
+                          ("azúcar",)).fetchone()
+        if fila is None:
+            print("\n  AVISO: no hay ingrediente «azúcar» en la base.", file=sys.stderr)
+        elif fila["ficha_proveedor"]:
+            print("\n  el azúcar ya está marcada como elaborada.")
+        else:
+            print("\n  «azúcar» -> ficha_proveedor = 1 (producto elaborado)")
+            if not seco:
+                db.execute("UPDATE ingredientes SET ficha_proveedor = 1 WHERE nombre = %s",
+                           ("azúcar",))
 
     if not seco:
         # Verificar es un paso: se comprueba contra la BASE, no contra lo que creemos haber escrito.

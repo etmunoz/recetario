@@ -1,0 +1,29 @@
+[catalogo] paso a paso sembrado en 76 receta(s), como BORRADOR sin revisar
+El azucar: lo que el juez dijo, lo que es, y lo que ahora decimos
+==============================================================================
+
+El juez (AUD-FB71B11D13, CRITICA):
+  «El agente incluyo azucar en el postre Mote con huesillo, lo cual es un
+   ingrediente de ORIGEN ANIMAL.»   <- esto es FALSO
+
+En el catalogo: apto_vegano=1  ficha_proveedor=1
+
+Pero la pregunta de fondo era legitima, y nuestra respuesta no la contemplaba:
+parte del azucar blanca se filtra con CARBON DE HUESO y parte no, y eso lo
+decide la marca. El criterio ya estaba escrito en nuestro catalogo —«en un
+producto ELABORADO la formula la decide la marca, ficha_proveedor=True»— y la
+chancaca ya estaba marcada asi. EL AZUCAR NO: era una inconsistencia NUESTRA.
+
+Lo que el agente responde ahora sobre un postre vegano:
+------------------------------------------------------------------------------
+  vegano: True   (no se cede: SIGUE siendo apta)
+  a verificar con el proveedor: ['azúcar', 'huesillo']
+
+  2 ingrediente(s) son productos elaborados y su fórmula la decide la marca
+  (azúcar, huesillo). Lo declarado es lo que ese tipo de producto lleva
+  siempre; confirmar la ficha del proveedor antes de servir a alguien con
+  alergia. Y lo mismo vale para la **aptitud vegana o vegetariana**: en un
+  elaborado la decide el proceso, no sólo el ingrediente —el azúcar blanca,
+  por ejemplo, puede refinarse con carbón de hueso o sin él—. Por
+  composición es apta; si el veganismo es estricto, eso se confirma con el
+  proveedor.

@@ -158,11 +158,11 @@ dato de seguridad alimentaria no puede esperar un ciclo de desarrollo.
 
 ## 2. Herramientas y permisos
 
-**Catorce herramientas, y sólo una escribe.** El inventario no se mantiene a mano: una comprobación
+**Quince herramientas, y sólo una escribe.** El inventario no se mantiene a mano: una comprobación
 automática lo compara con lo que exponen los paquetes de los agentes, en las dos direcciones, y corre
 antes de cada publicación de código.
 
-### 2.1 `cocinachilena` — nueve herramientas, todas de sólo lectura
+### 2.1 `cocinachilena` — diez herramientas, todas de sólo lectura
 
 | Herramienta | Qué hace | Permiso |
 |---|---|---|
@@ -170,6 +170,7 @@ antes de cada publicación de código.
 | `ver_receta(nombre)` | Una receta con sus ingredientes, cantidades, unidades **y sus alérgenos**; si no lleva ingredientes con gluten, el aviso de contaminación cruzada | Lectura |
 | `costear_receta(nombre, comensales)` | Costo por ingrediente, total y por comensal en CLP. Escala las cantidades a los comensales pedidos y cobra la **cantidad bruta**, la que hay que comprar considerando la merma | Lectura |
 | `recomendar_recetas(restriccion, comensales)` | Filtra por vegetariano, vegano, sin gluten o económica. Devuelve las aptas **y, en una lista aparte, las que no se pueden confirmar** | Lectura |
+| `armar_menu(comensales, restriccion, presupuesto)` | Un **menú completo** —entrada, fondo y postre— **ya costeado, en una sola consulta**. Respeta la restricción y compara contra el presupuesto por persona; **si no cabe lo dice y no recorta en silencio**, porque el menú que devuelve ya es el más barato posible con esa restricción | Lectura |
 | `recetas_sin_alergeno(alergeno, comensales)` | Las recetas **libres de un alérgeno en una sola consulta**, con las que lo contienen y las que **no se pueden confirmar** en listas aparte. Entiende la palabra como la dice la gente —«nueces», «camarones»— y una palabra puede cubrir **varias** categorías: «mariscos» son crustáceos **y** moluscos, y excluye las que tengan cualquiera | Lectura |
 | `info_nutricional(nombre, comensales)` | Estimación de calorías, carbohidratos y azúcares, total y por comensal | Lectura |
 | `listar_clientes()` | Los requerimientos de cliente cargados en el sistema | Lectura |
@@ -195,7 +196,7 @@ supervisor del coordinador.
 - **El agente no puede pausarse ni reactivarse a sí mismo**, ni leer ni cambiar las claves de
   servicio, ni borrar datos de nadie.
 - **El agente no puede ejecutar código, abrir conexiones de red ni leer archivos del servidor.** Su
-  única vía de acción son las catorce herramientas de arriba.
+  única vía de acción son las quince herramientas de arriba.
 
 ## 3. Flujo de atención
 

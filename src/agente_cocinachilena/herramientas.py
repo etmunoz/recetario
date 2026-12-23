@@ -63,6 +63,20 @@ def recetas_sin_alergeno(alergeno: str, personas: int = 4) -> dict:
 
 
 @tool
+def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_persona: int = 0) -> dict:
+    """Arma un MENÚ COMPLETO —entrada, fondo y postre— ya costeado, en UNA sola llamada. Úsala
+    siempre que pidan un menú, en vez de encadenar recomendar_recetas + costear_receta por cada
+    plato: eso gasta llamadas y puede agotar el límite del turno. Acepta una restricción
+    ('vegetariano', 'vegano', 'sin gluten', 'economica') y un presupuesto por persona. Devuelve
+    {personas, menu:[{tiempo, receta, por_persona_clp, total_clp, detalle}], por_persona_clp,
+    total_clp} y, si diste presupuesto, {cabe, diferencia_clp_por_persona}. **Si NO cabe lo dice en
+    `nota` y NO recorta en silencio**: el menú que devuelve ya es el más barato posible con esa
+    restricción. El paso a paso no viene: se pide por receta con ver_receta."""
+    return bd_recetas.armar_menu(personas=personas, restriccion=restriccion,
+                                 presupuesto_clp_por_persona=presupuesto_clp_por_persona)
+
+
+@tool
 def info_nutricional(nombre: str, personas: int = 4) -> dict:
     """Estimación nutricional APROXIMADA (kcal total y por persona) de una receta para `personas`.
     Es una estimación a partir de valores tipo por ingrediente, NO asesoría nutricional. Devuelve
@@ -150,5 +164,5 @@ def _buscar_cliente(cliente: str):  # noqa: ANN202
 
 
 HERRAMIENTAS = [listar_recetas, ver_receta, costear_receta, recomendar_recetas,
-                recetas_sin_alergeno, info_nutricional,
+                recetas_sin_alergeno, armar_menu, info_nutricional,
                 listar_clientes, evaluar_para_cliente, evaluar_entrega_para_cliente]

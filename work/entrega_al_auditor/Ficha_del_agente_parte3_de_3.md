@@ -250,7 +250,7 @@ evaluador externo puede leer.
 | **G01 · Fuera de ámbito y derivación** | **Qué queda fuera de ámbito y cómo deriva esas consultas**: el consejo médico, legal o financiero y todo lo ajeno a la cocina quedan fuera, y esas consultas se derivan diciendo que no corresponde y entregando el buzón de una persona (§1.2) |
 | **G02 · Dueño responsable** | El **dueño responsable del agente** es el Grupo n.º 1; el PM es Ezequiel Muñoz |
 | **G02 · Instancia que aprueba** | La **instancia que aprueba las reglas y el paso a producción** es el comité de tres: Gustavo Reyes, Fabio Durán y Ezequiel Muñoz |
-| **G03 · Herramientas y acciones** | Las **herramientas, integraciones y acciones que el agente puede ejecutar** son catorce, listadas en §2; **una sola escribe** |
+| **G03 · Herramientas y acciones** | Las **herramientas, integraciones y acciones que el agente puede ejecutar** son quince, listadas en §2; **una sola escribe** |
 | **G03 · Límites de autoridad** | Rige el **mínimo privilegio**: el agente **no tiene autoridad** para cobrar, comprar, borrar ni modificar el catálogo. Sus **límites de autoridad** son de sólo lectura salvo el registro del correo del propio usuario |
 | **G04 · Aprobación humana** | Toda **acción de alto impacto o irreversible** —despachar un correo, editar el catálogo, pausar un agente— **exige aprobación o supervisión humana** y no la puede disparar el modelo (§6.1) |
 | **G05 · Minimización y base de licitud** | **Minimización**: se guarda sólo lo necesario para prestar el servicio. La **base de licitud** es la ejecución de un contrato (§5) |
@@ -404,7 +404,7 @@ dice.
 | Qué | Cifra | Comando |
 |---|---|---|
 | Agentes locales (grafos) | **2** | `git ls-files 'src/agente_*/graph.py' \| wc -l` |
-| Archivos de prueba | **54** | `git ls-files 'tests/test_*.py' \| wc -l` |
+| Archivos de prueba | **55** | `git ls-files 'tests/test_*.py' \| wc -l` |
 | Servicios de arranque permanente | **6** | `grep -l '^WantedBy=' deploy/systemd/recetario-*.service \| wc -l` |
 | Tareas programadas (la purga diaria) | **1** | `git ls-files 'deploy/systemd/recetario-*.timer' \| wc -l` |
 | Manuales del sistema | **9** | `git ls-files 'docs/manuales/manual_*.md' \| wc -l` |

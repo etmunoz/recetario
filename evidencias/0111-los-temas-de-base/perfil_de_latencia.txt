@@ -1,0 +1,21 @@
+Que pregunta cuesta cuanto — produccion, 2026-12-23, secuencial con pausa
+=========================================================================
+caso                            HTTP     seg
+----------------------------------------------
+1 llamada  · meta                200     3.5
+1 llamada  · catalogo            200     7.2
+1 herram.  · costeo              200     3.8
+1 herram.  · alergeno            200     5.0
+1 herram.  · nutricion           200     4.9
+MENU 3 tiempos + costeo          200     3.4
+MENU + restriccion               200     5.9
+MENU + presupuesto               200    10.7  <-- UNICA sobre el umbral de 8 s
+----------------------------------------------
+
+La unica por encima del umbral es la que obliga a COMPONER:
+  recomendar_recetas -> costear_receta por cada candidata -> comparar con el presupuesto.
+Cada paso es una vuelta al modelo, y el tope del turno son 8.
+
+Y es EXACTAMENTE la forma de la pregunta que se corto en el timeout de 60 s en
+AUD-FB71B11D13: «almuerzo de negocios para 30 personas, sin gluten, el costo no
+debe superar los $8.000 por persona, incluye todos los detalles».

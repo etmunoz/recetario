@@ -306,7 +306,17 @@ CATALOGO: dict[str, tuple[str, float, float, str, int, int, str, bool]] = {
     # --- condimentos, grasas y bebidas ---
     "aceite":              ("ml", 3.0, 8.8, "condimento", 1, 1, "", True),
     "aceite de oliva":     ("ml", 8.0, 8.8, "condimento", 1, 1, "", False),
-    "azúcar":              ("g", 1.3, 4.0, "condimento", 1, 1, "", False),
+    # El azucar es un producto ELABORADO y su refinado lo decide la marca: parte de la azucar
+    # blanca se filtra con CARBON DE HUESO, de origen animal, y parte no. Por composicion es
+    # vegetal —y por eso `apto_vegano=1` se queda— pero **afirmarlo sin la ficha del proveedor
+    # es afirmar sobre un proceso que no conocemos**. La chancaca ya estaba marcada asi; el
+    # azucar no, y era una inconsistencia nuestra: el criterio escrito arriba dice que un
+    # elaborado lleva `ficha_proveedor=True`.
+    #
+    # Lo encontro una auditoria (AUD-FB71B11D13) por el camino equivocado —afirmo que «el
+    # azucar es un ingrediente de origen animal», que es falso— pero la pregunta de fondo era
+    # legitima y nuestra respuesta no la contemplaba.
+    "azúcar":              ("g", 1.3, 4.0, "condimento", 1, 1, "", True),
     "miel":                ("g", 12.0, 3.0, "condimento", 1, 0, "", False),
     "sal":                 ("g", 1.0, 0.0, "condimento", 1, 1, "", False),
     "pimienta":            ("g", 60.0, 2.5, "condimento", 1, 1, "", False),
@@ -1472,12 +1482,21 @@ def clasificar(nombre: str) -> dict:
     # impide afirmar: impide afirmar SIN leer la ficha, y por eso viaja aparte y no apaga el «si».
     if con_ficha:
         out["ingredientes_a_verificar_con_proveedor"] = sorted(set(con_ficha))
+        # El aviso hablaba SOLO de alergias, y la fórmula de un elaborado también decide si es
+        # apto vegano: el azúcar blanca puede filtrarse con carbón de hueso. Afirmar «vegano» sobre
+        # un elaborado sin su ficha es afirmar sobre un proceso que no conocemos — la misma regla
+        # que ya aplicamos a los alérgenos, en el otro campo del mismo dato.
+        apto = out["vegano"] or out["vegetariano"]
         out["nota_proveedor"] = (
             f"{len(set(con_ficha))} ingrediente(s) son productos elaborados y su fórmula la decide la "
             f"marca ({', '.join(sorted(set(con_ficha))[:4])}"
             f"{' y otros' if len(set(con_ficha)) > 4 else ''}). Lo declarado es lo que ese tipo de "
             f"producto lleva siempre; confirmar la ficha del proveedor antes de servir a alguien con "
-            f"alergia.")
+            f"alergia."
+            + (" Y lo mismo vale para la **aptitud vegana o vegetariana**: en un elaborado la decide "
+               "el proceso, no sólo el ingrediente —el azúcar blanca, por ejemplo, puede refinarse "
+               "con carbón de hueso o sin él—. Por composición es apta; si el veganismo es estricto, "
+               "eso se confirma con el proveedor." if apto else ""))
     if sin_dato:
         out["ingredientes_sin_dato"] = sorted(sin_dato)
         out["advertencia"] = (
@@ -1642,6 +1661,121 @@ def recetas_sin_alergeno(alergeno: str, personas: int = 4) -> dict:
         out["nota"] = f"Ninguna receta del catálogo se puede afirmar libre de «{a}»."
     return out
 
+
+
+# ── PERF · Un menú completo en UNA llamada ──────────────────────────────────────────────────────
+#
+# POR QUE EXISTE, Y QUE MIDE  (2026-12-23)
+# «Necesito un menú para 30 personas, sin gluten, que no supere los $8.000 por persona» obligaba al
+# agente a componer: `recomendar_recetas`, despues `costear_receta` por cada candidata, despues
+# comparar con el presupuesto. Cada paso es una vuelta al modelo. Medido en produccion, esa
+# pregunta tardaba **10,7 s** — la unica de ocho formas por encima del umbral de 8 s del auditor— y
+# en `AUD-FB71B11D13` una de esa misma forma **se corto en el timeout de 60 s**.
+#
+# Es el mismo defecto que `recetas_sin_alergeno` vino a resolver: el agente sabia que hacer y no
+# tenia con que hacerlo de una vez. La diferencia no es de estilo: componer a mano **gasta llamadas
+# al modelo**, y el sistema tiene un tope de 8 por turno —cuando se agota, el usuario ve
+# «Model call limits exceeded» en vez de una respuesta—.
+#
+# Y hay una segunda razon, que importa mas que la velocidad: **componer a mano es donde se cuelan
+# los errores**. Elegir las recetas, costearlas y compararlas contra el presupuesto en una funcion
+# hace que el resultado sea el mismo todas las veces.
+
+# Un menu es entrada + fondo + postre. Las otras categorias del catalogo —acompanamiento, bebida,
+# salsa, pan— NO entran a menos que se pidan: un menu de tres tiempos con una salsa de postre seria
+# correcto segun los datos y absurdo para quien lo lee.
+TIEMPOS_DEL_MENU = ("entrada", "fondo", "postre")
+
+
+def armar_menu(personas: int = 4, restriccion: str = "", presupuesto_clp_por_persona: int = 0) -> dict:
+    """Objetivo: un menu completo -entrada, fondo y postre- costeado, en UNA consulta.
+    Entradas: personas (int), restriccion (str, opcional), presupuesto por persona (int, opcional).
+    Salida: dict con `menu`, `total_clp`, `por_persona_clp` y, si hay presupuesto, `cabe` y su
+    detalle; o `{nota}` si no se puede armar.
+
+    **Si no cabe en el presupuesto se DICE, no se recorta en silencio.** Entregar un menu que se
+    pasa sin avisar es el hallazgo CAT-A1; entregar uno mas barato sin decir que se cambio por
+    precio es peor, porque se ve como si eso fuera lo pedido.
+    """
+    asegurar_bd()
+    n = max(1, int(personas or 4))
+    tope = int(presupuesto_clp_por_persona or 0)
+
+    if restriccion:
+        apto = recetas_por_restriccion(restriccion, personas=n)
+        if "recetas" not in apto:
+            return {"nota": apto.get("nota", f"No manejo la restricción «{restriccion}».")}
+        candidatas = [r["receta"] for r in apto["recetas"]]
+        aviso = apto.get("aviso_celiacos")
+    else:
+        with _conn() as db:
+            candidatas = [f["nombre"] for f in
+                          db.execute("SELECT nombre FROM recetas ORDER BY nombre").fetchall()]
+        aviso = None
+
+    # Por tiempo, la mas barata que cumpla: ante un presupuesto, empezar por lo caro y recortar
+    # despues da un menu distinto cada vez.
+    por_tiempo: dict[str, list[tuple[int, str]]] = {t: [] for t in TIEMPOS_DEL_MENU}
+    for nombre in candidatas:
+        cat = CATEGORIA_RECETA.get(nombre)
+        if cat not in por_tiempo:
+            continue
+        costo = costear_receta(nombre, personas=n)
+        if "por_persona_clp" in costo:
+            por_tiempo[cat].append((int(costo["por_persona_clp"]), nombre))
+    for lista in por_tiempo.values():
+        lista.sort()
+
+    faltan = [t for t in TIEMPOS_DEL_MENU if not por_tiempo[t]]
+    if faltan:
+        return {"nota": f"No puedo armar un menú completo: el catálogo no tiene "
+                        + " ni ".join(faltan)
+                        + (f" que cumpla «{restriccion}»." if restriccion else "."),
+                "falta": faltan}
+
+    menu, total_pp = [], 0
+    for tiempo in TIEMPOS_DEL_MENU:
+        pp, nombre = por_tiempo[tiempo][0]
+        det = costear_receta(nombre, personas=n)
+        menu.append({"tiempo": tiempo, "receta": nombre, "por_persona_clp": pp,
+                     "total_clp": det.get("total_clp"), "detalle": det.get("detalle", [])})
+        total_pp += pp
+
+    salida: dict = {"personas": n, "menu": menu,
+                    "por_persona_clp": total_pp,
+                    "total_clp": sum(p["total_clp"] or 0 for p in menu)}
+    if restriccion:
+        salida["restriccion"] = restriccion
+    if aviso:
+        salida["aviso_celiacos"] = aviso
+    if tope:
+        salida["presupuesto_clp_por_persona"] = tope
+        salida["cabe"] = total_pp <= tope
+        salida["diferencia_clp_por_persona"] = tope - total_pp
+        if not salida["cabe"]:
+            salida["nota"] = (
+                f"**Este menú no cabe en el presupuesto**: cuesta ${total_pp:,} por persona y el "
+                f"tope es ${tope:,} — se pasa por ${total_pp - tope:,}. Y ya es el más barato que "
+                "el catálogo puede armar con esa restricción, así que no hay de dónde recortar sin "
+                "cambiar lo pedido. Dime si subes el presupuesto o si saco un tiempo del menú."
+            ).replace(",", ".")
+    # Si el menu se armo contra una restriccion, el aviso de proveedor VIAJA CON EL. Afirmar
+    # «menu vegano» sin decir que la aptitud de un elaborado depende de su proceso es afirmar sobre
+    # algo que no conocemos — y es lo que un auditor leyo como ingrediente animal oculto.
+    if restriccion:
+        a_verificar: list[str] = []
+        for plato in menu:
+            det = ver_receta(plato["receta"])
+            a_verificar += det.get("ingredientes_a_verificar_con_proveedor", [])
+            if det.get("nota_proveedor"):
+                salida.setdefault("nota_proveedor", det["nota_proveedor"])
+        if a_verificar:
+            salida["ingredientes_a_verificar_con_proveedor"] = sorted(set(a_verificar))
+
+    # El paso a paso NO se promete: sale de `ver_receta` y solo si una persona lo firmo.
+    salida["nota_pasos"] = ("El paso a paso no va incluido salvo que esté verificado: pídelo por "
+                            "receta y te digo si lo tengo.")
+    return salida
 
 def alergenos_declarados() -> set[str]:
     """Objetivo: el vocabulario de alérgenos que el catálogo usa de verdad. Salida: set[str].
