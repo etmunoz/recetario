@@ -72,3 +72,9 @@ recuento de riesgos|uv run --no-sync python tools/verificar_recuento_de_riesgos.
 # Sin eso sale 2 (NO SE) y el hook no frena. Encontro el README afirmando 23 archivos de prueba
 # cuando habia 26. La bitacora queda fuera a proposito: registra un momento, no el presente.
 cifras de la documentacion|uv run --no-sync python tools/verificar_cifras_vivas.py
+
+# Las reglas del auditor que copiamos en tools/reglas_del_auditor.py. Una copia envejece sin avisar
+# y sigue dando verde: el mismo mecanismo de preauditoria.py ya atrapo dos derivas reales. Sale con
+# 2 (NO SE) si el repositorio del auditor no esta en esta maquina, y entonces no frena: no se puede
+# comprobar una copia contra un original ausente, y fingir que si seria el verde que no miro nada.
+reglas del auditor al dia|uv run --no-sync python tools/reglas_del_auditor.py --verificar-fuente
