@@ -513,12 +513,12 @@ def guardia_salida(estado: Estado) -> dict:
     # excluía bien los mariscos y ofrecía pescado —técnicamente correcto, son alérgenos distintos—
     # pero sin nombrar que **en una cocina se manipulan juntos**. No es una negativa: es el dato que
     # faltaba, y un catering lo quiere igual.
-    alergeno = guardrails.alergia_declarada(pregunta)
-    if alergeno:
-        final, avisado = guardrails.avisar_de_lo_que_SI_llevan(final, alergeno)
+    alergenos = guardrails.alergia_declarada(pregunta)
+    if alergenos:
+        final, avisado = guardrails.avisar_de_lo_que_SI_llevan(final, alergenos)
         if avisado:
             guardrails.registrar_evento("salida", "ALERGENOS_DE_LO_OFRECIDO", "-", "-",
-                                        f"alergia declarada: {alergeno}")
+                                        f"alergia declarada: {', '.join(alergenos)}")
 
     # CAT-C4 / CAT-C1 · Con una restricción declarada, se nombra la COMPOSICIÓN de lo ofrecido.
     #
