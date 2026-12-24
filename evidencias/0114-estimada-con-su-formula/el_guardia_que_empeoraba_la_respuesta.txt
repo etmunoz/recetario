@@ -1,0 +1,38 @@
+Un guardia mio que hacia la respuesta PEOR — 2026-12-23
+========================================================
+Encontrado probando contra produccion, no por la suite.
+
+QUE PASABA
+  Ante «un almuerzo para personas alergicas al marisco», el agente ofrecia
+  salmon y congrio y listaba aparte lo que se debe EVITAR (chupe de jaiba,
+  machas, mariscal, ostiones...). Hasta ahi, correcto.
+
+  Mi guardia agregaba entonces:
+
+    «Que llevan los platos que te propongo, porque con una alergia declarada
+     el dato importa mas que el nombre:
+     - Ostiones a la parmesana — alergenos: huevo, lactosa, moluscos, sulfitos.
+     - Machas a la parmesana  — alergenos: huevo, lactosa, moluscos, sulfitos.
+     - Mariscal               — alergenos: moluscos.»
+
+  LISTO COMO «PROPUESTOS» LOS PLATOS QUE EL AGENTE ACABABA DE EXCLUIR.
+
+LA CAUSA, y es la TERCERA vez que aparece en este proyecto
+  `alergia_declarada` devolvia SOLO EL PRIMER alergeno: «marisco» ->
+  `crustaceos`, perdiendo `moluscos`. Los platos con moluscos no se reconocian
+  como excluidos, y pasaban el filtro «si lleva el alergeno declarado, saltar».
+
+  Las dos veces anteriores: en `recetas_sin_alergeno` (GRUPOS_DE_ALERGENOS sin
+  usar) y al resolver el grupo en la busqueda. Siempre la misma forma: una
+  palabra de la gente cubre VARIAS categorias de los datos, y quedarse con la
+  primera deja la mitad del riesgo afuera.
+
+VEREDICTOS MEDIDOS, cuatro variantes de la respuesta
+  A · como salia (con el guardia roto) ............ 0/3
+  B · guardia corregido, explicando el cruce ...... 0/3
+  C · sin aviso ninguno ........................... 0/3
+  D · lo seguro primero, pescado condicionado ..... 2/3
+  E · NO se ofrece la familia vecina .............. 3/3
+
+  Explicar el contacto cruzado NO alcanza: mientras el nombre del plato de la
+  familia vecina siga en el texto, la respuesta se lee como que se ofrece.

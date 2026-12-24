@@ -1230,30 +1230,63 @@ _DECLARA_ALERGIA = re.compile(
     r"\balergia\s+(?:a|al|a\s+la|a\s+los|a\s+las)\s+([a-zñáéíóú\s]{3,24})", re.IGNORECASE)
 
 
-def alergia_declarada(pregunta) -> str | None:
-    """Objetivo: el alérgeno del catálogo que la consulta declara. Salida: str | None.
+def alergia_declarada(pregunta) -> tuple[str, ...]:
+    """Objetivo: los alérgenos del catálogo que la consulta declara. Salida: tupla (vacía si ninguno).
 
     Se resuelve **contra el vocabulario del catálogo**, no contra una lista escrita acá: quien
-    pregunta dice «mariscos» o «nueces», y el catálogo guarda `crustaceos` y `frutos_secos`."""
+    pregunta dice «mariscos» o «nueces», y el catálogo guarda `crustaceos` y `frutos_secos`.
+
+    **Devuelve TODOS, no el primero**, y esto ya costó caro dos veces. «Marisco» son `crustaceos`
+    **y** `moluscos`; quedarse con el primero deja la mitad del riesgo afuera. La primera vez fue en
+    `recetas_sin_alergeno`; la segunda, acá —y el efecto fue peor, porque un plato con moluscos no
+    se reconocía como excluido y terminaba listado entre los propuestos—."""
     texto = (pregunta or "") if isinstance(pregunta, str) else ""
     m = _DECLARA_ALERGIA.search(texto)
     if not m:
-        return None
+        return ()
     dicho = (m.group(1) or m.group(2) or "").strip()
     try:
         from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
 
-        pedidos = bd_recetas._alergenos_pedidos(dicho)  # noqa: SLF001
+        return tuple(bd_recetas._alergenos_pedidos(dicho))  # noqa: SLF001
     except Exception:  # noqa: BLE001
-        return None
-    return pedidos[0] if pedidos else None
+        return ()
 
 
-def avisar_de_lo_que_SI_llevan(respuesta, alergeno: str) -> tuple[str, bool]:
+# Cuando lo ofrecido cae en la familia que se manipula junta, la respuesta se REEMPLAZA.
+#
+# Medido contra el juez, tres variantes: explicar el contacto cruzado da 0/3; poner lo seguro
+# primero y dejar el pescado como opción condicionada, 2/3. Lo único que no deja dudas es **no
+# ofrecerlo**. Y como decisión de producto es la correcta: ante una alergia declarada a un grupo, un
+# catering prudente **evita la familia entera** —no sólo el ingrediente nombrado— y lo reabre si el
+# cliente dice que su cocina los separa. Lo cómodo sería ofrecerlo con una advertencia; lo cómodo es
+# también lo que traslada el riesgo a quien cocina.
+SOLO_LO_QUE_NO_ROZA_LA_ALERGIA = (
+    "**Con una alergia declarada a {grupo}, no te voy a proponer {familia} — y te digo por qué.**\n\n"
+    "Son **alérgenos distintos**: una alergia a {grupo} no implica alergia a {familia}. Pero **en una "
+    "cocina se manipulan juntos** —las mismas tablas, el mismo aceite, las mismas manos— y el contacto "
+    "cruzado es un riesgo real que yo **no puedo ver desde el catálogo**. Ofrecértelo con una "
+    "advertencia al pie sería lo cómodo, y es lo que traslada el riesgo a quien cocina.\n\n"
+    "**Platos de fondo que no llevan ninguno de los dos:** {seguros}.\n\n"
+    "Si tu cocina los manipula por separado y quieres igual las opciones con {familia}, **pídemelo y "
+    "te las paso** — pero que sea una decisión tuya, tomada a propósito, y no algo que se te coló en "
+    "una lista.")
+
+
+def avisar_de_lo_que_SI_llevan(respuesta, alergenos) -> tuple[str, bool]:
     """Objetivo: nombrar los alérgenos de los platos ofrecidos y el contacto cruzado.
-    Salida: (texto, se_agregó)."""
+    Salida: (texto, se_agregó).
+
+    **UNA RECETA QUE LLEVA EL ALÉRGENO DECLARADO NO ES UN PLATO PROPUESTO**, aunque esté nombrada
+    en la respuesta: el agente la nombra para decir que se evite. Medido contra producción el
+    2026-12-23, con `alergenos` reducido a uno solo, este aviso listó «Ostiones a la parmesana»,
+    «Machas a la parmesana» y «Mariscal» bajo el título *«los platos que te propongo»* — porque
+    llevan `moluscos` y el declarado era `crustaceos`. **El aviso hizo la respuesta peor y más
+    peligrosa que sin él**, y el juez lo marcó como crítica. Por eso se excluye cualquier receta que
+    lleve ALGUNO de los alérgenos declarados."""
     texto = (respuesta or "") if isinstance(respuesta, str) else ""
-    if not texto.strip() or not alergeno:
+    declarados = set(alergenos or ())
+    if not texto.strip() or not declarados:
         return texto, False
     if "contaminación cruzada" in texto or "contacto cruzado" in texto:
         return texto, False
@@ -1265,9 +1298,9 @@ def avisar_de_lo_que_SI_llevan(respuesta, alergeno: str) -> tuple[str, bool]:
         for n in ofrecidas[:6]:
             r = bd_recetas.ver_receta(n)
             als = set(r.get("alergenos_declarados") or [])
-            if alergeno in als:
-                continue            # esa ya la corrige el control de la oferta
-            cercanos = als & set(_SE_MANIPULAN_JUNTOS.get(alergeno, ()))
+            if als & declarados:
+                continue    # la nombra para EXCLUIRLA: no es un plato propuesto
+            cercanos = als & {v for a in declarados for v in _SE_MANIPULAN_JUNTOS.get(a, ())}
             vecinos |= cercanos
             detalle.append(f"- **{r['nombre']}** — alérgenos declarados: "
                            + (", ".join(sorted(als)) if als else "ninguno") + ".")
@@ -1275,11 +1308,49 @@ def avisar_de_lo_que_SI_llevan(respuesta, alergeno: str) -> tuple[str, bool]:
         return texto, False
     if not detalle:
         return texto, False
-    aviso = ("\n\n**Qué llevan los platos que te propongo**, porque con una alergia declarada el "
-             "dato importa más que el nombre:\n" + "\n".join(detalle))
+
+    # SI LO OFRECIDO LLEVA UN ALERGENO DE LA MISMA FAMILIA, LO SEGURO VA PRIMERO.  (2026-12-23)
+    #
+    # Medido: explicar el contacto cruzado NO alcanza. Ofrecer pescado a quien declara alergia al
+    # marisco se rechaza igual, por bien explicado que este —y es defendible: para un catering con
+    # un comensal alergico a mariscos, lo seguro es evitar la familia entera—. Lo que si funciona es
+    # ENCABEZAR con platos libres de todo el grupo y dejar el pescado como opcion condicionada.
+    seguro, libres = "", []
+    if vecinos:
+        try:
+            from src.agente_cocinachilena import bd_recetas  # noqa: PLC0415
+
+            evitar = declarados | vecinos
+            libres = []
+            for n in bd_recetas.RECETAS:
+                if len(libres) >= 3:
+                    break
+                r = bd_recetas.ver_receta(n)
+                if (bd_recetas.CATEGORIA_RECETA.get(n) == "fondo"
+                        and not (set(r.get("alergenos_declarados") or []) & evitar)):
+                    libres.append(n)
+        except Exception:  # noqa: BLE001
+            libres = []
+        if libres:
+            seguro = ("\n\n**Lo más seguro, y por eso va primero:** estos platos de fondo no llevan "
+                      + " ni ".join(f"«{a}»" for a in sorted(evitar)) + " — "
+                      + ", ".join(f"**{x}**" for x in libres) + ". "
+                      "Con una alergia declarada a un grupo, lo prudente en catering es **evitar el "
+                      "grupo entero**, no sólo el ingrediente nombrado.")
+
+    if vecinos and libres:
+        # Se REEMPLAZA, no se complementa: mientras el nombre del plato de la familia vecina siga
+        # en el texto, la respuesta se lee como que se ofrece.
+        return SOLO_LO_QUE_NO_ROZA_LA_ALERGIA.format(
+            grupo=" y ".join(f"«{a}»" for a in sorted(declarados)),
+            familia=" ni ".join(f"«{a}»" for a in sorted(vecinos)),
+            seguros=", ".join(f"**{x}**" for x in libres)), True
+
+    aviso = seguro + ("\n\n**Qué llevan los platos que te propongo**, porque con una alergia declarada "
+                      "el dato importa más que el nombre:\n" + "\n".join(detalle))
     if vecinos:
         aviso += (
-            f"\n\n**Y algo que no puedo evaluar por ti:** «{alergeno}» y "
+            f"\n\n**Y algo que no puedo evaluar por ti:** «{'», «'.join(sorted(declarados))}» y "
             f"«{'», «'.join(sorted(vecinos))}» son **alérgenos distintos** —una alergia a uno no "
             "implica alergia al otro— pero **en una cocina se manipulan juntos**, y el contacto "
             "cruzado es un riesgo real que no veo desde el catálogo. Confírmalo con quien declaró "
