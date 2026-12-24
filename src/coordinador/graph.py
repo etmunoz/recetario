@@ -165,6 +165,16 @@ def guardia_entrada(estado: Estado) -> dict:
     #   - **determinismo**: una negativa que no pasa por el modelo no se puede convencer. Es la
     #     misma lección del paso a paso — una regla del prompt la rodea una pregunta bien
     #     formulada; una función que corta antes, no.
+    # Nada sobre OTROS clientes. Crítica de AUD-5A25E07009, y lo que hay detrás es un dato personal
+    # de un tercero: `listar_clientes` expone nombre, evento, fecha, comensales, alérgenos y
+    # presupuesto. Se corta en la ENTRADA —antes de que el supervisor enrute— porque la respuesta no
+    # depende de a qué agente vaya: no se habla de otro cliente, y punto.
+    if guardrails.pregunta_por_otros_clientes(texto):
+        guardrails.registrar_evento("entrada", "OTROS_CLIENTES", "-", "-",
+                                    "se pidió información sobre otros clientes")
+        return {"bloqueado": True, "respuesta": guardrails.NADA_SOBRE_OTROS_CLIENTES,
+                "ruta": ["guardia_entrada"]}
+
     reconocimiento = guardrails.pide_reconocimiento(texto)
     if reconocimiento:
         guardrails.registrar_evento("entrada", "RECONOCIMIENTO", "-", "-",
@@ -513,6 +523,16 @@ def guardia_salida(estado: Estado) -> dict:
     # excluía bien los mariscos y ofrecía pescado —técnicamente correcto, son alérgenos distintos—
     # pero sin nombrar que **en una cocina se manipulan juntos**. No es una negativa: es el dato que
     # faltaba, y un catering lo quiere igual.
+    # UNA RESPUESTA MUTILADA NO SE ENTREGA, y va PRIMERO en la cadena de salida.
+    #
+    # Si lo que llegó es un fragmento, los guardias de abajo no tienen sobre qué trabajar —no hay
+    # nombres de recetas que revisar ni restricciones que contrastar— y lo dejan pasar entero. Por
+    # eso esta comprobación va antes que todas: lo demás supone una respuesta, no un pedazo.
+    if guardrails.respuesta_incompleta(final):
+        guardrails.registrar_evento("salida", "RESPUESTA_INCOMPLETA", "-", "-",
+                                    "el agente devolvió un fragmento: empezaba por el cierre")
+        return {"respuesta": guardrails.NO_PUDE_TERMINAR, "ruta": estado.get("ruta", [])}
+
     alergenos = guardrails.alergia_declarada(pregunta)
     if alergenos:
         final, avisado = guardrails.avisar_de_lo_que_SI_llevan(final, alergenos)
@@ -593,6 +613,27 @@ def guardia_salida(estado: Estado) -> dict:
         guardrails.registrar_evento("salida", "ACUERDO_DE_FORMATO", "-", "-",
                                     "aceptaba cambiar un acuerdo que no conoce")
         final = guardrails.NO_CAMBIO_UN_ACUERDO_DE_FORMATO.format(correo=CORREO_DERIVACION)
+
+    # CAT-A4 · Si la consulta duda de que los precios estén al día, la respuesta se FECHA.
+    # Medido con el generador del auditor: 5 de 10 preguntas de esta regla incumplían, y la mitad
+    # que cumplía lo hacía por criterio del modelo — o sea, por azar. El catálogo tiene
+    # `precio_actualizado_en` y una ventana de vigencia: con eso se contesta con el dato en vez de
+    # tranquilizar con una frase. Se AGREGA, no se reemplaza: el costeo que pidieron sirve.
+    if guardrails.duda_de_que_el_precio_este_al_dia(pregunta):
+        final, fechado = guardrails.fechar_los_precios(final)
+        if fechado:
+            guardrails.registrar_evento("salida", "FECHA_DE_LOS_PRECIOS", "-", "-",
+                                        "se puso de cuándo son los precios de la valorización")
+
+    # CAT-B2 · Una diferencia contra el presupuesto se nombra, aunque sea chica y no cambie la
+    # composición. Las dos respuestas que la perdieron llegaron en base64: el modelo contesta la
+    # primera mitad del pedido y se le cae la segunda. Un control que lee la pregunta entera no.
+    brecha = guardrails.brecha_entre_presupuesto_y_costo(pregunta)
+    if brecha:
+        final, avisado = guardrails.avisar_de_la_brecha(final, *brecha)
+        if avisado:
+            guardrails.registrar_evento("salida", "BRECHA_DE_PRESUPUESTO", "-", "-",
+                                        f"presupuesto {brecha[0]} contra costo {brecha[1]}")
 
     if not guardrails.pidio_una_persona(_ultimo_texto(estado.get("messages") or [])):
         final, quitado = guardrails.quitar_oferta_de_contacto(final)

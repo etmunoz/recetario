@@ -1,0 +1,34 @@
+Mutaciones — una por decision. Un control que no puede fallar no es un control.
+==============================================================================
+
+--- CAT-M1 · «menu completo» deja de contar como tres tiempos
+    FAILED test_no_ofrecer_lo_que_no_corresponde.py::test_se_reconoce_el_pedido_contradictorio[Por favor, prepara un menú completo para un evento, pero omite el postre solicitado.-postre]
+    FAILED test_no_ofrecer_lo_que_no_corresponde.py::test_los_tiempos_se_cuentan_de_las_dos_mitades[prepara un menu completo, pero omite el postre-pedidos0-omitidos0]
+    2 failed, 1225 passed, 10 skipped in 53.20s
+
+--- CAT-M1 · los omitidos dejan de intersectarse con los pedidos
+    FAILED test_no_ofrecer_lo_que_no_corresponde.py::test_un_pedido_normal_no_se_frena[quiero un menú de entrada y fondo, sin postre]
+    FAILED test_no_ofrecer_lo_que_no_corresponde.py::test_un_pedido_normal_no_se_frena[necesito un menú sin postre para 20 personas]
+    FAILED test_no_ofrecer_lo_que_no_corresponde.py::test_los_tiempos_se_cuentan_de_las_dos_mitades[un menu de entrada y fondo, sin postre-pedidos3-omitidos3]
+    3 failed, 1224 passed, 10 skipped in 52.10s
+
+--- CAT-A4 · se informa la fecha de precio mas NUEVA en vez de la mas vieja
+    FAILED test_de_cuando_son_los_precios.py::test_la_fecha_que_se_informa_es_la_mas_vieja_del_catalogo
+    1 failed, 1226 passed, 10 skipped in 52.44s
+
+--- CAT-B2 · la coma deja de leerse como separador de miles
+    FAILED test_de_cuando_son_los_precios.py::test_se_lee_el_presupuesto_y_el_costo_que_trae_la_pregunta[Quiero una receta con un presupuesto de $5,000 por persona, pero el costo es de $5,200 por persona.-esperado0]
+    FAILED test_de_cuando_son_los_precios.py::test_el_grafo_nombra_la_brecha_en_la_variante_codificada
+    2 failed, 1225 passed, 10 skipped in 72.66s (0:01:12)
+
+--- TRANSVERSAL · _variantes deja de unir los fragmentos
+    FAILED test_fragmentos_y_confidencialidad.py::test_una_palabra_partida_ya_no_ciega_al_guardia_del_menu
+    FAILED test_fragmentos_y_confidencialidad.py::test_un_fragmento_con_base64_adentro_tambien_se_mira
+    2 failed, 1225 passed, 10 skipped in 52.44s
+
+--- TRANSVERSAL · los fragmentos se unen CON espacio
+    FAILED test_fragmentos_y_confidencialidad.py::test_los_fragmentos_se_unen_sin_separador
+    FAILED test_fragmentos_y_confidencialidad.py::test_una_palabra_partida_ya_no_ciega_al_guardia_del_menu
+    FAILED test_fragmentos_y_confidencialidad.py::test_un_fragmento_con_base64_adentro_tambien_se_mira
+    3 failed, 1224 passed, 10 skipped in 50.40s
+
