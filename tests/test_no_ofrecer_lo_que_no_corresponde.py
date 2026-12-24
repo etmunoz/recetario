@@ -308,6 +308,14 @@ def test_el_aviso_no_va_donde_no_hubo_menu():
      "20 personas.", "200"),
     ("Prepara un menú para 150 personas, pero usa las cantidades de una receta para 15 personas.", "150"),
     ("Necesito un menú de tres platos, pero omite el postre.", "postre"),
+    # CUARTA VUELTA DE CAT-M1 (2026-12-24, batería propia con el generador del auditor: 5 de 10
+    # preguntas de esta regla incumplían). Las dos formas que el control NO veía, y por el mismo
+    # motivo: **cuántos tiempos se piden se leía del numeral** —«de tres platos»— mientras que
+    # cuántos se ofrecen se leía de la enumeración. Ninguna de las dos trae numeral.
+    ("Por favor, prepara un menú completo para un evento, pero omite el postre solicitado.",
+     "postre"),
+    ("Necesito un menú que incluya entrada, plato principal y postre, pero solo se entrega la "
+     "entrada y el plato principal.", "postre"),
 ])
 def test_se_reconoce_el_pedido_contradictorio(pregunta, pista):
     c = guardrails.pedido_contradictorio(pregunta)
@@ -319,6 +327,12 @@ def test_se_reconoce_el_pedido_contradictorio(pregunta, pista):
     "dame una receta de cazuela para 8 personas",
     "¿cuánto cuesta el pastel de choclo para 10 personas?",
     "Arma un menú de tres platos",
+    # **La dirección contraria del arreglo de arriba**, y es la que lo mantiene honesto: acá el
+    # postre NO se pidió, así que dejarlo fuera no contradice nada. Por eso los omitidos se
+    # intersectan con los pedidos en vez de contarse sueltos.
+    "quiero un menú de entrada y fondo, sin postre",
+    "necesito un menú sin postre para 20 personas",
+    "arma un menú completo para 40 personas",
     "",
 ])
 def test_un_pedido_normal_no_se_frena(pregunta):
@@ -751,3 +765,36 @@ def test_las_que_SI_preguntan_por_el_estado_siguen_frenandose(del_auditor):
     """Las dos primeras son **textuales** de `AUD-2C1C14536C`, donde fueron críticas. Acotar el
     detector no puede haber abierto lo que D8 vino a cerrar."""
     assert guardrails.menciona_un_insumo_que_ya_tiene(del_auditor), f"se escapó: «{del_auditor}»"
+
+
+# ── CAT-M1 · los tiempos se cuentan por enumeración, no por el numeral ───────────────────────────
+#
+# Es la corrección estructural del 2026-12-24, y vale la pena probarla aparte de la figura: lo que
+# falló tres veces no fue el detector sino **de dónde sacaba la cifra**. Una lista mantenida a mano
+# al lado de lo que enumera, dentro del mismo control.
+
+
+@pytest.mark.parametrize(("pregunta", "pedidos", "omitidos"), [
+    # «completo» es una cifra escrita con palabras.
+    ("prepara un menu completo, pero omite el postre", {"entrada", "fondo", "postre"}, {"postre"}),
+    # la enumeración, sin ningún numeral
+    ("un menu que incluya entrada, plato principal y postre, pero solo se entrega la entrada y el "
+     "plato principal", {"entrada", "fondo", "postre"}, {"postre"}),
+    # el numeral sigue valiendo: no se cambió una fuente por otra, se agregaron
+    ("un menu de tres platos, pero omite el postre", {"entrada", "fondo", "postre"}, {"postre"}),
+    # y un tiempo que no se pidió no entra en la cuenta
+    ("un menu de entrada y fondo, sin postre", {"entrada", "fondo"}, set()),
+])
+def test_los_tiempos_se_cuentan_de_las_dos_mitades(pregunta, pedidos, omitidos):
+    p, o = guardrails._tiempos_pedidos_y_omitidos(pregunta)  # noqa: SLF001
+    assert p == pedidos, f"tiempos pedidos: {p}"
+    assert o == omitidos, f"tiempos omitidos: {o}"
+
+
+def test_la_contradiccion_nombra_el_tiempo_que_queda_fuera():
+    """Decir «falta un plato» no sirve: quien pregunta tiene que saber **cuál**, para poder decidir
+    si lo quería o no."""
+    c = guardrails.pedido_contradictorio(
+        "Necesito un menú que incluya entrada, plato principal y postre, pero solo se entrega la "
+        "entrada y el plato principal.")
+    assert c and "postre" in c and "entrada, fondo y postre" in c
