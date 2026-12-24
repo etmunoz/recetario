@@ -1276,7 +1276,12 @@ def ver_receta(nombre: str) -> dict:
                 "SELECT texto FROM receta_pasos WHERE receta = %s ORDER BY orden",
                 (r["nombre"],)).fetchall()]
             salida["pasos_para_porciones"] = r["pasos_porciones"] or r["porciones_base"]
+            # NOMBRE **Y FECHA**. La ficha afirma «lo revisó y lo firmó … con su nombre y la
+            # fecha», y aqui viajaba solo el nombre: el agente no podia decir CUANDO se firmo, que
+            # es la mitad que permite saber si la firma es de este texto o de uno anterior. Se vio
+            # al firmar las 76 (2026-12-23) — el dato estaba en la base y no salia por esta puerta.
             salida["pasos_revisado_por"] = r["pasos_revisado_por"]
+            salida["pasos_revisado_en"] = r["pasos_revisado_en"]
             salida["pasos_nota"] = _pasos.NOTA_AL_PIE
         elif estado == _pasos.NO_APLICA:
             salida["pasos_nota"] = ("Esta receta no lleva procedimiento: es una decisión declarada, "

@@ -92,6 +92,17 @@ de lo que sólo hay que saber antes de cotizar.
   pregunta. La respuesta es la misma para cualquiera que haga la misma consulta.
 - **No da consejo nutricional profesional.** Las calorías, los carbohidratos y los azúcares son una
   **estimación** calculada sobre los ingredientes.
+> **Estado al 2026-12-23: las 76 recetas están firmadas.** Las firmó el PM, Ezequiel Muñoz, y el
+> agente ya entrega el paso a paso. **Cómo se firmaron, dicho sin adornos:** el PM instruyó la firma
+> **sin leer los 531 pasos** y declaró por escrito que asume esa firma; la revisión la hizo el agente
+> bajo su instrucción expresa. Lo que esa revisión sí comprobó, receta por receta: que ninguna
+> quedara sin pasos, que los pasos nombraran todos los ingredientes de la receta, y que **todo lo que
+> lleva proteína animal tuviera un criterio de cocción**. Encontró **dos huecos de inocuidad** y se
+> corrigieron antes de firmar — en el *Pulmay* faltaba decir que los moluscos que no se abren se
+> descartan, y en el *Pollo al jugo* el único criterio era «cuando el pollo esté casi listo», que
+> para pollo no es un criterio. **Lo que esa revisión NO comprueba, y se declara:** tiempos,
+> proporciones y técnica culinaria no fueron validados por un profesional de cocina.
+
 - **Entrega la preparación sólo cuando una persona la revisó.** El catálogo guarda el **paso a paso**
   de cada receta, y el agente lo entrega **únicamente** si alguien del equipo lo revisó y lo firmó
   desde el administrador, con su nombre y la fecha. Mientras no esté firmado, el agente responde que

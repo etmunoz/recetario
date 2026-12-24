@@ -1,0 +1,18 @@
+Ignorar un archivo NO impide que un merge lo borre — 2026-12-23
+===============================================================
+Los tres archivos derivados del auditor se sacaron del indice (`git rm --cached`)
+y se agregaron al .gitignore, para que no volvieran a subir pero SIGUIERAN EN
+DISCO, que es lo que pidio el PM.
+
+Lo que paso despues: al fusionar y hacer `git pull`, los tres DESAPARECIERON del
+disco local. Eran archivos RASTREADOS en el main anterior, el merge traia su
+eliminacion, y git los quito del arbol de trabajo. El .gitignore no protege de
+eso: solo impide que entren de nuevo.
+
+Se detecto porque la suite paso de 1167 a 1161 pruebas — SEIS DESAPARECIERON, no
+fallaron. Una cifra que baja sin que nada falle es facil de no mirar.
+
+Se recuperaron del historial (`git show <commit>:<ruta>`) y siguen ignorados.
+
+LA REGLA: sacar algo del indice y seguir queriendolo en disco exige comprobar el
+disco DESPUES del merge, no solo despues del commit.
